@@ -1,11 +1,12 @@
 /**
  * Polyglot Code Academy - Application Controller
- * Manages multi-language state, gamification, quizzes, audio and sandbox
+ * Manages multi-language state, gamification, quizzes, audio, sandbox & encyclopedia
  */
 
 class PolyglotAcademyApp {
   constructor() {
     this.languages = POLYGLOT_LANGUAGES;
+    this.glossary = UNIVERSAL_GLOSSARY;
     this.currentLangKey = localStorage.getItem("polyglot_lang") || "typescript";
     
     this.state = {
@@ -13,7 +14,7 @@ class PolyglotAcademyApp {
       completedLessons: JSON.parse(localStorage.getItem("polyglot_completed") || "[]"),
       theme: localStorage.getItem("polyglot_theme") || "dark",
       soundEnabled: localStorage.getItem("polyglot_sound") !== "false",
-      currentView: "lesson", // "lesson" | "quiz" | "sandbox" | "exam"
+      currentView: "lesson", // "lesson" | "quiz" | "sandbox" | "exam" | "glossary"
       activeLessonId: null,
       activeQuizModuleId: null,
       quizAnswers: {},
@@ -281,7 +282,7 @@ class PolyglotAcademyApp {
           <div class="lang-card-desc">${lang.tagline}</div>
           <div class="lang-card-tags">
             <span class="lang-tag">${lang.primaryUse.split(",")[0]}</span>
-            <span class="lang-tag">Terms &rarr; Syntax &rarr; Apps</span>
+            <span class="lang-tag">All Terms &rarr; Syntax &rarr; Apps</span>
           </div>
         </div>
       `;
@@ -293,7 +294,7 @@ class PolyglotAcademyApp {
           <h2 style="font-size: 24px; font-weight: 800; color: var(--text-primary);">🌐 Select Language Track</h2>
           <button class="btn-icon" onclick="document.getElementById('lang-modal').classList.remove('active')">&times;</button>
         </div>
-        <p style="color: var(--text-muted); margin-top: 6px;">Explore terms, syntax, and real-world architectures across 7 major programming languages.</p>
+        <p style="color: var(--text-muted); margin-top: 6px;">Exhaustive encyclopedia covering terms, syntax, and applications across 7 premier languages.</p>
         <div class="lang-grid">
           ${langCards}
         </div>
@@ -332,6 +333,11 @@ class PolyglotAcademyApp {
         }
       }
     }
+    // Also search glossary
+    const matchedTerm = this.glossary.find(g => g.term.toLowerCase().includes(query) || g.def.toLowerCase().includes(query));
+    if (matchedTerm) {
+      this.navigateToGlossary(query);
+    }
   }
 
   render() {
@@ -347,13 +353,13 @@ class PolyglotAcademyApp {
           <span style="font-size: 26px;">${lang.icon}</span>
           <div>
             <div style="font-weight: 800; font-size: 15px; color: ${lang.color};">${lang.name} Track</div>
-            <div style="font-size: 11px; color: var(--text-muted);">From Terms to Apps</div>
+            <div style="font-size: 11px; color: var(--text-muted);">Terms &bull; Syntax &bull; Applications</div>
           </div>
         </div>
         <button class="btn-nav" style="padding: 4px 10px; font-size: 11px;" onclick="app.openLanguageModal()">Switch</button>
       </div>
 
-      <div class="sidebar-section-title">Curriculum Path</div>
+      <div class="sidebar-section-title">${lang.name} Curriculum</div>
     `;
 
     lang.modules.forEach((mod) => {
@@ -378,7 +384,7 @@ class PolyglotAcademyApp {
             }).join("")}
             <li class="lesson-nav-btn ${this.state.currentView === "quiz" && this.state.activeQuizModuleId === mod.id ? "active" : ""}"
                 onclick="app.navigateToQuiz('${mod.id}')" style="color: var(--accent-purple);">
-              <span>🎯 ${mod.badge} Quiz (5 Questions)</span>
+              <span>🎯 ${mod.badge} Quiz (5 Qs)</span>
               <span>⭐</span>
             </li>
           </ul>
@@ -387,7 +393,10 @@ class PolyglotAcademyApp {
     });
 
     html += `
-      <div class="sidebar-section-title" style="margin-top: 20px;">Certification & Tools</div>
+      <div class="sidebar-section-title" style="margin-top: 20px;">Master Reference & Tools</div>
+      <div class="nav-link-item ${this.state.currentView === "glossary" ? "active" : ""}" onclick="app.navigateToGlossary()">
+        <span>📖</span> <span>Universal Terms Encyclopedia</span>
+      </div>
       <div class="nav-link-item ${this.state.currentView === "exam" ? "active" : ""}" onclick="app.navigateToExam()" style="color: var(--accent-yellow); font-weight: 700;">
         <span>🎓</span> <span>${lang.name} Master Exam (15 Qs)</span>
       </div>
@@ -436,6 +445,13 @@ class PolyglotAcademyApp {
     document.querySelector(".app-main").scrollTop = 0;
   }
 
+  navigateToGlossary(searchTerm = "") {
+    this.state.currentView = "glossary";
+    this.state.glossaryFilter = searchTerm;
+    this.render();
+    document.querySelector(".app-main").scrollTop = 0;
+  }
+
   markLessonComplete(lessonId, xp) {
     if (!this.state.completedLessons.includes(lessonId)) {
       this.state.completedLessons.push(lessonId);
@@ -455,6 +471,8 @@ class PolyglotAcademyApp {
       this.renderExamView();
     } else if (this.state.currentView === "sandbox") {
       this.renderSandboxView();
+    } else if (this.state.currentView === "glossary") {
+      this.renderGlossaryView();
     }
   }
 
@@ -507,13 +525,71 @@ class PolyglotAcademyApp {
         <button class="btn-nav" onclick="app.openLanguageModal()">&larr; Switch Language</button>
         <div style="display: flex; gap: 12px;">
           ${!isCompleted ? `<button class="btn-nav" style="border-color: var(--accent-green); color: var(--accent-green);" onclick="app.markLessonComplete('${currentLesson.id}', ${currentLesson.xp})">Mark as Complete (+${currentLesson.xp} XP)</button>` : ""}
-          ${nextLesson ? `<button class="btn-nav primary" onclick="app.navigateToLesson('${nextLesson.id}')">Next Lesson &rarr;</button>` : `<button class="btn-nav primary" onclick="app.navigateToQuiz('${currentModule.id}')">Take ${currentModule.badge} Quiz (5 Questions) &rarr;</button>`}
+          ${nextLesson ? `<button class="btn-nav primary" onclick="app.navigateToLesson('${nextLesson.id}')">Next Chapter &rarr;</button>` : `<button class="btn-nav primary" onclick="app.navigateToQuiz('${currentModule.id}')">Take ${currentModule.badge} Quiz &rarr;</button>`}
         </div>
       </div>
     `;
   }
 
-  // 2. QUIZ VIEW (Full Multi-Question Assessment)
+  // 2. UNIVERSAL TERMS ENCYCLOPEDIA VIEW
+  renderGlossaryView() {
+    const filter = (this.state.glossaryFilter || "").toLowerCase();
+    const items = this.glossary.filter(g => g.term.toLowerCase().includes(filter) || g.def.toLowerCase().includes(filter) || g.usedIn.toLowerCase().includes(filter));
+
+    let html = `
+      <div class="breadcrumb">
+        <span>Master Reference</span>
+        <span>&rsaquo;</span>
+        <span class="current">Universal Terms & Architecture Encyclopedia</span>
+      </div>
+
+      <div class="lesson-header">
+        <h1>📖 Universal Computer Science & Language Encyclopedia</h1>
+        <p style="color: var(--text-muted); margin-top: 8px;">
+          Exhaustive definitions of memory models, execution engines, type systems, and paradigms across all programming languages.
+        </p>
+      </div>
+
+      <div style="margin-bottom: 24px;">
+        <input type="text" id="glossary-filter-input" placeholder="Search terms (e.g. AST, Borrow Checker, GIL, RAII, ACID, Virtual Threads)..." 
+               value="${this.state.glossaryFilter || ""}"
+               style="width: 100%; padding: 12px 18px; border-radius: var(--radius-md); background: var(--bg-tertiary); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 15px; outline: none;">
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 25%;">Term / Concept</th>
+              <th style="width: 50%;">Encyclopedic Definition & Architecture</th>
+              <th style="width: 25%;">Primary Languages & Context</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map(it => `
+              <tr>
+                <td><strong style="color: var(--accent-blue); font-size: 15px;">${it.term}</strong></td>
+                <td>${it.def}</td>
+                <td><span style="font-size: 12px; color: var(--text-muted);">${it.usedIn}</span></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    this.contentContainer.innerHTML = html;
+
+    const filterInput = document.getElementById("glossary-filter-input");
+    if (filterInput) {
+      filterInput.addEventListener("input", (e) => {
+        this.state.glossaryFilter = e.target.value;
+        this.renderGlossaryView();
+      });
+    }
+  }
+
+  // 3. QUIZ VIEW (5-Question Assessment)
   renderQuizView() {
     const lang = this.getCurrentLang();
     const mod = lang.modules.find(m => m.id === this.state.activeQuizModuleId) || lang.modules[0];
@@ -615,10 +691,9 @@ class PolyglotAcademyApp {
     document.getElementById("quiz-progress-text").textContent = `${Object.keys(this.state.quizAnswers).length} / ${mod.quiz.length} Answered`;
   }
 
-  // 3. MASTER CERTIFICATION EXAM VIEW (All 15 Questions for current language)
+  // 4. MASTER CERTIFICATION EXAM VIEW (All 15 Questions for current language)
   renderExamView() {
     const lang = this.getCurrentLang();
-    // Gather all questions across all 3 modules
     const allQuestions = [];
     lang.modules.forEach(m => {
       if (m.quiz) {
@@ -778,7 +853,7 @@ class PolyglotAcademyApp {
     modal.classList.add("active");
   }
 
-  // 4. SANDBOX VIEW
+  // 5. SANDBOX VIEW
   renderSandboxView() {
     const lang = this.getCurrentLang();
 
@@ -862,7 +937,6 @@ class PolyglotAcademyApp {
   }
 }
 
-// Global copy helper
 function copyCode(btn) {
   const pre = btn.closest(".code-container").querySelector("pre code");
   navigator.clipboard.writeText(pre.innerText).then(() => {

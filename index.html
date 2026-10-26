@@ -17,15 +17,15 @@
   <!-- Codecademy Header Navigation -->
   <header class="cc-header">
     <div class="cc-brand">
-      <div class="cc-logo" id="logo-home-btn" title="Codecademy Home">
-        <span class="cc-badge">[C]</span>
-        <span>codecademy</span>
+      <div class="cc-logo" id="logo-home-btn" title="Codecademy Academic Department">
+        <span class="academic-badge">VERITAS CS</span>
+        <span>Codecademy University</span>
       </div>
 
       <!-- Course Track Switcher Pill -->
-      <button class="course-selector-pill" id="course-selector-btn" title="Switch Course Track">
+      <button class="course-selector-pill" id="course-selector-btn" title="Switch Academic Specialization">
         <span id="header-lang-icon">📘</span>
-        <span id="header-lang-title">Learn TypeScript</span>
+        <span id="header-lang-title">CS 242: Advanced Type Theory & Compiler Design (TypeScript)</span>
         <span style="font-size: 11px; opacity: 0.7;">▾</span>
       </button>
     </div>
@@ -39,24 +39,24 @@
         </div>
       </div>
 
-      <button class="btn-cc" id="btn-open-syllabus" title="View Course Syllabus">
+      <button class="btn-cc" id="btn-open-syllabus" title="View Course Syllabus & Laboratory Lectures">
         <span>☰</span>
-        <span>Syllabus</span>
+        <span>Syllabus & Labs</span>
       </button>
     </div>
 
     <!-- Actions: Cheatsheet, Sound, Theme -->
     <div class="cc-header-actions">
-      <button class="btn-cc" id="btn-open-cheatsheet" title="Search Cheatsheet & Terms">
+      <button class="btn-cc" id="btn-open-cheatsheet" title="Theoretical Compendium & Formal Semantics">
         <span>📖</span>
-        <span>Cheatsheet</span>
+        <span>Compendium</span>
       </button>
 
-      <button class="btn-cc" id="sound-toggle-btn" title="Toggle Sound FX">
+      <button class="btn-cc" id="sound-toggle-btn" title="Toggle Audio Feedback">
         <span id="sound-icon">🔊</span>
       </button>
 
-      <button class="btn-cc" id="theme-toggle-btn" title="Toggle Dark/Light Theme">
+      <button class="btn-cc" id="theme-toggle-btn" title="Toggle Dark/Light Mode">
         <span id="theme-icon">🌙</span>
       </button>
     </div>
@@ -194,11 +194,11 @@
   <div class="cc-modal" id="modal-courses">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>🌐</span> Choose a Learning Track</h2>
+        <h2><span>🏛️</span> Department of Computer Science — Course Catalog</h2>
         <button class="btn-close-modal" id="btn-close-courses">✕</button>
       </div>
       <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-        Select any programming language to begin an interactive Codecademy-style curriculum with real-time task validation:
+        Select an academic specialization for deep study across Type Theory, Database Engine Internals, Systems Programming, Memory Topography, Concurrency Schedulers, and Virtual Machines:
       </p>
       <div class="lang-switcher-grid" id="course-list-grid">
         <!-- Rendered dynamically -->
@@ -210,11 +210,11 @@
   <div class="cc-modal" id="modal-syllabus">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>☰</span> <span id="syllabus-modal-title">Course Syllabus</span></h2>
+        <h2><span>☰</span> <span id="syllabus-modal-title">Academic Syllabus & Lab Practicums</span></h2>
         <button class="btn-close-modal" id="btn-close-syllabus">✕</button>
       </div>
       <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-        Jump directly to any exercise or review completed concepts:
+        Curriculum syllabus divided into semester lectures and laboratory practicums with automated verification:
       </p>
       <div id="syllabus-units-container">
         <!-- Rendered dynamically -->
@@ -226,14 +226,14 @@
   <div class="cc-modal" id="modal-cheatsheet">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>📖</span> <span id="cheatsheet-modal-title">Language Cheatsheet & Glossary</span></h2>
+        <h2><span>📖</span> <span id="cheatsheet-modal-title">Theoretical Compendium & Lexicon</span></h2>
         <button class="btn-close-modal" id="btn-close-cheatsheet">✕</button>
       </div>
       <input
         type="text"
         class="cheatsheet-search"
         id="cheatsheet-search-input"
-        placeholder="Search terms, syntax patterns, data structures, keywords..."
+        placeholder="Search theoretical theorems, memory models, compiler phases, algorithmic complexities, ACID guarantees..."
       />
       <div class="cheatsheet-grid" id="cheatsheet-cards-container">
         <!-- Rendered dynamically -->

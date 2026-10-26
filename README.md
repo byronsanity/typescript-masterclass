@@ -1,29 +1,60 @@
-# 🌐 Codecademy Polyglot — Interactive Coding Platform
+# 🏛️ Polyglot Institute of Technology — University CS Degree Hub
 
-> **Learn programming languages step-by-step with real-time task validation, interactive 3-pane split workspace, and comprehensive terminology encyclopedia.**
-
-A recreation of the iconic **Codecademy** learning environment with exhaustive multi-unit professional tracks:
-- 📘 **Learn TypeScript** (6 Units, 15 Lessons) — Static typing, top/bottom types (`unknown`, `never`), tuples, readonly arrays, interfaces, structural subtyping, function overloads, discriminated unions, generic constraints & standard utility types (`Partial`, `Pick`, `Omit`).
-- 🐍 **Learn Python 3** (6 Units, 12 Lessons) — Variables, dynamic types, slicing, hash dictionaries, branch logic, `enumerate` loops, default parameters, `*args`/`**kwargs`, list & dict comprehensions, OOP & dunder methods (`__init__`, `__len__`, `__str__`).
-- 🟨 **Learn JavaScript** (6 Units, 12 Lessons) — Modern ES6+, `let`/`const`, arrow functions, `map`/`filter`/`reduce` pipelines, destructuring, rest/spread, closures & lexical scope, promises & `async`/`await`, ES6 classes & module exports.
-- 🗄️ **Learn SQL** (6 Units, 11 Lessons) — `SELECT` & `WHERE`, logical operators (`AND`/`OR`/`IN`), sorting (`ORDER BY`) & pagination (`LIMIT`), aggregate metrics (`COUNT`/`AVG`/`SUM`), `GROUP BY`, `INNER JOIN` table relations, Common Table Expressions (`WITH`), and `CREATE TABLE` DDL constraints.
-- 🦀 **Learn Rust** (5 Units, 9 Lessons) — Mutability (`let mut`), move semantics & cloning, structs & associated `impl` methods, exhaustive `match` branching, `Result<T, E>` error propagation with `?`, and traits.
-- 🦫 **Learn Go** (5 Units, 9 Lessons) — Short variable declaration `:=`, dynamic slices & `append()`, hash maps with existence checks, implicit interface satisfaction, explicit error returns & `defer`, goroutines & typed channels.
+> **Rigorous, collegiate-level computer science curriculum covering formal type lattices, virtual memory topography, storage engine internals, distributed concurrency schedulers, and JIT compilers.**
 
 ---
 
-## 💻 The Codecademy 3-Pane Learning Architecture
+## 🎓 Academic Specializations & Course Catalog
+
+1. 📘 **CS 242: Programming Languages, Type Theory & Compiler Design (TypeScript)**
+   - Mathematical Subtyping Lattices ($\top = \text{unknown}$, $\bot = \text{never}$)
+   - Category-theoretic variance: Covariance, Contravariance under `--strictFunctionTypes`, Invariance
+   - Turing-complete type-level computation: Recursive conditional types, distributive laws over unions, pattern matching via `infer`
+   - Zero-cost nominal type modeling via compile-time phantom branding
+
+2. 🗄️ **CS 145: Database Systems Architecture, Storage Engines & Relational Calculus (SQL)**
+   - Formal Relational Algebra ($\sigma, \pi, \bowtie_\theta, \gamma$) and B+ Tree indexing fanout
+   - Advanced analytical window frames: `DENSE_RANK() OVER (PARTITION BY ... ORDER BY ...)`
+   - Transitive closure and hierarchical DAG traversal using recursive CTEs with fixed-point termination
+   - Transaction processing, ACID formal guarantees, WAL (Write-Ahead Logging), 2PL, and Multi-Version Concurrency Control (MVCC)
+
+3. 🦀 **CS 213: Systems Programming, Memory Topography & Borrow Mechanics (Rust)**
+   - Virtual memory space anatomy: Stack frame layout, heap arena allocators, and memory fences
+   - The fundamental theorem of Rust safety: $\text{Aliasing} \oplus \text{Mutability}$
+   - Compile-time static analysis: Non-Lexical Lifetimes (NLL), borrow regions, and lifetime variance
+   - Zero-cost static monomorphization vs. dynamic vtable dispatch (`&dyn Trait` fat pointers)
+
+4. 🦫 **CS 110: Concurrency, Runtime Schedulers & Distributed Systems (Go)**
+   - The Go runtime $M:P:G$ work-stealing scheduler model and non-cooperative preemption
+   - Communicating Sequential Processes (CSP) calculi and channel memory internals (`hchan` ring buffer, wait queues)
+   - High-throughput worker pool architectures with bounded resource consumption and backpressure
+   - Compiler escape analysis: Stack allocation vs. heap allocation decisions
+
+5. 🐍 **CS 107: Interpreter Internals, Virtual Machines & Dynamic Runtimes (Python)**
+   - CPython evaluation loop (`ceval.c`), bytecode disassembly (`dis`), and `PyObject` reference counting
+   - Python memory layout: PyMalloc arenas, pools, blocks, and cyclic generational garbage collection
+   - The Descriptor Protocol (`__get__`, `__set__`, `__delete__`) and C3 Linearization Method Resolution Order (MRO)
+
+6. 🟨 **CS 142: JIT Compilation, Hidden Classes & Web Runtime Architecture (JavaScript)**
+   - Google V8 engine pipeline: Ignition Bytecode Interpreter vs. TurboFan Optimizing Compiler
+   - Hidden classes (Shapes) and transition trees; avoiding deoptimizations and polymorphic inline caches (IC)
+   - Event Loop turn order: Microtask queues (`queueMicrotask`, `Promise`) vs. Macrotask queues
+
+---
+
+## 🖥️ The Academic 3-Pane Laboratory IDE
 
 ```
 ┌─────────────────────────────────┬──────────────────────────────────┬─────────────────────────────┐
-│ 1. INSTRUCTIONS PANE            │ 2. CODE EDITOR PANE              │ 3. LIVE TERMINAL PANE       │
+│ 1. LECTURE & LAB PRACTICUM      │ 2. LABORATORY SOURCE EDITOR      │ 3. RUNTIME KERNEL & TESTS   │
 │                                 │                                  │                             │
-│ • Concept explanation & syntax  │ • Multi-language code editor     │ • macOS / Unix header dots  │
-│ • Step-by-step task checklist:  │ • Line numbers gutter            │ • Shell prompt ($ ts-node)  │
-│   [✓] 1. Declare variable ...   │ • Tab key (2-space indent)       │ • Live stdout output        │
-│   [✓] 2. Format output ...      │ • [▶ Run] (Ctrl + Enter)         │ • Automated test evaluator  │
-│ • "Stuck? Get a hint" drawer    │ • [↺ Reset] / [📋 Copy]          │ • Real-time task feedback   │
-│ • [◀ Back] [Next ▶] navigation  │                                  │ • Confetti celebration      │
+│ • Formal Theorems & Semantics   │ • collegiate source tab          │ • Unix/macOS header dots    │
+│ • ASCII Memory Layout Diagrams  │ • Synchronized line gutter       │ • Shell prompt ($ ts-node)  │
+│ • Rigorous Laboratory Problems: │ • 2-space Tab key handling       │ • Real-time stdout capture  │
+│   [✓] 1. Implement ...          │ • [▶ Execute & Verify]           │ • Automated verification    │
+│   [✓] 2. Prove exhaustiveness   │ • [↺ Reset Lab] / [📋 Copy]      │ • Diagnostic feedback       │
+│ • Professor's Reference Notes   │                                  │ • Dean's Honors Confetti    │
+│ • Academic Breadcrumbs (CS 242) │                                  │                             │
 └─────────────────────────────────┴──────────────────────────────────┴─────────────────────────────┘
 ```
 

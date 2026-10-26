@@ -17,51 +17,43 @@
   <!-- Codecademy Header Navigation -->
   <header class="cc-header">
     <div class="cc-brand">
-      <div class="cc-logo" id="logo-home-btn" title="Codecademy Academic Department">
-        <span class="academic-badge">VERITAS CS</span>
-        <span>Codecademy University</span>
+      <div class="cc-logo" id="logo-home-btn" title="Codecademy Polyglot Masterclass">
+        <span class="cc-badge">[C]</span>
+        <span>codecademy</span>
+        <span style="font-size: 11px; opacity: 0.6; font-weight: 500; margin-left: 2px;">• Complete Encyclopedia</span>
       </div>
 
       <!-- Course Track Switcher Pill -->
-      <button class="course-selector-pill" id="course-selector-btn" title="Switch Academic Specialization">
+      <button class="course-selector-pill" id="course-selector-btn" title="Switch Language Track">
         <span id="header-lang-icon">📘</span>
-        <span id="header-lang-title">CS 242: Advanced Type Theory & Compiler Design (TypeScript)</span>
+        <span id="header-lang-title">TypeScript: Complete Guide (Start to Finish)</span>
         <span style="font-size: 11px; opacity: 0.7;">▾</span>
       </button>
     </div>
 
     <!-- Center Progress Pill & Syllabus -->
     <div class="cc-header-center">
-      <!-- Collegiate Academic Standing & GPA HUD -->
-      <div class="gpa-hud-pill" id="gpa-hud-pill" title="Click to view Official Academic Transcript">
-        <span class="gpa-seal">🎓</span>
-        <span id="hud-credits-count">0 / 60 ECTS</span>
-        <span class="hud-divider">|</span>
-        <span id="hud-gpa-val" style="color: var(--accent-green); font-weight: 800;">GPA 4.00</span>
-        <span class="badge-honors" id="hud-honors-badge">Honors</span>
-      </div>
-
       <div class="progress-pill">
-        <span id="progress-percent-label">0% Complete</span>
+        <span id="progress-percent-label">0% Mastered</span>
         <div class="progress-track">
           <div class="progress-bar-fill" id="progress-bar-fill" style="width: 0%;"></div>
         </div>
       </div>
 
-      <button class="btn-cc" id="btn-open-syllabus" title="View Course Syllabus & Laboratory Lectures">
+      <button class="btn-cc" id="btn-open-syllabus" title="View Complete Curriculum from Start to Finish">
         <span>☰</span>
-        <span>Syllabus & Labs</span>
+        <span>Curriculum (A-Z)</span>
       </button>
     </div>
 
     <!-- Actions: Cheatsheet, Sound, Theme -->
     <div class="cc-header-actions">
-      <button class="btn-cc" id="btn-open-cheatsheet" title="Theoretical Compendium & Formal Semantics">
+      <button class="btn-cc" id="btn-open-cheatsheet" title="Universal Encyclopedia of Terms, Syntax & Memory Models">
         <span>📖</span>
-        <span>Compendium</span>
+        <span>Encyclopedia</span>
       </button>
 
-      <button class="btn-cc" id="sound-toggle-btn" title="Toggle Audio Feedback">
+      <button class="btn-cc" id="sound-toggle-btn" title="Toggle Sound FX">
         <span id="sound-icon">🔊</span>
       </button>
 
@@ -203,11 +195,11 @@
   <div class="cc-modal" id="modal-courses">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>🏛️</span> Department of Computer Science — Course Catalog</h2>
+        <h2><span>🌐</span> Choose a Programming Language (Complete Path)</h2>
         <button class="btn-close-modal" id="btn-close-courses">✕</button>
       </div>
       <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-        Select an academic specialization for deep study across Type Theory, Database Engine Internals, Systems Programming, Memory Topography, Concurrency Schedulers, and Virtual Machines:
+        Select any language to learn everything encircling it from start to finish — core mental models, terms, syntax blueprints, standard library methods, memory mechanics, and real-world architectures:
       </p>
       <div class="lang-switcher-grid" id="course-list-grid">
         <!-- Rendered dynamically -->
@@ -219,11 +211,11 @@
   <div class="cc-modal" id="modal-syllabus">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>☰</span> <span id="syllabus-modal-title">Academic Syllabus & Lab Practicums</span></h2>
+        <h2><span>☰</span> <span id="syllabus-modal-title">Complete Curriculum Syllabus</span></h2>
         <button class="btn-close-modal" id="btn-close-syllabus">✕</button>
       </div>
       <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-        Curriculum syllabus divided into semester lectures and laboratory practicums with automated verification:
+        Exhaustive multi-stage syllabus from absolute beginner basics to advanced production mastery. Click any exercise to practice:
       </p>
       <div id="syllabus-units-container">
         <!-- Rendered dynamically -->
@@ -235,14 +227,14 @@
   <div class="cc-modal" id="modal-cheatsheet">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>📖</span> <span id="cheatsheet-modal-title">Theoretical Compendium & Lexicon</span></h2>
+        <h2><span>📖</span> <span id="cheatsheet-modal-title">Universal Terms, Syntax & Concepts Encyclopedia</span></h2>
         <button class="btn-close-modal" id="btn-close-cheatsheet">✕</button>
       </div>
       <input
         type="text"
         class="cheatsheet-search"
         id="cheatsheet-search-input"
-        placeholder="Search theoretical theorems, memory models, compiler phases, algorithmic complexities, ACID guarantees..."
+        placeholder="Search any term, syntax keyword, memory model, compiler concept, data structure, or database guarantee..."
       />
       <div class="cheatsheet-grid" id="cheatsheet-cards-container">
         <!-- Rendered dynamically -->

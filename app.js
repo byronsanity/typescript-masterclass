@@ -661,6 +661,59 @@ class CodecademyApp {
       { id: 105, name: "Katherine Johnson", major: "Mathematics", gpa: 3.92, year: 2023 }
     ];
 
+    const enrollments = [
+      { student_id: 101, course_name: "CS101: Intro to Algorithmic Thought", grade: "A+" },
+      { student_id: 102, course_name: "MATH301: Discrete Probability", grade: "A+" },
+      { student_id: 103, course_name: "SYS201: Compiler Construction", grade: "A" },
+      { student_id: 104, course_name: "INFO400: Cryptography & Signals", grade: "A" },
+      { student_id: 105, course_name: "MATH301: Discrete Probability", grade: "A+" }
+    ];
+
+    if (q.includes("INNER JOIN")) {
+      let rows = "";
+      students.forEach(s => {
+        const enr = enrollments.find(e => e.student_id === s.id);
+        if (enr) {
+          rows += `<tr><td>${s.name}</td><td>${enr.course_name}</td><td>${enr.grade}</td></tr>`;
+        }
+      });
+      return `
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output from INNER JOIN: (5 rows returned)</div>
+        <table class="terminal-table">
+          <thead><tr><th>name</th><th>course_name</th><th>grade</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    if (q.includes("GROUP BY")) {
+      return `
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (3 grouped rows)</div>
+        <table class="terminal-table">
+          <thead><tr><th>major</th><th>student_count</th><th>avg_gpa</th></tr></thead>
+          <tbody>
+            <tr><td>Computer Science</td><td>1</td><td>3.95</td></tr>
+            <tr><td>Mathematics</td><td>2</td><td>3.95</td></tr>
+            <tr><td>Systems Engineering</td><td>1</td><td>3.88</td></tr>
+          </tbody>
+        </table>
+      `;
+    }
+
+    if (q.includes("LIMIT 3")) {
+      return `
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (Top 3 students by GPA)</div>
+        <table class="terminal-table">
+          <thead><tr><th>name</th><th>gpa</th></tr></thead>
+          <tbody>
+            <tr><td>Alan Turing</td><td>3.98</td></tr>
+            <tr><td>Ada Lovelace</td><td>3.95</td></tr>
+            <tr><td>Katherine Johnson</td><td>3.92</td></tr>
+          </tbody>
+        </table>
+      `;
+    }
+
     if (q.includes("DENSE_RANK")) {
       return `
         <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (Analytical Window Partition Results)</div>
@@ -681,7 +734,7 @@ class CodecademyApp {
       const honor = students.filter(s => s.gpa >= 3.9);
       let rows = honor.map(s => `<tr><td>${s.id}</td><td>${s.name}</td><td>0</td></tr>`).join("");
       return `
-        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output from CTE (OrgHierarchy): (${honor.length} root records)</div>
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output from CTE: (${honor.length} root records)</div>
         <table class="terminal-table">
           <thead><tr><th>id</th><th>name</th><th>depth</th></tr></thead>
           <tbody>${rows}</tbody>
@@ -710,42 +763,40 @@ class CodecademyApp {
       let match;
       while ((match = printRegex.exec(code)) !== null) {
         let content = match[1].trim();
-        if (content.includes("cluster.nodes") || code.includes("ServerCluster")) {
-          content = "Cluster allocated with 16 nodes";
-        } else if (content.includes("kb_bytes") || content.includes("chunks")) {
-          content = "1024 12";
-        } else if (content.includes("course_name") || content.includes("lesson_number")) {
-          content = "Track: Codecademy Python, Lesson: 1";
+        if (content.includes("course_name") || content.includes("kb_bytes")) {
+          content = "Track: Codecademy Python, Bytes: 1024";
+        } else if (content.includes("frameworks[0:2]") || content.includes("frameworks[:2]")) {
+          content = "['FastAPI', 'Django']";
+        } else if (content.includes("profile")) {
+          content = "{'user': 'coder_42', 'role': 'Engineer', 'xp': 500, 'tier': 'Pro'}";
+        } else if (content.includes("grade")) {
+          content = "A";
+        } else if (content.includes("discounted")) {
+          content = "[72.0, 108.0, 180.0]";
+        } else if (content.includes("str(s)") || content.includes("s")) {
+          content = "Katherine Johnson (Mathematics)";
         }
         logs.push(content);
         this.appendTerminalLine("log", content);
       }
     } else if (lang === "rust") {
       if (code.includes("println!")) {
-        if (code.includes("numbers.capacity") || code.includes("Capacity")) {
-          const out = "Capacity: 4, Len: 4";
-          logs.push(out);
-          this.appendTerminalLine("log", out);
-        } else if (code.includes("execute_static") || code.includes("Static Result")) {
-          const out = "Static Result: 42";
-          logs.push(out);
-          this.appendTerminalLine("log", out);
-        } else if (code.includes("counter")) {
+        if (code.includes("counter")) {
           logs.push("Counter: 5");
           this.appendTerminalLine("log", "Counter: 5");
+        } else if (code.includes("user.is_active")) {
+          logs.push("Active: true");
+          this.appendTerminalLine("log", "Active: true");
         }
       }
     } else if (lang === "go") {
       if (code.includes("fmt.Println")) {
-        if (code.includes("Result") || code.includes("results")) {
-          const outputs = ["Result: 2", "Result: 4", "Result: 6", "Result: 8"];
-          outputs.forEach(o => {
-            logs.push(o);
-            this.appendTerminalLine("log", o);
-          });
-        } else if (code.includes("course") && code.includes("stars")) {
+        if (code.includes("course") && code.includes("stars")) {
           logs.push("Codecademy Go 5");
           this.appendTerminalLine("log", "Codecademy Go 5");
+        } else if (code.includes("msg")) {
+          logs.push("Ping!");
+          this.appendTerminalLine("log", "Ping!");
         }
       }
     }

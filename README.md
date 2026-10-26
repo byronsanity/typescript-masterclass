@@ -1,53 +1,54 @@
-# 🏛️ Polyglot Institute of Technology — University CS Degree Hub
+# 🌐 Codecademy Polyglot Masterclass — The Complete Programming Encyclopedia
 
-> **Rigorous, collegiate-level computer science curriculum covering formal type lattices, virtual memory topography, storage engine internals, distributed concurrency schedulers, and JIT compilers.**
-
----
-
-## 🎓 Academic Specializations & Course Catalog
-
-1. 📘 **CS 242: Programming Languages, Type Theory & Compiler Design (TypeScript)**
-   - Mathematical Subtyping Lattices ($\top = \text{unknown}$, $\bot = \text{never}$)
-   - Category-theoretic variance: Covariance, Contravariance under `--strictFunctionTypes`, Invariance
-   - Turing-complete type-level computation: Recursive conditional types, distributive laws over unions, pattern matching via `infer`
-   - Zero-cost nominal type modeling via compile-time phantom branding
-
-2. 🗄️ **CS 145: Database Systems Architecture, Storage Engines & Relational Calculus (SQL)**
-   - Formal Relational Algebra ($\sigma, \pi, \bowtie_\theta, \gamma$) and B+ Tree indexing fanout
-   - Advanced analytical window frames: `DENSE_RANK() OVER (PARTITION BY ... ORDER BY ...)`
-   - Transitive closure and hierarchical DAG traversal using recursive CTEs with fixed-point termination
-   - Transaction processing, ACID formal guarantees, WAL (Write-Ahead Logging), 2PL, and Multi-Version Concurrency Control (MVCC)
-
-3. 🦀 **CS 213: Systems Programming, Memory Topography & Borrow Mechanics (Rust)**
-   - Virtual memory space anatomy: Stack frame layout, heap arena allocators, and memory fences
-   - The fundamental theorem of Rust safety: $\text{Aliasing} \oplus \text{Mutability}$
-   - Compile-time static analysis: Non-Lexical Lifetimes (NLL), borrow regions, and lifetime variance
-   - Zero-cost static monomorphization vs. dynamic vtable dispatch (`&dyn Trait` fat pointers)
-
-4. 🦫 **CS 110: Concurrency, Runtime Schedulers & Distributed Systems (Go)**
-   - The Go runtime $M:P:G$ work-stealing scheduler model and non-cooperative preemption
-   - Communicating Sequential Processes (CSP) calculi and channel memory internals (`hchan` ring buffer, wait queues)
-   - High-throughput worker pool architectures with bounded resource consumption and backpressure
-   - Compiler escape analysis: Stack allocation vs. heap allocation decisions
-
-5. 🐍 **CS 107: Interpreter Internals, Virtual Machines & Dynamic Runtimes (Python)**
-   - CPython evaluation loop (`ceval.c`), bytecode disassembly (`dis`), and `PyObject` reference counting
-   - Python memory layout: PyMalloc arenas, pools, blocks, and cyclic generational garbage collection
-   - The Descriptor Protocol (`__get__`, `__set__`, `__delete__`) and C3 Linearization Method Resolution Order (MRO)
-
-6. 🟨 **CS 142: JIT Compilation, Hidden Classes & Web Runtime Architecture (JavaScript)**
-   - Google V8 engine pipeline: Ignition Bytecode Interpreter vs. TurboFan Optimizing Compiler
-   - Hidden classes (Shapes) and transition trees; avoiding deoptimizations and polymorphic inline caches (IC)
-   - Event Loop turn order: Microtask queues (`queueMicrotask`, `Promise`) vs. Macrotask queues
+> **Learn programming languages from start to finish with comprehensive conceptual theory, memory models, syntax blueprints, and real-time interactive coding exercises.**
 
 ---
 
-## 🖥️ The Academic 3-Pane Laboratory IDE
+## 📚 Complete Language Paths (From Start to Finish)
+
+1. 📘 **TypeScript: Complete Guide (Start to Finish)**
+   - **Stage 1: Primitive Types, Type Inference & The Type Lattice**: Explicit annotations, type inference engine, Top/Bottom types (`unknown` vs `any` vs `never` vs `void`), type assertions (`as`), and const assertions (`as const`).
+   - **Stage 2: Arrays, Tuples & Enums**: `number[]`, `ReadonlyArray<T>`, labeled tuples `[lat: number, lng: number]`, and tuple rest elements.
+   - **Stage 3: Object Modeling, Interfaces & Structural Typing**: Interfaces, `readonly` modifiers, optional properties `?`, interface inheritance (`extends`), and dynamic `Record<K, V>` types.
+   - **Stage 4: Union Types, Type Narrowing & Control Flow**: Union operators (`|`), control flow analysis with type guards (`typeof`, `instanceof`, `in`), and discriminated unions with exhaustiveness proofs via `never`.
+   - **Stage 5: Generics, Constraints & Utility Types**: Generic functions `<T>`, generic constraints (`extends`), `keyof` lookup operators, and standard utility types (`Partial`, `Required`, `Readonly`, `Pick`, `Omit`).
+
+2. 🐍 **Python 3: Complete Guide (Start to Finish)**
+   - **Stage 1: Syntax, Numbers & Formatted Output**: Dynamic variables, numeric operators (`//`, `%`, `**`), f-strings, conditionals (`if`/`elif`/`else`), and Pythonic truthiness rules.
+   - **Stage 2: Lists, Slicing & Dictionaries**: Mutable lists, slice notation `[start:stop:step]`, O(1) hash table dictionaries, and safe lookups via `.get()`.
+   - **Stage 3: Comprehensions, Functions & OOP**: Single-line list comprehensions with filters, classes, `__init__`, `self`, and dunder magic methods (`__str__`, `__len__`).
+
+3. 🗄️ **SQL: Complete Guide (Start to Finish)**
+   - **Stage 1: Basic Queries, Filtering & Sorting**: `SELECT`, column aliases (`AS`), relational `WHERE` clauses, sorting (`ORDER BY ASC/DESC`), and pagination via `LIMIT`.
+   - **Stage 2: Aggregations, Relational Joins & CTEs**: Aggregate functions (`COUNT`, `AVG`, `SUM`), row grouping (`GROUP BY`), multi-table relational queries (`INNER JOIN`), and Common Table Expressions (`WITH`).
+
+4. 🦀 **Rust: Complete Guide (Start to Finish)**
+   - **Stage 1: Memory Topography, Mutability & Ownership**: Stack vs heap topography, immutable by default vs `let mut`, ownership transfer (moves vs clones), and the Aliasing XOR Mutability invariant.
+   - **Stage 2: Structs, Associated Methods & Pattern Matching**: Custom data structures (`struct`), associated functions and methods (`impl`), and exhaustive control flow via `match`.
+
+5. 🦫 **Go: Complete Guide (Start to Finish)**
+   - **Stage 1: Syntax, Slices & Concurrency**: Package structure, short variable declarations (`:=`), dynamic slices (`append()`, `len()`), goroutines (`go func()`), and synchronized message-passing channels (`chan`).
+
+6. 🟨 **JavaScript (ES6+): Complete Guide (Start to Finish)**
+   - **Stage 1: Modern Foundations, Array Pipelines & Asynchrony**: Block scoping (`let`/`const`), arrow functions, functional array pipelines (`map`, `filter`), promises, and `async`/`await` non-blocking execution.
+
+---
+
+## 🖥️ The Interactive 3-Pane Codecademy Environment
 
 ```
 ┌─────────────────────────────────┬──────────────────────────────────┬─────────────────────────────┐
-│ 1. LECTURE & LAB PRACTICUM      │ 2. LABORATORY SOURCE EDITOR      │ 3. RUNTIME KERNEL & TESTS   │
+│ 1. INSTRUCTIONS PANE            │ 2. CODE EDITOR PANE              │ 3. LIVE TERMINAL PANE       │
 │                                 │                                  │                             │
+│ • Concept explanation & syntax  │ • Multi-language code editor     │ • Unix/macOS header dots    │
+│ • Under the Hood memory models  │ • Synchronized line gutter       │ • Shell prompt ($ ts-node)  │
+│ • Step-by-step task checklist:  │ • Tab key (2-space indent)       │ • Real-time stdout capture  │
+│   [✓] 1. Declare variable ...   │ • [▶ Run] (Ctrl + Enter)         │ • Automated test evaluator  │
+│   [✓] 2. Format output ...      │ • [↺ Reset] / [📋 Copy]          │ • Instant feedback          │
+│ • "Stuck? Get a hint" drawer    │                                  │ • Confetti celebration      │
+│ • [◀ Back] [Next ▶] navigation  │                                  │                             │
+└─────────────────────────────────┴──────────────────────────────────┴─────────────────────────────┘
+```
 │ • Formal Theorems & Semantics   │ • collegiate source tab          │ • Unix/macOS header dots    │
 │ • ASCII Memory Layout Diagrams  │ • Synchronized line gutter       │ • Shell prompt ($ ts-node)  │
 │ • Rigorous Laboratory Problems: │ • 2-space Tab key handling       │ • Real-time stdout capture  │

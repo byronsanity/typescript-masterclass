@@ -3,78 +3,242 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Polyglot Academy: Terms, Syntax & Applications</title>
+  <title>Codecademy - Interactive Coding Academy</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
 
-  <!-- Confetti Canvas -->
+  <!-- Confetti Canvas for Celebrations -->
   <canvas id="confetti-canvas"></canvas>
 
-  <!-- Header Navigation -->
-  <header class="app-header">
-    <div class="logo-group" onclick="app.openLanguageModal()">
-      <span class="lang-active-icon">🌐</span>
-      <div class="logo-text">Polyglot Academy</div>
-    </div>
-
-    <!-- Language Selector Dropdown Pill -->
-    <button class="lang-selector-btn" id="lang-select-button" title="Switch Language Track">
-      <span id="current-lang-icon">📘</span>
-      <span id="current-lang-name">TypeScript</span>
-      <span style="font-size: 11px; opacity: 0.7;">▾</span>
-    </button>
-
-    <div class="header-center">
-      <div class="search-box">
-        <span class="search-icon">🔍</span>
-        <input type="text" id="global-search-input" placeholder="Search terms, syntax, memory models, APIs...">
+  <!-- Codecademy Header Navigation -->
+  <header class="cc-header">
+    <div class="cc-brand">
+      <div class="cc-logo" id="logo-home-btn" title="Codecademy Home">
+        <span class="cc-badge">[C]</span>
+        <span>codecademy</span>
       </div>
+
+      <!-- Course Track Switcher Pill -->
+      <button class="course-selector-pill" id="course-selector-btn" title="Switch Course Track">
+        <span id="header-lang-icon">📘</span>
+        <span id="header-lang-title">Learn TypeScript</span>
+        <span style="font-size: 11px; opacity: 0.7;">▾</span>
+      </button>
     </div>
 
-    <div class="header-actions">
-      <!-- Gamified Level & XP HUD -->
-      <div class="gamify-hud">
-        <div class="rank-badge">
-          <span>🏆</span>
-          <span id="hud-rank-title">Lvl 1: Code Novice</span>
-        </div>
-        <div class="xp-container">
-          <div class="xp-bar-bg">
-            <div class="xp-bar-fill" id="hud-xp-fill"></div>
-          </div>
-          <span class="xp-text" id="hud-xp-text">0 XP</span>
+    <!-- Center Progress Pill & Syllabus -->
+    <div class="cc-header-center">
+      <div class="progress-pill">
+        <span id="progress-percent-label">0% Complete</span>
+        <div class="progress-track">
+          <div class="progress-bar-fill" id="progress-bar-fill" style="width: 0%;"></div>
         </div>
       </div>
 
-      <!-- Sound Toggle -->
-      <button class="btn-icon" id="sound-toggle-btn" title="Toggle Sound FX">🔊</button>
+      <button class="btn-cc" id="btn-open-syllabus" title="View Course Syllabus">
+        <span>☰</span>
+        <span>Syllabus</span>
+      </button>
+    </div>
 
-      <!-- Dark / Light Mode Toggle -->
-      <button class="btn-icon" id="theme-toggle-btn" title="Toggle Theme">🌙</button>
+    <!-- Actions: Cheatsheet, Sound, Theme -->
+    <div class="cc-header-actions">
+      <button class="btn-cc" id="btn-open-cheatsheet" title="Search Cheatsheet & Terms">
+        <span>📖</span>
+        <span>Cheatsheet</span>
+      </button>
+
+      <button class="btn-cc" id="sound-toggle-btn" title="Toggle Sound FX">
+        <span id="sound-icon">🔊</span>
+      </button>
+
+      <button class="btn-cc" id="theme-toggle-btn" title="Toggle Dark/Light Theme">
+        <span id="theme-icon">🌙</span>
+      </button>
     </div>
   </header>
 
-  <!-- Main App Shell -->
-  <div class="app-container">
-    
-    <!-- Left Sidebar: Modules & Nav -->
-    <aside class="app-sidebar">
-      <div id="sidebar-modules">
-        <!-- Rendered dynamically by app.js -->
-      </div>
-    </aside>
+  <!-- Codecademy 3-Pane Split Workspace -->
+  <main class="cc-workspace">
 
-    <!-- Main View Area -->
-    <main class="app-main">
-      <div class="content-wrapper" id="main-content-view">
-        <!-- Rendered dynamically by app.js -->
+    <!-- LEFT PANE: LESSON NARRATIVE & INSTRUCTIONS (~35%) -->
+    <section class="cc-pane-left" id="pane-left">
+      <div class="pane-nav-bar">
+        <span id="breadcrumb-unit-title">UNIT 1: GETTING STARTED</span>
+        <span id="breadcrumb-step-badge">1 / 6</span>
       </div>
-    </main>
 
+      <div class="pane-content">
+        <div class="lesson-tag" id="lesson-type-badge">EXERCISE</div>
+        <h1 class="lesson-title" id="lesson-headline">Loading lesson...</h1>
+
+        <!-- Explanatory Narrative & Code Snippets -->
+        <div class="lesson-narrative" id="lesson-narrative-content">
+          <!-- Populated dynamically by app.js -->
+        </div>
+
+        <!-- Task Checklist Card (Core Codecademy mechanism) -->
+        <div class="instructions-card" id="instructions-container">
+          <div class="instructions-title">
+            <span>📋</span>
+            <span>Instructions</span>
+          </div>
+
+          <div class="task-list" id="task-checklist">
+            <!-- Dynamically populated tasks -->
+          </div>
+
+          <!-- Hint Drawer -->
+          <div class="hint-container">
+            <div class="hint-trigger" id="hint-toggle-btn">
+              <span>💡</span>
+              <span id="hint-toggle-text">Stuck? Get a hint</span>
+              <span id="hint-arrow">▾</span>
+            </div>
+            <div class="hint-body" id="hint-content-box">
+              <!-- Dynamically populated hint -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Success Banner -->
+        <div class="success-banner" id="lesson-success-banner">
+          <div style="font-size: 24px; margin-bottom: 6px;">🎉</div>
+          <div style="font-weight: 800; font-size: 16px; color: var(--accent-green); margin-bottom: 4px;">Exercise Complete!</div>
+          <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">All tasks successfully validated. Ready for the next lesson!</div>
+          <button class="btn-cc primary" id="btn-banner-next">Continue to Next Exercise ▶</button>
+        </div>
+      </div>
+
+      <!-- Left Pane Footer Navigation -->
+      <footer class="pane-footer">
+        <span class="pane-footer-counter" id="footer-step-counter">Exercise 1 of 6</span>
+        <div class="pane-footer-nav">
+          <button class="btn-cc" id="btn-nav-prev" title="Previous Exercise">◀ Back</button>
+          <button class="btn-cc primary btn-nav-next" id="btn-nav-next" title="Next Exercise">Next ▶</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- CENTER PANE: CODE EDITOR (~38%) -->
+    <section class="cc-pane-editor" id="pane-editor">
+      <div class="editor-header">
+        <div class="editor-tab">
+          <span id="editor-file-icon">📄</span>
+          <span id="editor-filename">main.ts</span>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn-cc" id="btn-copy-code" title="Copy code to clipboard">
+            <span>📋</span>
+            <span>Copy</span>
+          </button>
+          <button class="btn-cc" id="btn-reset-code" title="Reset code to original starter code">
+            <span>↺</span>
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="editor-body-wrapper">
+        <!-- Synchronized Line Numbers Gutter -->
+        <div class="editor-gutter" id="editor-gutter">1</div>
+        <!-- Active Code Editor -->
+        <textarea
+          id="code-editor"
+          class="editor-textarea"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          placeholder="// Type your code here..."
+        ></textarea>
+      </div>
+
+      <!-- Editor Action Bar -->
+      <footer class="editor-footer">
+        <button class="btn-cc primary" id="btn-run-code" title="Run and validate code (Ctrl + Enter)">
+          <span style="font-size: 13px;">▶</span>
+          <span>Run</span>
+        </button>
+        <div class="run-shortcut-hint">
+          Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>
+        </div>
+      </footer>
+    </section>
+
+    <!-- RIGHT PANE: LIVE TERMINAL & TEST RUNNER (~27%) -->
+    <section class="cc-pane-terminal" id="pane-terminal">
+      <div class="terminal-header">
+        <div class="window-dots">
+          <span class="dot red"></span>
+          <span class="dot yellow"></span>
+          <span class="dot green"></span>
+        </div>
+        <div class="terminal-title" id="terminal-window-title">bash - output</div>
+        <button class="btn-cc" id="btn-clear-term" style="padding: 2px 8px; font-size: 11px;">Clear</button>
+      </div>
+
+      <div class="terminal-body" id="terminal-body">
+        <div class="terminal-prompt" id="terminal-initial-prompt">$ ts-node main.ts</div>
+        <div id="terminal-output-area"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: COURSE SELECTOR TRACKS -->
+  <div class="cc-modal" id="modal-courses">
+    <div class="cc-modal-box">
+      <div class="modal-header-row">
+        <h2><span>🌐</span> Choose a Learning Track</h2>
+        <button class="btn-close-modal" id="btn-close-courses">✕</button>
+      </div>
+      <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
+        Select any programming language to begin an interactive Codecademy-style curriculum with real-time task validation:
+      </p>
+      <div class="lang-switcher-grid" id="course-list-grid">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SYLLABUS CURRICULUM -->
+  <div class="cc-modal" id="modal-syllabus">
+    <div class="cc-modal-box">
+      <div class="modal-header-row">
+        <h2><span>☰</span> <span id="syllabus-modal-title">Course Syllabus</span></h2>
+        <button class="btn-close-modal" id="btn-close-syllabus">✕</button>
+      </div>
+      <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
+        Jump directly to any exercise or review completed concepts:
+      </p>
+      <div id="syllabus-units-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHEATSHEET & UNIVERSAL GLOSSARY -->
+  <div class="cc-modal" id="modal-cheatsheet">
+    <div class="cc-modal-box">
+      <div class="modal-header-row">
+        <h2><span>📖</span> <span id="cheatsheet-modal-title">Language Cheatsheet & Glossary</span></h2>
+        <button class="btn-close-modal" id="btn-close-cheatsheet">✕</button>
+      </div>
+      <input
+        type="text"
+        class="cheatsheet-search"
+        id="cheatsheet-search-input"
+        placeholder="Search terms, syntax patterns, data structures, keywords..."
+      />
+      <div class="cheatsheet-grid" id="cheatsheet-cards-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
   </div>
 
   <!-- Scripts -->

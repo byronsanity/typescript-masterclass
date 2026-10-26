@@ -1,63 +1,72 @@
-# 🌐 Polyglot Code Academy & Universal Language Encyclopedia
+# 🌐 Codecademy Polyglot — Interactive Coding Platform
 
-> **From Core Mental Models & Terms to Comprehensive Syntax and Production Architecture.**
+> **Learn programming languages step-by-step with real-time task validation, interactive 3-pane split workspace, and comprehensive terminology encyclopedia.**
 
-Welcome to the **Polyglot Code Academy**, an encyclopedic, multi-language reference manual, interactive learning platform, and certification suite covering the premier programming languages and paradigms:
-
-- 📘 **TypeScript / JavaScript** — Static typing, structural duck typing, type lattice, Next.js / Node.js
-- 🐍 **Python** — Memory reference counting, CPython GIL, comprehensions, decorators, FastAPI & AI
-- 🦀 **Rust** — Ownership, borrow checker, lifetimes, pattern matching, Tokio async, WebAssembly
-- 🐹 **Go (Golang)** — CSP concurrency, goroutines & channels, implicit interfaces, cloud microservices
-- ☕ **Java** — JVM internals, JIT compilation, G1/ZGC garbage collectors, Streams API, Spring Boot
-- ⚡ **C++** — RAII, smart pointers, Rule of 5, zero-cost abstractions, game engines & low-latency HFT
-- 🗄️ **SQL** — ACID transactions, B-Tree indexes, relational algebra, CTEs, window functions, query plans
+A recreation of the iconic **Codecademy** learning environment:
+- 📘 **Learn TypeScript** — Static typing, interfaces, tuples, structural subtyping, generics
+- 🐍 **Learn Python 3** — Variables, slicing, dictionaries, list comprehensions, scripting
+- 🟨 **Learn JavaScript** — Modern ES6+, `let`/`const`, arrow functions, `map`/`filter`, async/await
+- 🗄️ **Learn SQL** — `SELECT`, `WHERE`, `ORDER BY`, `LIMIT`, `GROUP BY`, `INNER JOIN`
+- 🦀 **Learn Rust** — Mutability `let mut`, structs & `impl`, pattern matching `match`
+- 🦫 **Learn Go** — Short declaration `:=`, slices & `append()`, goroutines & channels
 
 ---
 
-## 🏛️ The 3-Tier Curriculum Structure
-
-Every single language in this academy follows a comprehensive 3-chapter technical blueprint:
+## 💻 The Codecademy 3-Pane Learning Architecture
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│  CHAPTER 1: COMPLETE TERMS, DEFINITIONS & MEMORY ARCHITECTURES         │
-│  - Deep dive on memory allocation (Stack vs Heap, Value vs Reference)  │
-│  - Execution engine lifecycle (Compilers, JIT, AST, Bytecode, VM)      │
-│  - Paradigm mechanics (Static vs Dynamic, Structural vs Nominal)       │
-├────────────────────────────────────────────────────────────────────────┤
-│  CHAPTER 2: THE DEFINITIVE SYNTAX HANDBOOK                             │
-│  - Variables, mutability rules, and primitive types                    │
-│  - Operators, type casting, and pattern matching                       │
-│  - Control flow, exhaustive switches, and error handling mechanics     │
-│  - Data structures (Slices, Vectors, Tuples, Records, CTEs)            │
-│  - Generics, Templates, Traits, and Type-Level Metaprogramming         │
-├────────────────────────────────────────────────────────────────────────┤
-│  CHAPTER 3: REAL-WORLD PRODUCTION ARCHITECTURE                         │
-│  - Production frameworks (Next.js, FastAPI, Tokio, Gin, Spring Boot)   │
-│  - Microservices, concurrency synchronization, and network I/O         │
-│  - Database indexing, query planning (EXPLAIN ANALYZE), connection pool│
-└────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────┬──────────────────────────────────┬─────────────────────────────┐
+│ 1. INSTRUCTIONS PANE            │ 2. CODE EDITOR PANE              │ 3. LIVE TERMINAL PANE       │
+│                                 │                                  │                             │
+│ • Concept explanation & syntax  │ • Multi-language code editor     │ • macOS / Unix header dots  │
+│ • Step-by-step task checklist:  │ • Line numbers gutter            │ • Shell prompt ($ ts-node)  │
+│   [✓] 1. Declare variable ...   │ • Tab key (2-space indent)       │ • Live stdout output        │
+│   [✓] 2. Format output ...      │ • [▶ Run] (Ctrl + Enter)         │ • Automated test evaluator  │
+│ • "Stuck? Get a hint" drawer    │ • [↺ Reset] / [📋 Copy]          │ • Real-time task feedback   │
+│ • [◀ Back] [Next ▶] navigation  │                                  │ • Confetti celebration      │
+└─────────────────────────────────┴──────────────────────────────────┴─────────────────────────────┘
 ```
 
 ---
 
-## 📖 Universal Terms Encyclopedia (Built-in)
+## 🌟 Key Platform Features
 
-The platform features an instant-searchable reference encyclopedia defining core computer science concepts across all languages:
-* **Memory & Lifetimes**: RAII, Borrow Checker, Aliasing XOR Mutability, Generational GC, Reference Counting, Escape Analysis.
-* **Execution & Compilers**: AST, Bytecode, JIT Compilation, Monomorphization, Type Erasure, Virtual Threads.
-* **Concurrency Models**: Communicating Sequential Processes (CSP), Event Loops, Goroutines, Data Races, Mutexes, Locks.
-* **Type Theory**: Covariance, Contravariance, Invariance, Bivariance, Structural vs. Nominal Typing, Branded Types.
-* **Databases & Storage**: ACID Guarantees, B-Tree Indexing, CTEs, Window Functions, Sharding, Isolation Levels.
+1. **Step-by-Step Task Checklist (Codecademy Core)**:
+   - Each lesson breaks down instructions into clear, numbered tasks.
+   - The test engine evaluates your code and execution output automatically.
+   - Tasks turn from gray circles into animated green checkmarks (`✓`) as you satisfy each condition.
+   - When all tasks pass, celebratory confetti bursts across the screen, a victory chime sounds, and the `Next ▶` button pulses ready.
+
+2. **Full Codecademy Syllabus & Curriculum Drawer**:
+   - Click `☰ Syllabus` in the top header to view the complete course outline, units, and exercises.
+   - Easily track completed lessons (`✓`) and jump directly to any exercise.
+
+3. **Searchable Language Cheatsheet & Universal Glossary**:
+   - Click `📖 Cheatsheet` to open the instant-filter reference manual.
+   - Covers core computer science definitions: **Borrow Checker**, **ACID**, **AST**, **Closures**, **CSP**, **Covariance / Contravariance**, **Generics**, **RAII**, and **Structural Typing**.
+
+4. **100% Client-Side & Zero Setup**:
+   - Runs instantly in any modern web browser via `index.html`.
+   - Zero servers or backend dependencies required — works directly on GitHub Pages!
 
 ---
 
-## 🎮 Interactive Platform Features
+## 🚀 Quick Start
 
-1. **Language Switcher**: Click the language badge in the header or sidebar to dynamically switch tracks.
-2. **Interactive Code Sandboxes**: Write, modify, and test starter code with simulated compiler output.
-3. **Multi-Question Diagnostic Quizzes**: 5 questions per module with instant feedback and technical explanations.
-4. **Master Certification Exams (15 Qs per Language)**: Comprehensive assessments testing Terms, Syntax, and Applications.
+Simply open `index.html` in your web browser:
+```bash
+# On Windows PowerShell:
+Start-Process index.html
+
+# Or run local development server:
+npx serve .
+```
+
+### TypeScript Validation
+```bash
+npm install
+npm run typecheck
+```
 5. **Printable Certificate of Mastery**: Complete an exam to generate a verified, printable certificate with your name, score, and rank badge.
 6. **Gamified XP & Rank System**: Earn XP, level up from *Code Novice* to *Grand Polyglot Architect*, with retro 8-bit audio chimes and canvas confetti celebrations.
 

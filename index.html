@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TypeScript Masterclass: Zero to Grand Architect</title>
+  <title>Polyglot Academy: Terms, Syntax & Applications</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,20 +11,27 @@
 </head>
 <body>
 
-  <!-- Confetti Canvas for Gamified Celebrations -->
+  <!-- Confetti Canvas -->
   <canvas id="confetti-canvas"></canvas>
 
   <!-- Header Navigation -->
   <header class="app-header">
-    <div class="logo-group" onclick="app.navigateToLesson('m1-l1')">
-      <div class="ts-badge">TS</div>
-      <div class="logo-text">TypeScript Academy</div>
+    <div class="logo-group" onclick="app.openLanguageModal()">
+      <span class="lang-active-icon">🌐</span>
+      <div class="logo-text">Polyglot Academy</div>
     </div>
+
+    <!-- Language Selector Dropdown Pill -->
+    <button class="lang-selector-btn" id="lang-select-button" title="Switch Language Track">
+      <span id="current-lang-icon">📘</span>
+      <span id="current-lang-name">TypeScript</span>
+      <span style="font-size: 11px; opacity: 0.7;">▾</span>
+    </button>
 
     <div class="header-center">
       <div class="search-box">
         <span class="search-icon">🔍</span>
-        <input type="text" id="global-search-input" placeholder="Search concepts, types, keywords (e.g. infer, satisfies, covariance)...">
+        <input type="text" id="global-search-input" placeholder="Search terms, syntax, memory models, APIs...">
       </div>
     </div>
 
@@ -33,7 +40,7 @@
       <div class="gamify-hud">
         <div class="rank-badge">
           <span>🏆</span>
-          <span id="hud-rank-title">Lvl 1: TypeScript Novice</span>
+          <span id="hud-rank-title">Lvl 1: Code Novice</span>
         </div>
         <div class="xp-container">
           <div class="xp-bar-bg">
@@ -43,29 +50,18 @@
         </div>
       </div>
 
-      <!-- Course Progress Percentage -->
-      <div class="progress-widget">
-        <div class="progress-bar-container">
-          <div class="progress-bar-fill" id="header-progress-fill"></div>
-        </div>
-        <span id="header-progress-pct" style="font-weight: 700; color: var(--accent-blue);">0%</span>
-      </div>
-
-      <!-- Sound Toggle (Web Audio API) -->
+      <!-- Sound Toggle -->
       <button class="btn-icon" id="sound-toggle-btn" title="Toggle Sound FX">🔊</button>
 
       <!-- Dark / Light Mode Toggle -->
       <button class="btn-icon" id="theme-toggle-btn" title="Toggle Theme">🌙</button>
-
-      <!-- Mobile Menu Button -->
-      <button class="btn-icon" id="mobile-menu-btn" style="display: none;" title="Toggle Sidebar">☰</button>
     </div>
   </header>
 
   <!-- Main App Shell -->
   <div class="app-container">
     
-    <!-- Left Sidebar: Modules & Game Arenas -->
+    <!-- Left Sidebar: Modules & Nav -->
     <aside class="app-sidebar">
       <div id="sidebar-modules">
         <!-- Rendered dynamically by app.js -->
@@ -86,4 +82,3 @@
   <script src="app.js"></script>
 </body>
 </html>
-

@@ -1,9 +1,9 @@
 /**
- * Polyglot Institute of Technology — Department of Computer Science
- * Academic Course Syllabus, Lecture Compendiums & Laboratory Practicums
+ * Polyglot Institute of Technology — Department of Computer Science & Systems Engineering
+ * Academic Curriculum, Formal Lecture Notes, Theoretical Compendium & Laboratory Practicums
  *
- * Specializations:
- * - CS 242: Programming Languages, Type Theory & Compiler Emitted Output (TypeScript)
+ * Course Catalog:
+ * - CS 242: Programming Languages, Type Theory & Compiler Design (TypeScript)
  * - CS 145: Database Systems Architecture, Storage Engines & Relational Calculus (SQL)
  * - CS 213: Systems Programming, Memory Topography & Borrow Mechanics (Rust)
  * - CS 110: Concurrency, Runtime Schedulers & Distributed Systems (Go)
@@ -131,14 +131,16 @@ const UNIVERSAL_GLOSSARY = [
 
 const CODECADEMY_COURSES = {
   /* ==========================================================================
-     CS 242: PROGRAMMING LANGUAGES, TYPE THEORY & COMPILER EMISSION (TYPESCRIPT)
+     CS 242: PROGRAMMING LANGUAGES, TYPE THEORY & COMPILER DESIGN (TYPESCRIPT)
      ========================================================================== */
   typescript: {
     id: "typescript",
     name: "CS 242: Type Systems & Compiler Design",
+    courseCode: "CS 242",
     icon: "📘",
     color: "#3178c6",
-    tagline: "Collegiate curriculum: Formal Type Lattices, Variance, Distributive Conditional Types & AST Transformations",
+    credits: 10,
+    tagline: "Advanced collegiate curriculum: Mathematical Type Lattices, Variance, Distributive Conditional Types & AST Transformations",
     units: [
       {
         id: "cs242-u1",
@@ -151,11 +153,11 @@ const CODECADEMY_COURSES = {
             filename: "type_lattice.ts",
             command: "ts-node type_lattice.ts",
             narrative: `
-              <p>In formal type theory, subtyping is modeled as a partially ordered set (poset) forming a <strong>Bounded Mathematical Lattice</strong>:</p>
+              <p>In formal programming language semantics, subtyping forms a <strong>Bounded Mathematical Lattice</strong> $\\mathcal{L} = (\\mathcal{T}, \\le, \\wedge, \\vee)$:</p>
               <div class="memory-diagram-box">
-                THE MATHEMATICAL TYPE LATTICE (TS Poset)
+                THE MATHEMATICAL TYPE LATTICE (Poset Hierarchy)
                 ======================================================
-                     [ Top Element: ⊤ = unknown ]  (Superset of all types)
+                     [ Top Element: ⊤ = unknown ]  (Superset of all values)
                                 /       \\
                         string             number ... (Concrete types)
                                 \\       /
@@ -311,7 +313,7 @@ dogHandler({ species: "Canine", bark: () => {} });`,
       },
       {
         id: "cs242-u2",
-        title: "Module 2: Advanced Type-Level Metaprogramming",
+        title: "Module 2: Advanced Type-Level Metaprogramming & Nominal Types",
         lessons: [
           {
             id: "cs242-2-1",
@@ -471,9 +473,11 @@ console.log(shipOrder(uid, oid));`,
   sql: {
     id: "sql",
     name: "CS 145: Database Systems & Relational Engines",
+    courseCode: "CS 145",
     icon: "🗄️",
     color: "#e38c00",
-    tagline: "Collegiate curriculum: Relational Calculus, B+ Trees, Write-Ahead Logging, MVCC & Recursive CTEs",
+    credits: 10,
+    tagline: "Advanced collegiate curriculum: Relational Calculus, B+ Tree Fanout, Write-Ahead Logging (WAL), MVCC & Recursive CTEs",
     units: [
       {
         id: "cs145-u1",
@@ -486,7 +490,7 @@ console.log(shipOrder(uid, oid));`,
             filename: "analytics.sql",
             command: "sqlite3 university.db",
             narrative: `
-              <p>In Codd's Relational Algebra, standard aggregations ($\gamma$) collapse multiple tuples into a single scalar value. <strong>Window Functions</strong> compute over partitioned tuple frames while preserving row identities.</p>
+              <p>In Codd's Relational Algebra, standard aggregations ($\gamma$) collapse multiple tuples into a single scalar value. <strong>Window Functions</strong> compute over partitioned tuple frames while preserving individual row identities.</p>
               <div class="memory-diagram-box">
                 ANALYTICAL WINDOW FRAME TOPOGRAPHY
                 ======================================================
@@ -578,9 +582,11 @@ SELECT id, name, depth FROM OrgHierarchy;`,
   rust: {
     id: "rust",
     name: "CS 213: Systems Programming & Memory Models",
+    courseCode: "CS 213",
     icon: "🦀",
     color: "#dea584",
-    tagline: "Collegiate curriculum: Virtual Memory, Stack/Heap Topography, RAII, Aliasing XOR Mutability & Traits",
+    credits: 10,
+    tagline: "Advanced collegiate curriculum: Virtual Memory, Stack/Heap Topography, RAII, Aliasing XOR Mutability & Traits",
     units: [
       {
         id: "cs213-u1",
@@ -729,9 +735,11 @@ fn main() {
   go: {
     id: "go",
     name: "CS 110: Concurrency & Runtime Systems",
+    courseCode: "CS 110",
     icon: "🦫",
     color: "#00add8",
-    tagline: "Collegiate curriculum: The M:P:G Scheduler, CSP Process Calculi, Channel Internals & Network Polling",
+    credits: 10,
+    tagline: "Advanced collegiate curriculum: The M:P:G Scheduler, CSP Process Calculi, Channel Internals & Network Polling",
     units: [
       {
         id: "cs110-u1",
@@ -873,9 +881,11 @@ func main() {
   python: {
     id: "python",
     name: "CS 107: Interpreter Internals & Virtual Machines",
+    courseCode: "CS 107",
     icon: "🐍",
     color: "#3776ab",
-    tagline: "Collegiate curriculum: CPython Cevel Loop, PyObject Memory Model, Generational GC & Descriptors",
+    credits: 10,
+    tagline: "Advanced collegiate curriculum: CPython Cevel Loop, PyObject Memory Model, Generational GC & Descriptors",
     units: [
       {
         id: "cs107-u1",
@@ -983,9 +993,11 @@ print(f"Cluster allocated with {cluster.nodes} nodes")`,
   javascript: {
     id: "javascript",
     name: "CS 142: JIT Compilers & V8 Architecture",
+    courseCode: "CS 142",
     icon: "🟨",
     color: "#f7df1e",
-    tagline: "Collegiate curriculum: Ignition Bytecode, TurboFan Deoptimization, Hidden Class Shape Transitions & The Event Loop",
+    credits: 10,
+    tagline: "Advanced collegiate curriculum: Ignition Bytecode, TurboFan Deoptimization, Hidden Class Shape Transitions & The Event Loop",
     units: [
       {
         id: "cs142-u1",

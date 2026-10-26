@@ -32,6 +32,15 @@
 
     <!-- Center Progress Pill & Syllabus -->
     <div class="cc-header-center">
+      <!-- Collegiate Academic Standing & GPA HUD -->
+      <div class="gpa-hud-pill" id="gpa-hud-pill" title="Click to view Official Academic Transcript">
+        <span class="gpa-seal">🎓</span>
+        <span id="hud-credits-count">0 / 60 ECTS</span>
+        <span class="hud-divider">|</span>
+        <span id="hud-gpa-val" style="color: var(--accent-green); font-weight: 800;">GPA 4.00</span>
+        <span class="badge-honors" id="hud-honors-badge">Honors</span>
+      </div>
+
       <div class="progress-pill">
         <span id="progress-percent-label">0% Complete</span>
         <div class="progress-track">
@@ -238,6 +247,63 @@
       <div class="cheatsheet-grid" id="cheatsheet-cards-container">
         <!-- Rendered dynamically -->
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: OFFICIAL ACADEMIC TRANSCRIPT & GPA -->
+  <div class="cc-modal" id="modal-transcript">
+    <div class="cc-modal-box">
+      <div class="modal-header-row">
+        <h2><span>🎓</span> Official Academic Transcript & Degree Audit</h2>
+        <button class="btn-close-modal" id="btn-close-transcript">✕</button>
+      </div>
+
+      <div class="transcript-header-card">
+        <div>
+          <div style="font-size: 18px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px;">
+            Candidate: <span style="color: var(--accent-cyan);">Polyglot Computer Science Scholar</span>
+          </div>
+          <div style="font-size: 13px; color: var(--text-secondary);">
+            Department of Computer Science & Systems Engineering • Accreditation Board
+          </div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 24px; font-weight: 900; color: var(--accent-green);" id="transcript-gpa-display">4.00</div>
+          <div class="badge-honors" id="transcript-honors-display">Summa Cum Laude</div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;">
+        <div style="background: var(--bg-pane-editor); border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">ECTS Credits Earned</div>
+          <div style="font-size: 20px; font-weight: 800; color: var(--accent-cyan);" id="transcript-credits-val">0</div>
+        </div>
+        <div style="background: var(--bg-pane-editor); border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Labs Verified</div>
+          <div style="font-size: 20px; font-weight: 800; color: var(--accent-green);" id="transcript-labs-val">0</div>
+        </div>
+        <div style="background: var(--bg-pane-editor); border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Degree Standing</div>
+          <div style="font-size: 16px; font-weight: 800; color: var(--accent-yellow); margin-top: 2px;" id="transcript-standing-val">Dean's List</div>
+        </div>
+      </div>
+
+      <h3 style="font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-primary); margin-bottom: 8px;">
+        Course Enrollment & Laboratory Verification Log
+      </h3>
+      <table class="transcript-table">
+        <thead>
+          <tr>
+            <th>Course Code & Title</th>
+            <th>ECTS</th>
+            <th>Verification Status</th>
+            <th>Academic Grade</th>
+          </tr>
+        </thead>
+        <tbody id="transcript-courses-body">
+          <!-- Dynamically populated -->
+        </tbody>
+      </table>
     </div>
   </div>
 

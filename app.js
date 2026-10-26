@@ -39,6 +39,7 @@ class CodecademyApp {
 
     // Initial render
     this.loadCourse(this.currentCourseId, this.currentLessonIndex);
+    this.updateAcademicHUD();
   }
 
   /* ---------------- AUDIO ENGINE (Web Audio API) ---------------- */
@@ -223,13 +224,27 @@ class CodecademyApp {
     this.domModalCourses = document.getElementById("modal-courses");
     this.domModalSyllabus = document.getElementById("modal-syllabus");
     this.domModalCheatsheet = document.getElementById("modal-cheatsheet");
+    this.domModalTranscript = document.getElementById("modal-transcript");
     this.domBtnCloseCourses = document.getElementById("btn-close-courses");
     this.domBtnCloseSyllabus = document.getElementById("btn-close-syllabus");
     this.domBtnCloseCheatsheet = document.getElementById("btn-close-cheatsheet");
+    this.domBtnCloseTranscript = document.getElementById("btn-close-transcript");
     this.domCourseListGrid = document.getElementById("course-list-grid");
     this.domSyllabusUnitsContainer = document.getElementById("syllabus-units-container");
     this.domCheatsheetCardsContainer = document.getElementById("cheatsheet-cards-container");
     this.domCheatsheetSearchInput = document.getElementById("cheatsheet-search-input");
+
+    // Collegiate HUD
+    this.domGpaHudPill = document.getElementById("gpa-hud-pill");
+    this.domHudCreditsCount = document.getElementById("hud-credits-count");
+    this.domHudGpaVal = document.getElementById("hud-gpa-val");
+    this.domHudHonorsBadge = document.getElementById("hud-honors-badge");
+    this.domTranscriptCreditsVal = document.getElementById("transcript-credits-val");
+    this.domTranscriptLabsVal = document.getElementById("transcript-labs-val");
+    this.domTranscriptStandingVal = document.getElementById("transcript-standing-val");
+    this.domTranscriptGpaDisplay = document.getElementById("transcript-gpa-display");
+    this.domTranscriptHonorsDisplay = document.getElementById("transcript-honors-display");
+    this.domTranscriptCoursesBody = document.getElementById("transcript-courses-body");
   }
 
   bindEvents() {
@@ -238,6 +253,9 @@ class CodecademyApp {
     this.domLogoHomeBtn.addEventListener("click", () => this.openCoursesModal());
     this.domBtnOpenSyllabus.addEventListener("click", () => this.openSyllabusModal());
     this.domBtnOpenCheatsheet.addEventListener("click", () => this.openCheatsheetModal());
+    if (this.domGpaHudPill) {
+      this.domGpaHudPill.addEventListener("click", () => this.openTranscriptModal());
+    }
 
     // Sound Toggle
     this.domSoundToggleBtn.addEventListener("click", () => {
@@ -305,9 +323,12 @@ class CodecademyApp {
     this.domBtnCloseCourses.addEventListener("click", () => this.closeModals());
     this.domBtnCloseSyllabus.addEventListener("click", () => this.closeModals());
     this.domBtnCloseCheatsheet.addEventListener("click", () => this.closeModals());
+    if (this.domBtnCloseTranscript) {
+      this.domBtnCloseTranscript.addEventListener("click", () => this.closeModals());
+    }
 
     // Close modal on click outside
-    [this.domModalCourses, this.domModalSyllabus, this.domModalCheatsheet].forEach(modal => {
+    [this.domModalCourses, this.domModalSyllabus, this.domModalCheatsheet, this.domModalTranscript].filter(Boolean).forEach(modal => {
       modal.addEventListener("click", (e) => {
         if (e.target === modal) this.closeModals();
       });
@@ -595,6 +616,7 @@ class CodecademyApp {
       this.domLessonSuccessBanner.classList.add("visible");
       this.domBtnNavNext.classList.add("ready");
       this.updateProgressBar();
+      this.updateAcademicHUD();
     } else {
       this.playSound("task_fail");
     }
@@ -910,10 +932,85 @@ class CodecademyApp {
     });
   }
 
+  openTranscriptModal() {
+    this.updateAcademicHUD();
+    if (!this.domTranscriptCoursesBody) return;
+
+    this.domTranscriptCoursesBody.innerHTML = "";
+    Object.values(this.courses).forEach(c => {
+      const lessons = this.getFlattenedLessons(c);
+      const completedCount = lessons.filter(l => this.completedLessons.includes(l.id)).length;
+      const ratio = lessons.length > 0 ? (completedCount / lessons.length) : 0;
+
+      let grade = "Enrolled";
+      let statusColor = "var(--text-muted)";
+      if (ratio === 1.0) {
+        grade = "A+ (Honors)";
+        statusColor = "var(--accent-green)";
+      } else if (ratio >= 0.5) {
+        grade = "A";
+        statusColor = "var(--accent-cyan)";
+      } else if (completedCount > 0) {
+        grade = "In Progress";
+        statusColor = "var(--accent-yellow)";
+      }
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>
+          <span style="font-weight: 700; color: var(--text-primary);">${c.name}</span>
+          <div style="font-size: 11px; color: var(--text-muted);">${c.tagline}</div>
+        </td>
+        <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">${c.credits || 10} ECTS</td>
+        <td style="color: ${statusColor}; font-weight: 600;">
+          ${completedCount} / ${lessons.length} Labs Verified (${Math.round(ratio * 100)}%)
+        </td>
+        <td style="font-family: var(--font-mono); font-weight: 800; color: ${ratio === 1 ? 'var(--accent-green)' : 'var(--text-primary)'};">
+          ${grade}
+        </td>
+      `;
+      this.domTranscriptCoursesBody.appendChild(tr);
+    });
+
+    if (this.domModalTranscript) {
+      this.domModalTranscript.classList.add("active");
+    }
+  }
+
+  updateAcademicHUD() {
+    const totalCreditsPossible = 60;
+    const allCourses = Object.values(this.courses);
+    const totalLessonsAll = allCourses.reduce((acc, c) => acc + this.getFlattenedLessons(c).length, 0);
+    const totalCompleted = this.completedLessons.length;
+
+    const creditsEarned = Math.round((totalCompleted / Math.max(1, totalLessonsAll)) * totalCreditsPossible);
+    const gpa = totalCompleted > 0 ? (4.00).toFixed(2) : "4.00";
+    let honors = "Dean's List";
+
+    if (totalCompleted >= totalLessonsAll) {
+      honors = "Summa Cum Laude";
+    } else if (totalCompleted >= totalLessonsAll * 0.6) {
+      honors = "Magna Cum Laude";
+    } else if (totalCompleted >= totalLessonsAll * 0.3) {
+      honors = "Cum Laude";
+    }
+
+    if (this.domHudCreditsCount) this.domHudCreditsCount.textContent = `${creditsEarned} / ${totalCreditsPossible} ECTS`;
+    if (this.domHudGpaVal) this.domHudGpaVal.textContent = `GPA ${gpa}`;
+    if (this.domHudHonorsBadge) this.domHudHonorsBadge.textContent = honors;
+
+    if (this.domTranscriptCreditsVal) this.domTranscriptCreditsVal.textContent = `${creditsEarned} ECTS`;
+    if (this.domTranscriptLabsVal) this.domTranscriptLabsVal.textContent = `${totalCompleted} / ${totalLessonsAll}`;
+    if (this.domTranscriptStandingVal) this.domTranscriptStandingVal.textContent = honors;
+    if (this.domTranscriptGpaDisplay) this.domTranscriptGpaDisplay.textContent = gpa;
+    if (this.domTranscriptHonorsDisplay) this.domTranscriptHonorsDisplay.textContent = honors;
+  }
+
   closeModals() {
     this.domModalCourses.classList.remove("active");
     this.domModalSyllabus.classList.remove("active");
     this.domModalCheatsheet.classList.remove("active");
+    if (this.domModalTranscript) this.domModalTranscript.classList.remove("active");
   }
 }
 

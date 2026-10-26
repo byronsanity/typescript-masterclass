@@ -13,9 +13,12 @@ class PolyglotAcademyApp {
       completedLessons: JSON.parse(localStorage.getItem("polyglot_completed") || "[]"),
       theme: localStorage.getItem("polyglot_theme") || "dark",
       soundEnabled: localStorage.getItem("polyglot_sound") !== "false",
-      currentView: "lesson", // "lesson" | "quiz" | "sandbox" | "hub"
+      currentView: "lesson", // "lesson" | "quiz" | "sandbox" | "exam"
       activeLessonId: null,
-      activeQuizModuleId: null
+      activeQuizModuleId: null,
+      quizAnswers: {},
+      examAnswers: {},
+      examSubmitted: false
     };
 
     this.audioCtx = null;
@@ -231,7 +234,6 @@ class PolyglotAcademyApp {
   }
 
   bindEvents() {
-    // Sound Toggle
     this.soundToggleBtn.addEventListener("click", () => {
       this.state.soundEnabled = !this.state.soundEnabled;
       localStorage.setItem("polyglot_sound", this.state.soundEnabled.toString());
@@ -239,7 +241,6 @@ class PolyglotAcademyApp {
       this.showToast(this.state.soundEnabled ? "Sound Effects ON" : "Sound Muted");
     });
 
-    // Theme Toggle
     this.themeToggleBtn.addEventListener("click", () => {
       this.state.theme = this.state.theme === "dark" ? "light" : "dark";
       localStorage.setItem("polyglot_theme", this.state.theme);
@@ -247,12 +248,10 @@ class PolyglotAcademyApp {
       this.themeToggleBtn.textContent = this.state.theme === "dark" ? "🌙" : "☀️";
     });
 
-    // Language Selector Click
     document.getElementById("lang-select-button").addEventListener("click", () => {
       this.openLanguageModal();
     });
 
-    // Search
     const searchInput = document.getElementById("global-search-input");
     searchInput.addEventListener("input", (e) => {
       this.handleSearch(e.target.value.toLowerCase().trim());
@@ -282,7 +281,7 @@ class PolyglotAcademyApp {
           <div class="lang-card-desc">${lang.tagline}</div>
           <div class="lang-card-tags">
             <span class="lang-tag">${lang.primaryUse.split(",")[0]}</span>
-            <span class="lang-tag">Terms &rarr; Apps</span>
+            <span class="lang-tag">Terms &rarr; Syntax &rarr; Apps</span>
           </div>
         </div>
       `;
@@ -291,10 +290,10 @@ class PolyglotAcademyApp {
     modal.innerHTML = `
       <div class="lang-modal-box">
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <h2 style="font-size: 24px; font-weight: 800; color: var(--text-primary);">🌐 Select Language to Master</h2>
+          <h2 style="font-size: 24px; font-weight: 800; color: var(--text-primary);">🌐 Select Language Track</h2>
           <button class="btn-icon" onclick="document.getElementById('lang-modal').classList.remove('active')">&times;</button>
         </div>
-        <p style="color: var(--text-muted); margin-top: 6px;">Choose a language track to explore its terms, syntax, and production applications.</p>
+        <p style="color: var(--text-muted); margin-top: 6px;">Explore terms, syntax, and real-world architectures across 7 major programming languages.</p>
         <div class="lang-grid">
           ${langCards}
         </div>
@@ -313,6 +312,9 @@ class PolyglotAcademyApp {
     const lang = this.getCurrentLang();
     this.state.activeLessonId = lang.modules[0].lessons[0].id;
     this.state.currentView = "lesson";
+    this.state.quizAnswers = {};
+    this.state.examAnswers = {};
+    this.state.examSubmitted = false;
     this.updateHUD();
     this.playSound("correct");
     this.render();
@@ -376,7 +378,7 @@ class PolyglotAcademyApp {
             }).join("")}
             <li class="lesson-nav-btn ${this.state.currentView === "quiz" && this.state.activeQuizModuleId === mod.id ? "active" : ""}"
                 onclick="app.navigateToQuiz('${mod.id}')" style="color: var(--accent-purple);">
-              <span>🎯 ${mod.badge} Quiz</span>
+              <span>🎯 ${mod.badge} Quiz (5 Questions)</span>
               <span>⭐</span>
             </li>
           </ul>
@@ -385,12 +387,15 @@ class PolyglotAcademyApp {
     });
 
     html += `
-      <div class="sidebar-section-title" style="margin-top: 20px;">Interactive Tools</div>
+      <div class="sidebar-section-title" style="margin-top: 20px;">Certification & Tools</div>
+      <div class="nav-link-item ${this.state.currentView === "exam" ? "active" : ""}" onclick="app.navigateToExam()" style="color: var(--accent-yellow); font-weight: 700;">
+        <span>🎓</span> <span>${lang.name} Master Exam (15 Qs)</span>
+      </div>
       <div class="nav-link-item ${this.state.currentView === "sandbox" ? "active" : ""}" onclick="app.navigateToSandbox()">
         <span>💻</span> <span>${lang.name} Code Sandbox</span>
       </div>
       <div class="nav-link-item" onclick="app.openLanguageModal()">
-        <span>🌐</span> <span>Browse All Languages</span>
+        <span>🌐</span> <span>Browse All 7 Languages</span>
       </div>
     `;
 
@@ -412,6 +417,15 @@ class PolyglotAcademyApp {
   navigateToQuiz(modId) {
     this.state.currentView = "quiz";
     this.state.activeQuizModuleId = modId;
+    this.state.quizAnswers = {};
+    this.render();
+    document.querySelector(".app-main").scrollTop = 0;
+  }
+
+  navigateToExam() {
+    this.state.currentView = "exam";
+    this.state.examAnswers = {};
+    this.state.examSubmitted = false;
     this.render();
     document.querySelector(".app-main").scrollTop = 0;
   }
@@ -437,6 +451,8 @@ class PolyglotAcademyApp {
       this.renderLessonView();
     } else if (this.state.currentView === "quiz") {
       this.renderQuizView();
+    } else if (this.state.currentView === "exam") {
+      this.renderExamView();
     } else if (this.state.currentView === "sandbox") {
       this.renderSandboxView();
     }
@@ -491,17 +507,18 @@ class PolyglotAcademyApp {
         <button class="btn-nav" onclick="app.openLanguageModal()">&larr; Switch Language</button>
         <div style="display: flex; gap: 12px;">
           ${!isCompleted ? `<button class="btn-nav" style="border-color: var(--accent-green); color: var(--accent-green);" onclick="app.markLessonComplete('${currentLesson.id}', ${currentLesson.xp})">Mark as Complete (+${currentLesson.xp} XP)</button>` : ""}
-          ${nextLesson ? `<button class="btn-nav primary" onclick="app.navigateToLesson('${nextLesson.id}')">Next Lesson &rarr;</button>` : `<button class="btn-nav primary" onclick="app.navigateToQuiz('${currentModule.id}')">Take Module Quiz &rarr;</button>`}
+          ${nextLesson ? `<button class="btn-nav primary" onclick="app.navigateToLesson('${nextLesson.id}')">Next Lesson &rarr;</button>` : `<button class="btn-nav primary" onclick="app.navigateToQuiz('${currentModule.id}')">Take ${currentModule.badge} Quiz (5 Questions) &rarr;</button>`}
         </div>
       </div>
     `;
   }
 
-  // 2. QUIZ VIEW
+  // 2. QUIZ VIEW (Full Multi-Question Assessment)
   renderQuizView() {
     const lang = this.getCurrentLang();
     const mod = lang.modules.find(m => m.id === this.state.activeQuizModuleId) || lang.modules[0];
     const quiz = mod.quiz || [];
+    const answeredCount = Object.keys(this.state.quizAnswers).length;
 
     let html = `
       <div class="breadcrumb">
@@ -513,14 +530,24 @@ class PolyglotAcademyApp {
       </div>
 
       <div class="lesson-header">
-        <h1>🎯 ${lang.name}: ${mod.title} Quiz</h1>
-        <p style="color: var(--text-muted); margin-top: 8px;">Test your knowledge from core terms to code syntax.</p>
+        <h1>🎯 ${lang.name}: ${mod.title} Assessment</h1>
+        <p style="color: var(--text-muted); margin-top: 8px;">
+          5 comprehensive diagnostic questions. Select an option to see instant technical explanations.
+        </p>
       </div>
 
-      <div class="quiz-container">
+      <div style="background: var(--bg-card); padding: 12px 20px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+        <div><strong>Progress:</strong> <span id="quiz-progress-text">${answeredCount} / ${quiz.length} Answered</span></div>
+        <div style="color: var(--accent-blue); font-weight: 700;">+30 XP per correct answer</div>
+      </div>
+
+      <div class="quiz-container" style="margin-top: 0;">
     `;
 
     quiz.forEach((qItem, qIdx) => {
+      const selected = this.state.quizAnswers[qIdx];
+      const isAnswered = selected !== undefined;
+
       html += `
         <div class="question-card" id="quiz-q-${qIdx}">
           <div class="question-title">
@@ -528,14 +555,22 @@ class PolyglotAcademyApp {
             <span>${qItem.q}</span>
           </div>
           <div class="options-grid">
-            ${qItem.opts.map((opt, optIdx) => `
-              <button class="option-btn" onclick="app.answerQuizQuestion(${qIdx}, ${optIdx}, ${qItem.ans})">
-                <span>${String.fromCharCode(65 + optIdx)})</span>
-                <span>${opt}</span>
-              </button>
-            `).join("")}
+            ${qItem.opts.map((opt, optIdx) => {
+              let btnClass = "option-btn";
+              if (isAnswered) {
+                btnClass += " locked";
+                if (optIdx === qItem.ans) btnClass += " correct";
+                else if (selected === optIdx) btnClass += " wrong";
+              }
+              return `
+                <button class="${btnClass}" onclick="app.answerQuizQuestion(${qIdx}, ${optIdx}, ${qItem.ans})">
+                  <span>${String.fromCharCode(65 + optIdx)})</span>
+                  <span>${opt}</span>
+                </button>
+              `;
+            }).join("")}
           </div>
-          <div class="explanation-tray" id="quiz-exp-${qIdx}">
+          <div class="explanation-tray ${isAnswered ? "visible" : ""}" id="quiz-exp-${qIdx}">
             <strong>Technical Rationale:</strong> ${qItem.exp}
           </div>
         </div>
@@ -546,7 +581,7 @@ class PolyglotAcademyApp {
       </div>
       <div class="lesson-nav-footer">
         <button class="btn-nav" onclick="app.navigateToLesson('${mod.lessons[0].id}')">&larr; Back to Lesson</button>
-        <button class="btn-nav primary" onclick="app.navigateToSandbox()">Open ${lang.name} Sandbox &rarr;</button>
+        <button class="btn-nav primary" onclick="app.navigateToExam()">Take Full ${lang.name} Master Exam (15 Qs) &rarr;</button>
       </div>
     `;
 
@@ -554,6 +589,9 @@ class PolyglotAcademyApp {
   }
 
   answerQuizQuestion(qIdx, selectedOpt, correctOpt) {
+    if (this.state.quizAnswers[qIdx] !== undefined) return;
+    this.state.quizAnswers[qIdx] = selectedOpt;
+
     const card = document.getElementById(`quiz-q-${qIdx}`);
     const btns = card.querySelectorAll(".option-btn");
     const exp = document.getElementById(`quiz-exp-${qIdx}`);
@@ -572,9 +610,175 @@ class PolyglotAcademyApp {
     } else {
       this.playSound("wrong");
     }
+
+    const mod = this.getCurrentLang().modules.find(m => m.id === this.state.activeQuizModuleId) || this.getCurrentLang().modules[0];
+    document.getElementById("quiz-progress-text").textContent = `${Object.keys(this.state.quizAnswers).length} / ${mod.quiz.length} Answered`;
   }
 
-  // 3. SANDBOX VIEW
+  // 3. MASTER CERTIFICATION EXAM VIEW (All 15 Questions for current language)
+  renderExamView() {
+    const lang = this.getCurrentLang();
+    // Gather all questions across all 3 modules
+    const allQuestions = [];
+    lang.modules.forEach(m => {
+      if (m.quiz) {
+        m.quiz.forEach(q => allQuestions.push({ ...q, moduleTitle: m.title }));
+      }
+    });
+
+    const answeredCount = Object.keys(this.state.examAnswers).length;
+
+    let html = `
+      <div class="breadcrumb">
+        <span>${lang.name}</span>
+        <span>&rsaquo;</span>
+        <span class="current">Master Certification Exam</span>
+      </div>
+
+      <div class="lesson-header">
+        <h1>🎓 ${lang.name} Master Certification Examination</h1>
+        <p style="color: var(--text-muted); margin-top: 8px;">
+          Comprehensive 15-question exam testing your knowledge across Terms & Concepts, Syntax & Idioms, and Production Architecture.
+        </p>
+      </div>
+
+      <div style="background: var(--bg-card); padding: 16px 24px; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+        <div>
+          <strong>Exam Progress:</strong> <span id="exam-answered-count">${answeredCount}</span> of ${allQuestions.length} Answered
+        </div>
+        <button class="btn-nav primary" onclick="app.submitExam()">Submit & Issue Certificate</button>
+      </div>
+
+      <div class="exam-list">
+    `;
+
+    allQuestions.forEach((q, idx) => {
+      const selected = this.state.examAnswers[idx];
+      const isSubmitted = this.state.examSubmitted;
+
+      html += `
+        <div class="question-item" id="exam-q-${idx}">
+          <div class="question-prompt">
+            <span class="question-number">Q${idx + 1}.</span>
+            <span>[${q.moduleTitle.split(".")[1] || q.moduleTitle}] ${q.q}</span>
+          </div>
+          <div class="options-list">
+            ${q.opts.map((opt, optIdx) => {
+              let classes = "option-pill";
+              if (selected === optIdx) classes += " selected";
+              if (isSubmitted) {
+                classes += " locked";
+                if (optIdx === q.ans) classes += " correct";
+                else if (selected === optIdx) classes += " wrong";
+              }
+              return `
+                <button class="${classes}" onclick="app.recordExamAnswer(${idx}, ${optIdx})">
+                  <span>${String.fromCharCode(65 + optIdx)})</span>
+                  <span>${opt}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+          ${isSubmitted ? `
+            <div class="explanation-card open" style="margin-top: 12px;">
+              <strong>Technical Rationale:</strong> ${q.exp}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    });
+
+    html += `
+      </div>
+
+      <div style="margin-top: 32px; text-align: center;">
+        <button class="btn-nav primary" style="font-size: 16px; padding: 16px 36px;" onclick="app.submitExam()">
+          Submit ${lang.name} Exam & Unlock Certificate
+        </button>
+      </div>
+    `;
+
+    this.contentContainer.innerHTML = html;
+  }
+
+  recordExamAnswer(qIdx, optIdx) {
+    if (this.state.examSubmitted) return;
+    this.state.examAnswers[qIdx] = optIdx;
+    const item = document.getElementById(`exam-q-${qIdx}`);
+    const btns = item.querySelectorAll(".option-pill");
+    btns.forEach((b, idx) => {
+      if (idx === optIdx) b.classList.add("selected");
+      else b.classList.remove("selected");
+    });
+    document.getElementById("exam-answered-count").textContent = Object.keys(this.state.examAnswers).length;
+    this.playSound("correct");
+  }
+
+  submitExam() {
+    const lang = this.getCurrentLang();
+    const allQuestions = [];
+    lang.modules.forEach(m => {
+      if (m.quiz) m.quiz.forEach(q => allQuestions.push(q));
+    });
+
+    this.state.examSubmitted = true;
+    let correctCount = 0;
+    allQuestions.forEach((q, idx) => {
+      if (this.state.examAnswers[idx] === q.ans) correctCount++;
+    });
+
+    const scorePct = Math.round((correctCount / allQuestions.length) * 100);
+    this.addXP(300, `Completed ${lang.name} Master Exam`);
+    this.playSound("levelup");
+    this.triggerConfetti();
+
+    this.renderExamView();
+    this.showCertificateModal(scorePct, correctCount, allQuestions.length);
+  }
+
+  showCertificateModal(scorePct, correctCount, totalQuestions) {
+    const lang = this.getCurrentLang();
+    let modal = document.getElementById("cert-modal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "cert-modal";
+      modal.className = "cert-modal";
+      document.body.appendChild(modal);
+    }
+
+    const userName = prompt(`Enter your name for your ${lang.name} Certificate of Mastery:`, "Byron Del Rosario") || "Polyglot Master";
+
+    let rankTitle = `${lang.name} Senior Engineer`;
+    if (scorePct >= 90) rankTitle = `Grand ${lang.name} Architect`;
+    else if (scorePct >= 75) rankTitle = `Advanced ${lang.name} Systems Specialist`;
+
+    modal.innerHTML = `
+      <div class="certificate-sheet">
+        <div class="cert-title">${lang.name} Mastery</div>
+        <div class="cert-subtitle">Language Semantics, Syntax & Production Systems</div>
+        <p>This certifies that</p>
+        <div class="cert-recipient">${userName}</div>
+        <div class="cert-desc">
+          has successfully passed the comprehensive examination in <strong>${lang.name}</strong>, mastering terms & concepts, language idioms, and production architecture with a score of <strong>${scorePct}% (${correctCount}/${totalQuestions})</strong>.
+        </div>
+        <div>
+          <span class="badge-rank">${rankTitle}</span>
+        </div>
+        <div class="cert-footer">
+          <div>Verified: Complete Polyglot Curriculum</div>
+          <div>Issued: ${new Date().toLocaleDateString()}</div>
+        </div>
+        <div style="margin-top: 32px; display: flex; gap: 16px; justify-content: center;">
+          <button class="btn-nav" onclick="window.print()">🖨️ Print Certificate</button>
+          <button class="btn-nav primary" onclick="document.getElementById('cert-modal').classList.remove('active')">Close</button>
+        </div>
+      </div>
+    `;
+
+    modal.classList.add("active");
+  }
+
+  // 4. SANDBOX VIEW
   renderSandboxView() {
     const lang = this.getCurrentLang();
 
@@ -637,19 +841,18 @@ class PolyglotAcademyApp {
         this.playSound("wrong");
       }
     } else {
-      // High-fidelity compilation simulator for systems/backend languages
-      output.textContent = `[COMPILER]: Analyzing ${lang.name} source AST...\n[CHECKER]: Type safety & borrow/pointer verification passed.\n[EMITTER]: Generating executable target binary...\n\n--- [PROGRAM OUTPUT] ---\n`;
+      output.textContent = `[COMPILER]: Analyzing ${lang.name} source AST...\n[CHECKER]: Type safety & memory verification passed.\n[EMITTER]: Generating target binary...\n\n--- [PROGRAM OUTPUT] ---\n`;
       setTimeout(() => {
         if (lang.id === "python") {
-          output.textContent += `Original: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\nEvens Squared: [4, 16, 36, 64, 100]\nHonor Roll: {'Alice': 95, 'Charlie': 92}\n\n>> Process finished with exit code 0`;
+          output.textContent += `Original Numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\nEvens Squared: [4, 16, 36, 64, 100]\nTop Tier Students (>=90): {'Alice': 95, 'Charlie': 92}\n\n>> Process finished with exit code 0`;
         } else if (lang.id === "rust") {
-          output.textContent += `Sum of even squares: 20\n\n>> Process terminated with code 0 (0.002s)`;
+          output.textContent += `Numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\nSum of even squares: 220\n\n>> Process terminated cleanly (0.002s)`;
         } else if (lang.id === "golang") {
           output.textContent += `Received: Hello from concurrent Goroutine!\n\n>> Go goroutine synchronization complete.`;
         } else if (lang.id === "java") {
-          output.textContent += `Initializing JVM Simulator...\nFiltered: [Alice, Charlie]\n\n>> JVM execution finished successfully.`;
+          output.textContent += `Initializing JVM Simulator...\nFiltered Performers: [Alice, Charlie]\n\n>> JVM execution finished successfully.`;
         } else if (lang.id === "cpp") {
-          output.textContent += `Computed Total: 150\n\n>> Program executed in 0.00012s (Deterministic memory freed).`;
+          output.textContent += `Computed Sum: 150\n\n>> Program executed in 0.00012s (Deterministic memory freed).`;
         } else if (lang.id === "sql") {
           output.textContent += `| department_name | total_employees | average_salary |\n|-----------------|-----------------|----------------|\n| Engineering     | 42              | 145000.00       |\n| Product         | 18              | 128000.00       |\n\n(2 rows retrieved in 1.4ms via B-Tree index scan)`;
         }

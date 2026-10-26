@@ -921,3 +921,175 @@ td {
     height: auto;
   }
 }
+
+/* Exam and Multi-Question Assessment Components */
+.exam-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.question-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  transition: border-color 0.2s ease;
+}
+
+.question-item:hover {
+  border-color: var(--accent-blue);
+}
+
+.question-prompt {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+  display: flex;
+  gap: 10px;
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option-pill {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  text-align: left;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.option-pill:hover:not(.locked) {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: var(--accent-blue);
+  color: var(--text-primary);
+}
+
+.option-pill.selected {
+  border-color: var(--accent-blue);
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.option-pill.correct {
+  background: rgba(52, 211, 153, 0.15) !important;
+  border-color: var(--accent-green) !important;
+  color: var(--accent-green) !important;
+  font-weight: 600;
+}
+
+.option-pill.wrong {
+  background: rgba(248, 113, 113, 0.15) !important;
+  border-color: var(--accent-red) !important;
+  color: var(--accent-red) !important;
+}
+
+.explanation-card {
+  margin-top: 14px;
+  padding: 14px 18px;
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  border-left: 3px solid var(--accent-indigo);
+  display: none;
+}
+
+.explanation-card.open {
+  display: block;
+}
+
+/* Certificate Generator Modal */
+.cert-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+  z-index: 300;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.cert-modal.active {
+  display: flex;
+}
+
+.certificate-sheet {
+  background: #0f172a;
+  border: 4px double #38bdf8;
+  border-radius: var(--radius-lg);
+  padding: 48px;
+  max-width: 760px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 0 50px rgba(56, 189, 248, 0.4);
+  position: relative;
+  color: #f8fafc;
+}
+
+.cert-title {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #38bdf8;
+  margin-bottom: 8px;
+}
+
+.cert-subtitle {
+  font-size: 14px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 24px;
+}
+
+.cert-recipient {
+  font-size: 28px;
+  font-weight: 700;
+  border-bottom: 2px solid #818cf8;
+  display: inline-block;
+  padding: 4px 32px;
+  margin: 16px 0;
+  color: #fbbf24;
+}
+
+.cert-desc {
+  font-size: 16px;
+  color: #cbd5e1;
+  max-width: 540px;
+  margin: 16px auto 28px;
+  line-height: 1.6;
+}
+
+.badge-rank {
+  display: inline-block;
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  background: var(--accent-green);
+  color: #0f172a;
+}
+
+.cert-footer {
+  display: flex;
+  justify-content: space-around;
+  margin-top: 36px;
+  font-size: 13px;
+  color: #94a3b8;
+}

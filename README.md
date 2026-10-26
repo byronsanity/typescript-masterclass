@@ -2,13 +2,13 @@
 
 > **Learn programming languages step-by-step with real-time task validation, interactive 3-pane split workspace, and comprehensive terminology encyclopedia.**
 
-A recreation of the iconic **Codecademy** learning environment:
-- 📘 **Learn TypeScript** — Static typing, interfaces, tuples, structural subtyping, generics
-- 🐍 **Learn Python 3** — Variables, slicing, dictionaries, list comprehensions, scripting
-- 🟨 **Learn JavaScript** — Modern ES6+, `let`/`const`, arrow functions, `map`/`filter`, async/await
-- 🗄️ **Learn SQL** — `SELECT`, `WHERE`, `ORDER BY`, `LIMIT`, `GROUP BY`, `INNER JOIN`
-- 🦀 **Learn Rust** — Mutability `let mut`, structs & `impl`, pattern matching `match`
-- 🦫 **Learn Go** — Short declaration `:=`, slices & `append()`, goroutines & channels
+A recreation of the iconic **Codecademy** learning environment with exhaustive multi-unit professional tracks:
+- 📘 **Learn TypeScript** (6 Units, 15 Lessons) — Static typing, top/bottom types (`unknown`, `never`), tuples, readonly arrays, interfaces, structural subtyping, function overloads, discriminated unions, generic constraints & standard utility types (`Partial`, `Pick`, `Omit`).
+- 🐍 **Learn Python 3** (6 Units, 12 Lessons) — Variables, dynamic types, slicing, hash dictionaries, branch logic, `enumerate` loops, default parameters, `*args`/`**kwargs`, list & dict comprehensions, OOP & dunder methods (`__init__`, `__len__`, `__str__`).
+- 🟨 **Learn JavaScript** (6 Units, 12 Lessons) — Modern ES6+, `let`/`const`, arrow functions, `map`/`filter`/`reduce` pipelines, destructuring, rest/spread, closures & lexical scope, promises & `async`/`await`, ES6 classes & module exports.
+- 🗄️ **Learn SQL** (6 Units, 11 Lessons) — `SELECT` & `WHERE`, logical operators (`AND`/`OR`/`IN`), sorting (`ORDER BY`) & pagination (`LIMIT`), aggregate metrics (`COUNT`/`AVG`/`SUM`), `GROUP BY`, `INNER JOIN` table relations, Common Table Expressions (`WITH`), and `CREATE TABLE` DDL constraints.
+- 🦀 **Learn Rust** (5 Units, 9 Lessons) — Mutability (`let mut`), move semantics & cloning, structs & associated `impl` methods, exhaustive `match` branching, `Result<T, E>` error propagation with `?`, and traits.
+- 🦫 **Learn Go** (5 Units, 9 Lessons) — Short variable declaration `:=`, dynamic slices & `append()`, hash maps with existence checks, implicit interface satisfaction, explicit error returns & `defer`, goroutines & typed channels.
 
 ---
 

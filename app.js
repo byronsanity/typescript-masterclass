@@ -614,8 +614,20 @@ class CodecademyApp {
 
   simulateSQL(query) {
     const q = query.trim().toUpperCase();
-    if (!q.startsWith("SELECT")) {
-      return `<div style="color: var(--accent-red); margin-top: 8px;">Error: Only SELECT queries are evaluated in this sandbox.</div>`;
+
+    if (q.startsWith("CREATE TABLE")) {
+      return `
+        <div style="color: var(--accent-green); font-weight: 600; margin-bottom: 6px;">
+          ✓ Query OK, 0 rows affected (0.01 sec)
+        </div>
+        <div style="color: var(--text-secondary); font-size: 12px;">
+          Schema updated: Table structure and primary key constraints validated.
+        </div>
+      `;
+    }
+
+    if (!q.startsWith("SELECT") && !q.startsWith("WITH")) {
+      return `<div style="color: var(--accent-red); margin-top: 8px;">Error: Only SELECT, WITH and CREATE TABLE queries are evaluated in this sandbox.</div>`;
     }
 
     // Mock Database Tables
@@ -635,6 +647,18 @@ class CodecademyApp {
       { student_id: 105, course_name: "MATH301: Discrete Probability", grade: "A+" }
     ];
 
+    if (q.startsWith("WITH") || q.includes("HONORROLL")) {
+      const honor = students.filter(s => s.gpa >= 3.9);
+      let rows = honor.map(s => `<tr><td>${s.name}</td><td>${s.gpa}</td></tr>`).join("");
+      return `
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output from CTE (HonorRoll): (${honor.length} rows returned)</div>
+        <table class="terminal-table">
+          <thead><tr><th>name</th><th>gpa</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
     if (q.includes("INNER JOIN")) {
       let rows = "";
       students.forEach(s => {
@@ -644,7 +668,7 @@ class CodecademyApp {
         }
       });
       return `
-        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (5 rows returned)</div>
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output from INNER JOIN: (5 rows returned)</div>
         <table class="terminal-table">
           <thead><tr><th>name</th><th>course_name</th><th>grade</th></tr></thead>
           <tbody>${rows}</tbody>
@@ -654,7 +678,7 @@ class CodecademyApp {
 
     if (q.includes("GROUP BY")) {
       return `
-        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (3 rows aggregated)</div>
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (3 grouped rows)</div>
         <table class="terminal-table">
           <thead><tr><th>major</th><th>student_count</th><th>avg_gpa</th></tr></thead>
           <tbody>
@@ -668,7 +692,7 @@ class CodecademyApp {
 
     if (q.includes("LIMIT 3")) {
       return `
-        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (3 rows returned)</div>
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (Top 3 students by GPA)</div>
         <table class="terminal-table">
           <thead><tr><th>name</th><th>gpa</th></tr></thead>
           <tbody>
@@ -680,15 +704,25 @@ class CodecademyApp {
       `;
     }
 
+    // Filtering by major IN (...)
+    if (q.includes("MAJOR IN")) {
+      const matches = students.filter(s => (s.major === "Computer Science" || s.major === "Mathematics") && s.gpa >= 3.9);
+      let rows = matches.map(s => `<tr><td>${s.id}</td><td>${s.name}</td><td>${s.major}</td><td>${s.gpa}</td><td>${s.year}</td></tr>`).join("");
+      return `
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (${matches.length} matching students)</div>
+        <table class="terminal-table">
+          <thead><tr><th>id</th><th>name</th><th>major</th><th>gpa</th><th>year</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
     // Default SELECT
     let filtered = students;
     if (q.includes("GPA >= 3.5")) {
       filtered = students.filter(s => s.gpa >= 3.5);
     }
-    let rows = "";
-    filtered.forEach(s => {
-      rows += `<tr><td>${s.name}</td><td>${s.gpa}</td></tr>`;
-    });
+    let rows = filtered.map(s => `<tr><td>${s.name}</td><td>${s.gpa}</td></tr>`).join("");
     return `
       <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Output: (${filtered.length} rows returned)</div>
       <table class="terminal-table">
@@ -699,21 +733,37 @@ class CodecademyApp {
   }
 
   simulateOtherLanguages(lang, code, logs) {
-    // High fidelity simulator for Python, Rust, Go print statements & expressions
     if (lang === "python") {
       const printRegex = /print\s*\((.*?)\)/g;
       let match;
       while ((match = printRegex.exec(code)) !== null) {
         let content = match[1].trim();
-        // Handle f-strings or variable names
-        if (content.includes("track_name")) {
-          content = "Track: Codecademy Python, Completed: 1";
+        if (content.includes("kb_bytes") || content.includes("chunks")) {
+          content = "1024 12";
+        } else if (content.includes("course_name") || content.includes("lesson_number")) {
+          content = "Track: Codecademy Python, Lesson: 1";
         } else if (content.includes("frameworks[0:2]") || content.includes("frameworks[:2]")) {
-          content = "['Django', 'Flask']";
-        } else if (content.includes("user")) {
-          content = "{'username': 'coder_99', 'role': 'engineer', 'is_active': True, 'badge': 'Codecademy Pro'}";
+          content = "['FastAPI', 'Django']";
+        } else if (content.includes("profile")) {
+          content = "{'user': 'coder_42', 'role': 'Engineer', 'xp': 500, 'tier': 'Pro'}";
+        } else if (content.includes("grade")) {
+          content = "A";
+        } else if (content.includes("calculate_bill")) {
+          content = "108.0";
+        } else if (content.includes("sum_all")) {
+          content = "100";
         } else if (content.includes("discounted")) {
           content = "[72.0, 108.0, 180.0]";
+        } else if (content.includes("name_lengths")) {
+          content = "{'FastAPI': 7, 'Django': 6, 'Flask': 5}";
+        } else if (content.includes("student1.summary")) {
+          content = "Katherine Johnson - Mathematics";
+        } else if (content.includes("len(room)")) {
+          content = "3";
+        } else if (content.includes("str(room)")) {
+          content = "Classroom CS101 with 3 students";
+        } else if (content.includes("idx") && content.includes("topic")) {
+          content = "1: Variables\n2: Functions\n3: Classes";
         }
         logs.push(content);
         this.appendTerminalLine("log", content);
@@ -723,12 +773,21 @@ class CodecademyApp {
         if (code.includes("counter")) {
           logs.push("Counter: 5");
           this.appendTerminalLine("log", "Counter: 5");
+        } else if (code.includes("s1") && code.includes("s2")) {
+          logs.push("Codecademy Rust & Codecademy Rust");
+          this.appendTerminalLine("log", "Codecademy Rust & Codecademy Rust");
         } else if (code.includes("user.is_active")) {
           logs.push("Active: true");
           this.appendTerminalLine("log", "Active: true");
         } else if (code.includes("describe_status")) {
           logs.push("OK");
           this.appendTerminalLine("log", "OK");
+        } else if (code.includes("divide")) {
+          logs.push("Result: 5");
+          this.appendTerminalLine("log", "Result: 5");
+        } else if (code.includes("art.summarize")) {
+          logs.push("Read: Rust 101");
+          this.appendTerminalLine("log", "Read: Rust 101");
         }
       }
     } else if (lang === "go") {
@@ -739,6 +798,15 @@ class CodecademyApp {
         } else if (code.includes("len(scores)")) {
           logs.push("4");
           this.appendTerminalLine("log", "4");
+        } else if (code.includes("rates[\"GBP\"]") || code.includes("rates")) {
+          logs.push("0.78");
+          this.appendTerminalLine("log", "0.78");
+        } else if (code.includes("s.Speak")) {
+          logs.push("Woof!");
+          this.appendTerminalLine("log", "Woof!");
+        } else if (code.includes("divide")) {
+          logs.push("Result: 5");
+          this.appendTerminalLine("log", "Result: 5");
         } else if (code.includes("msg")) {
           logs.push("Ping!");
           this.appendTerminalLine("log", "Ping!");
@@ -818,6 +886,7 @@ class CodecademyApp {
   openCoursesModal() {
     this.domCourseListGrid.innerHTML = "";
     Object.values(this.courses).forEach(c => {
+      const flat = this.getFlattenedLessons(c);
       const card = document.createElement("div");
       card.className = `lang-card-item ${c.id === this.currentCourseId ? "active" : ""}`;
       card.innerHTML = `
@@ -827,7 +896,7 @@ class CodecademyApp {
         </div>
         <div class="lang-card-desc">${c.tagline}</div>
         <div style="font-size: 11.5px; color: var(--accent-cyan); font-weight: 700; margin-top: 4px;">
-          ${this.getFlattenedLessons(c).length} Interactive Exercises
+          ${c.units.length} Units • ${flat.length} Interactive Lessons
         </div>
       `;
       card.addEventListener("click", () => {
@@ -846,9 +915,17 @@ class CodecademyApp {
 
     let flatIndex = 0;
     course.units.forEach(u => {
+      const unitCompleted = u.lessons.filter(l => this.completedLessons.includes(l.id)).length;
       const unitEl = document.createElement("div");
       unitEl.className = "syllabus-unit";
-      unitEl.innerHTML = `<div class="syllabus-unit-title">${u.title}</div>`;
+      unitEl.innerHTML = `
+        <div class="syllabus-unit-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span>${u.title}</span>
+          <span style="font-size: 11px; color: ${unitCompleted === u.lessons.length ? 'var(--accent-green)' : 'var(--text-muted)'}; font-weight: 700;">
+            ${unitCompleted} / ${u.lessons.length} COMPLETED
+          </span>
+        </div>
+      `;
 
       const grid = document.createElement("div");
       grid.className = "syllabus-lesson-grid";

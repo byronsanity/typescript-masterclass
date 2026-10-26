@@ -1,0 +1,16 @@
+{
+  "name": "typescript-masterclass",
+  "version": "1.0.0",
+  "description": "Complete Beginner to Expert TypeScript Course, Reviewer, and Examination Suite",
+  "scripts": {
+    "start": "start index.html",
+    "open": "start index.html",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^7.0.0"
+  }
+}

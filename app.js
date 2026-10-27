@@ -610,7 +610,8 @@ class PolyglotApp {
     let resultPanel = "";
     if (priorAnswer) {
       resultPanel = `<div class="socratic-feedback correct" role="status"><strong>Reason it through:</strong> ${this.escapeHtml(question.explanation)}<p>You solved this prompt earlier. Revisit the linked lesson to deepen the idea or choose another challenge.</p></div>
-        <div class="socratic-result-actions"><button type="button" class="btn-cc" data-socratic-action="lesson">Review related lesson</button><button type="button" class="btn-cc primary" data-socratic-action="next">Next prompt</button></div>`;
+        ${question.runCode ? `<div id="socratic-run-result"></div>` : ""}
+        <div class="socratic-result-actions">${question.runCode ? `<button type="button" class="btn-cc" data-socratic-action="run">Run sample and compare</button>` : ""}<button type="button" class="btn-cc" data-socratic-action="lesson">Review related lesson</button><button type="button" class="btn-cc primary" data-socratic-action="next">Next prompt</button></div>`;
     } else {
       const visibleHint = question.hints.slice(0, this.socraticHintLevel);
       const hintMarkup = visibleHint.length ? `<div class="socratic-hints" aria-live="polite">${visibleHint.map((hint, index) => `<p><strong>Hint ${index + 1}:</strong> ${this.escapeHtml(hint)}</p>`).join("")}</div>` : "";
@@ -698,7 +699,23 @@ class PolyglotApp {
           lessonButton.textContent = "Review related lesson";
           actions.prepend(lessonButton);
         }
+        if (question.runCode && actions && !actions.querySelector('[data-socratic-action="run"]')) {
+          const runButton = document.createElement("button");
+          runButton.type = "button";
+          runButton.className = "btn-cc";
+          runButton.dataset.socraticAction = "run";
+          runButton.textContent = "Run sample and compare";
+          actions.prepend(runButton);
+          const resultPanel = document.createElement("div");
+          resultPanel.id = "socratic-run-result";
+          this.domSocraticQuestionCard.insertBefore(resultPanel, actions);
+        }
       }
+      return;
+    }
+
+    if (action === "run") {
+      this.runSocraticExample(question, button);
       return;
     }
 
@@ -721,6 +738,44 @@ class PolyglotApp {
       if (lessonIndex < 0) lessonIndex = 0;
       this.closeModals();
       this.loadCourse(question.course, lessonIndex);
+    }
+  }
+
+  async runSocraticExample(question, button) {
+    const resultPanel = this.domSocraticQuestionCard.querySelector("#socratic-run-result");
+    if (!resultPanel) return;
+    button.disabled = true;
+    button.textContent = "Running local example…";
+    resultPanel.innerHTML = `<div class="socratic-run-result">Running with this computer's ${this.escapeHtml(this.courses[question.course]?.name || question.course)} toolchain…</div>`;
+    try {
+      const response = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: question.course, code: question.runCode, filename: question.filename, stdin: "" })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The local runner could not run this example.");
+      if (result.unavailable) throw new Error(result.error || "This language toolchain is not installed.");
+      const actualOutput = String(result.stdout || "").trim();
+      const savedAnswer = this.getSocraticSolved()[question.id]?.answer;
+      const predictionIndex = Number.isInteger(savedAnswer) ? savedAnswer : this.socraticSelectedIndex;
+      const prediction = predictionIndex === null ? "Not recorded" : question.choices[predictionIndex];
+      let matches = false;
+      if (result.ok && question.expectedJson) {
+        try { matches = JSON.stringify(JSON.parse(actualOutput)) === JSON.stringify(question.expectedJson); }
+        catch { matches = false; }
+      } else if (result.ok) {
+        matches = actualOutput === String(question.expectedOutput ?? "").trim();
+      }
+      const status = matches ? "Matched" : (result.ok ? "Different output" : "Run failed");
+      const actual = actualOutput || (result.ok ? "(no output)" : String(result.stderr || "The program did not run successfully.").trim());
+      const expected = question.expectedJson ? JSON.stringify(question.expectedJson, null, 2) : String(question.expectedOutput ?? "");
+      resultPanel.innerHTML = `<div class="socratic-run-result ${matches ? "matched" : "not-matched"}" role="status"><strong>${status}</strong><div class="socratic-run-comparison"><div><span>Your prediction</span><pre>${this.escapeHtml(prediction)}</pre></div><div><span>Expected output</span><pre>${this.escapeHtml(expected)}</pre></div><div><span>Actual output</span><pre>${this.escapeHtml(actual)}</pre></div></div>${!matches && result.stderr ? `<p>${this.escapeHtml(String(result.stderr).trim())}</p>` : ""}</div>`;
+    } catch (error) {
+      resultPanel.innerHTML = `<div class="socratic-run-result not-matched" role="status"><strong>Could not compare this run</strong><p>${this.escapeHtml(error.message)}</p><span>Start the course with npm start and install this language's command-line toolchain.</span></div>`;
+    } finally {
+      button.disabled = false;
+      button.textContent = "Run sample and compare";
     }
   }
 

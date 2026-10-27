@@ -23,6 +23,7 @@ class PolyglotApp {
     this.socraticHintLevel = 0;
     this.socraticReviewMode = false;
     this.portfolioSelectedProjectId = null;
+    this.independentChallenge = null;
 
     // Audio setup
     this.audioCtx = null;
@@ -207,6 +208,7 @@ class PolyglotApp {
     this.domBreadcrumbStep = document.getElementById("breadcrumb-step-badge");
     this.domLessonTypeBadge = document.getElementById("lesson-type-badge");
     this.domLessonHeadline = document.getElementById("lesson-headline");
+    this.domIndependentChallenge = document.getElementById("independent-challenge-session");
     this.domLessonNarrative = document.getElementById("lesson-narrative-content");
     this.domLessonAssessment = document.getElementById("lesson-assessment");
     this.domInstructions = document.getElementById("instructions-container");
@@ -215,6 +217,7 @@ class PolyglotApp {
     this.domLessonNotebook = document.getElementById("lesson-notebook");
     this.domHintToggleBtn = document.getElementById("hint-toggle-btn");
     this.domHintContentBox = document.getElementById("hint-content-box");
+    this.domHintContainer = document.querySelector(".hint-container");
     this.domLessonSuccessBanner = document.getElementById("lesson-success-banner");
     this.domBtnBannerNext = document.getElementById("btn-banner-next");
     this.domFooterStepCounter = document.getElementById("footer-step-counter");
@@ -336,6 +339,8 @@ class PolyglotApp {
     this.domPortfolioProjectList?.addEventListener("click", (event) => this.handlePortfolioProjectClick(event));
     this.domPortfolioEntryEditor?.addEventListener("input", (event) => this.handlePortfolioEntryInput(event));
     this.domPortfolioEntryEditor?.addEventListener("change", (event) => this.handlePortfolioEntryInput(event));
+    this.domWorkspace?.addEventListener("click", (event) => this.handleIndependentChallengeClick(event));
+    this.domWorkspace?.addEventListener("input", (event) => this.handleIndependentChallengeInput(event));
     this.domBtnExportPortfolioMarkdown?.addEventListener("click", () => this.exportPortfolioEntry("markdown"));
     this.domBtnExportPortfolioBundle?.addEventListener("click", () => this.exportPortfolioEntry("zip"));
     this.domModalReview.addEventListener("click", (event) => {
@@ -389,7 +394,13 @@ class PolyglotApp {
     });
     this.domProgramStdin.addEventListener("input", () => {
       const lesson = this.getCurrentLesson();
-      localStorage.setItem(`cc_stdin_${lesson.id}`, this.domProgramStdin.value);
+      const independentChallenge = this.isIndependentChallengeFor(lesson);
+      const key = independentChallenge ? `cc_challenge_stdin_${lesson.id}` : `cc_stdin_${lesson.id}`;
+      localStorage.setItem(key, this.domProgramStdin.value);
+      if (independentChallenge) {
+        this.renderTasks(lesson);
+        this.renderIndependentChallengeSession(lesson);
+      }
     });
     this.domCodeEditor.addEventListener("scroll", () => {
       this.domEditorGutter.scrollTop = this.domCodeEditor.scrollTop;
@@ -494,11 +505,17 @@ class PolyglotApp {
 
   loadCourse(courseId, lessonIndex = 0) {
     if (!this.courses[courseId]) return;
+    const targetLessons = this.getFlattenedLessons(this.courses[courseId]);
+    const targetIndex = Math.max(0, Math.min(Number(lessonIndex) || 0, targetLessons.length - 1));
+    if (this.independentChallenge && (
+      this.independentChallenge.courseId !== courseId ||
+      this.independentChallenge.lessonId !== targetLessons[targetIndex]?.id
+    )) this.independentChallenge = null;
     this.currentCourseId = courseId;
     localStorage.setItem("cc_course", courseId);
 
     const lessons = this.getFlattenedLessons();
-    this.currentLessonIndex = Math.max(0, Math.min(lessonIndex, lessons.length - 1));
+    this.currentLessonIndex = Math.max(0, Math.min(targetIndex, lessons.length - 1));
     localStorage.setItem(`cc_lesson_idx_${this.currentCourseId}`, String(this.currentLessonIndex));
 
     const course = this.getCurrentCourse();
@@ -511,6 +528,8 @@ class PolyglotApp {
 
   renderCurrentLesson() {
     const lesson = this.getCurrentLesson();
+    const isIndependentChallenge = this.isIndependentChallengeFor(lesson);
+    const challengeRecord = isIndependentChallenge ? this.getIndependentChallengeRecord(lesson.id) : null;
     const lessons = this.getFlattenedLessons();
     const totalLessons = lessons.length;
     const currentNum = this.currentLessonIndex + 1;
@@ -521,9 +540,15 @@ class PolyglotApp {
     this.domLessonTypeBadge.textContent = lesson.badge || "PRACTICE";
     this.domLessonHeadline.textContent = lesson.title;
     this.domLessonNarrative.innerHTML = lesson.narrative;
+    this.domLessonNarrative.hidden = isIndependentChallenge;
+    this.domIndependentChallenge.hidden = !isIndependentChallenge;
+    this.domLessonNotebook.hidden = isIndependentChallenge;
+    if (isIndependentChallenge) this.renderIndependentChallengeSession(lesson);
+    else this.domIndependentChallenge.innerHTML = "";
     const isAssessment = Boolean(lesson.assessmentOnly);
     this.domWorkspace.classList.toggle("assessment-mode", isAssessment);
     this.domInstructions.hidden = isAssessment;
+    if (this.domHintContainer) this.domHintContainer.hidden = isIndependentChallenge;
     this.domLessonAssessment.hidden = !isAssessment;
     if (isAssessment) this.renderAssessment(lesson);
     else this.domLessonAssessment.innerHTML = "";
@@ -545,7 +570,7 @@ class PolyglotApp {
     const bannerDescription = this.domLessonSuccessBanner.querySelector("div:nth-child(3)");
     if (bannerHeading) bannerHeading.textContent = "Exercise Complete!";
     if (bannerDescription) bannerDescription.textContent = "All tasks successfully validated. Ready for the next lesson!";
-    const isCompleted = this.completedLessons.includes(lesson.id);
+    const isCompleted = this.completedLessons.includes(lesson.id) && !isIndependentChallenge;
     this.renderCapstoneReflection(lesson, isCompleted);
     if (isCompleted) this.domLessonSuccessBanner.classList.add("visible");
 
@@ -557,9 +582,18 @@ class PolyglotApp {
       : (lesson.filename && lesson.filename.endsWith(".sql") ? "-- Write your SQL query here..." : "// Write your code here...");
 
     // Load saved editor draft or starter code
-    const draft = localStorage.getItem(`cc_code_${lesson.id}`);
-    this.domCodeEditor.value = draft !== null ? draft : lesson.starterCode;
-    this.domProgramStdin.value = localStorage.getItem(`cc_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
+    const draftKey = isIndependentChallenge ? `cc_challenge_draft_${lesson.id}` : `cc_code_${lesson.id}`;
+    const draft = localStorage.getItem(draftKey);
+    this.domCodeEditor.value = isIndependentChallenge ? (draft ?? "") : (draft !== null ? draft : lesson.starterCode);
+    const stdinKey = isIndependentChallenge ? `cc_challenge_stdin_${lesson.id}` : `cc_stdin_${lesson.id}`;
+    this.domProgramStdin.value = localStorage.getItem(stdinKey) ?? lesson.stdin ?? "";
+    const challengeLocked = isIndependentChallenge && !this.independentChallenge.begun;
+    this.domCodeEditor.disabled = challengeLocked;
+    this.domProgramStdin.disabled = challengeLocked;
+    this.domBtnResetCode.disabled = challengeLocked;
+    this.domBtnRunCode.disabled = challengeLocked || Boolean(
+      isIndependentChallenge && challengeRecord?.attempts > 0 && challengeRecord.lastAttemptPassed === false && String(challengeRecord.reflection || "").trim().length < 12
+    );
     this.updateGutter();
 
     // Clear terminal
@@ -579,7 +613,14 @@ class PolyglotApp {
 
   renderTasks(lesson) {
     this.domTaskChecklist.innerHTML = "";
-    const passedTasks = this.getPassedTasks(lesson.id);
+    let passedTasks = this.getPassedTasks(lesson.id);
+    if (this.isIndependentChallengeFor(lesson)) {
+      const record = this.getIndependentChallengeRecord(lesson.id);
+      const draft = localStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
+      const stdin = localStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
+      const currentFingerprint = this.independentChallengeFingerprint(draft, stdin);
+      passedTasks = record.codeFingerprint === currentFingerprint ? (record.passedTaskIds || []) : [];
+    }
 
     let previousPhase = "";
     lesson.tasks.forEach((task, idx) => {
@@ -606,6 +647,151 @@ class PolyglotApp {
       `;
       this.domTaskChecklist.appendChild(item);
     });
+  }
+
+  isIndependentChallengeFor(lesson) {
+    return Boolean(lesson && this.independentChallenge &&
+      this.independentChallenge.courseId === this.currentCourseId &&
+      this.independentChallenge.lessonId === lesson.id);
+  }
+
+  getIndependentChallengeRecord(lessonId) {
+    const records = this.readLocalJSON("cc_independent_evidence", {});
+    return records && typeof records === "object" && !Array.isArray(records) &&
+      records[lessonId] && typeof records[lessonId] === "object" ? records[lessonId] : {};
+  }
+
+  saveIndependentChallengeRecord(lessonId, patch) {
+    const records = this.readLocalJSON("cc_independent_evidence", {});
+    const saved = records && typeof records === "object" && !Array.isArray(records) ? records : {};
+    const previous = saved[lessonId] && typeof saved[lessonId] === "object" ? saved[lessonId] : {};
+    const record = { ...previous, ...patch, updatedAt: new Date().toISOString() };
+    saved[lessonId] = record;
+    try {
+      localStorage.setItem("cc_independent_evidence", JSON.stringify(saved));
+      if (this.isIndependentChallengeFor({ id: lessonId })) Object.assign(this.independentChallenge, patch);
+    } catch (error) {
+      this.appendTerminalLine("error", "Challenge progress could not be saved in browser storage.");
+    }
+    return record;
+  }
+
+  independentChallengeFingerprint(code, stdin = "") {
+    const source = JSON.stringify([code, stdin]);
+    let hash = 2166136261;
+    for (let index = 0; index < source.length; index += 1) {
+      hash ^= source.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return `${source.length}-${(hash >>> 0).toString(16)}`;
+  }
+
+  startIndependentChallenge(courseId, lessonIndex) {
+    const course = this.courses[courseId];
+    if (!course) return;
+    const lessons = this.getFlattenedLessons(course);
+    const lesson = lessons[Number(lessonIndex)];
+    if (!lesson || lesson.assessmentOnly || lesson.capstone || !lesson.tasks?.length) return;
+    const saved = this.getIndependentChallengeRecord(lesson.id);
+    this.independentChallenge = {
+      courseId,
+      lessonId: lesson.id,
+      begun: Boolean(saved.begun),
+      attempts: Number(saved.attempts) || 0,
+      hintsRevealed: Number(saved.hintsRevealed) || 0
+    };
+    this.closeModals();
+    this.loadCourse(courseId, Number(lessonIndex));
+  }
+
+  exitIndependentChallenge() {
+    if (!this.independentChallenge) return;
+    const { courseId } = this.independentChallenge;
+    const lessonIndex = this.currentLessonIndex;
+    this.independentChallenge = null;
+    this.loadCourse(courseId, lessonIndex);
+  }
+
+  renderIndependentChallengeSession(lesson) {
+    if (!this.domIndependentChallenge || !this.isIndependentChallengeFor(lesson)) return;
+    const record = this.getIndependentChallengeRecord(lesson.id);
+    const plan = String(record.plan || "");
+    const reflection = String(record.reflection || "");
+    const hints = lesson.tasks.map((task) => task.hint).filter((hint) => typeof hint === "string" && hint.trim());
+    const hintsRevealed = Math.min(Number(record.hintsRevealed) || 0, hints.length);
+    const shownHint = hintsRevealed ? hints[hintsRevealed - 1] : "";
+    const draft = localStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
+    const stdin = localStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
+    const currentFingerprint = this.independentChallengeFingerprint(draft, stdin);
+    const currentCodePassed = Boolean(record.passed && record.codeFingerprint === currentFingerprint);
+    let status = "Write a short plan before you unlock the editor.";
+    if (currentCodePassed) status = "Independent checks passed for the code currently saved in this challenge.";
+    else if (record.passed) status = "A previous version passed. Your current code changed, so run the checks again to confirm it.";
+    else if (Number(record.attempts) > 0) status = record.lastAttemptPassed ? "The last attempt passed; rerun after any edits to confirm this version." : "The last attempt needs revision. Explain what failed before running again.";
+    else if (record.begun) status = "Editor unlocked. Work from the task requirements and your plan.";
+    const needsReflection = Number(record.attempts) > 0 && record.lastAttemptPassed === false && reflection.trim().length < 12;
+    const beginDisabled = plan.trim().length < 20 || Boolean(record.begun);
+    const canRevealHint = Number(record.attempts) > 0 && hintsRevealed < hints.length;
+    const hintLabel = hintsRevealed >= hints.length ? "All hints revealed" : `Reveal next hint (${hintsRevealed + 1} of ${hints.length})`;
+
+    this.domIndependentChallenge.innerHTML = `
+      <div class="independent-challenge-heading">
+        <div><span class="challenge-eyebrow">INDEPENDENT PRACTICE</span><h2>Plan, solve, and explain</h2></div>
+        <button type="button" class="btn-cc" data-challenge-action="exit">Exit challenge</button>
+      </div>
+      <p class="challenge-intro">${this.escapeHtml(lesson.title)} · The editor starts blank. Read the requirements below, then describe your approach before coding. Your guided lesson draft and progress stay separate.</p>
+      <label class="challenge-field" for="challenge-plan">1. Plan your solution <small>At least 20 characters. Mention the steps or data you expect to use.</small>
+        <textarea id="challenge-plan" data-challenge-field="plan" rows="3" placeholder="First I will… Then I will… I will check…">${this.escapeHtml(plan)}</textarea>
+      </label>
+      <div class="challenge-begin-row"><button type="button" class="btn-cc primary" data-challenge-action="begin" ${beginDisabled ? "disabled" : ""}>${record.begun ? "Editor unlocked" : "Save plan and unlock editor"}</button><span class="challenge-status" id="challenge-status" role="status">${this.escapeHtml(status)}</span></div>
+      ${Number(record.attempts) > 0 ? `<label class="challenge-field" for="challenge-reflection">2. Debugging reflection <small>Before another run after a failed attempt, explain what the result showed and what you changed.</small>
+        <textarea id="challenge-reflection" data-challenge-field="reflection" rows="3" placeholder="The check showed… I traced it to… I changed…">${this.escapeHtml(reflection)}</textarea>
+      </label>` : ""}
+      <div class="challenge-hint-row"><button type="button" class="btn-cc" data-challenge-action="hint" ${canRevealHint ? "" : "disabled"}>${this.escapeHtml(hintLabel)}</button><span>${Number(record.attempts) || 0} attempt${Number(record.attempts) === 1 ? "" : "s"} · ${hintsRevealed} hint${hintsRevealed === 1 ? "" : "s"} revealed</span></div>
+      ${shownHint ? `<div class="challenge-revealed-hint"><strong>Hint ${hintsRevealed}:</strong> ${this.escapeHtml(shownHint)}</div>` : `<p class="challenge-hint-note">${hints.length ? "Hints unlock one at a time after your first attempt." : "This task has no extra hints. Use the requirements and test results to guide your work."}</p>`}
+    `;
+    this.domBtnRunCode.disabled = !record.begun || needsReflection;
+    this.domBtnResetCode.disabled = !record.begun;
+  }
+
+  handleIndependentChallengeInput(event) {
+    const control = event.target.closest("[data-challenge-field]");
+    if (!control || !this.isIndependentChallengeFor(this.getCurrentLesson())) return;
+    const field = control.dataset.challengeField;
+    const record = this.saveIndependentChallengeRecord(this.independentChallenge.lessonId, { [field]: control.value });
+    if (field === "plan") {
+      const beginButton = this.domIndependentChallenge.querySelector('[data-challenge-action="begin"]');
+      if (beginButton) beginButton.disabled = record.plan.trim().length < 20 || Boolean(record.begun);
+    }
+    if (field === "reflection") {
+      const needsReflection = Number(record.attempts) > 0 && record.lastAttemptPassed === false && record.reflection.trim().length < 12;
+      this.domBtnRunCode.disabled = !record.begun || needsReflection;
+    }
+    const status = this.domIndependentChallenge.querySelector("#challenge-status");
+    if (status && field === "plan" && !record.begun) status.textContent = record.plan.trim().length >= 20 ? "Plan saved. Review it, then unlock the editor." : "Keep outlining your approach; 20 characters are needed to begin.";
+  }
+
+  handleIndependentChallengeClick(event) {
+    const button = event.target.closest("[data-challenge-action]");
+    if (!button || !this.isIndependentChallengeFor(this.getCurrentLesson())) return;
+    const lesson = this.getCurrentLesson();
+    const record = this.getIndependentChallengeRecord(lesson.id);
+    if (button.dataset.challengeAction === "begin") {
+      if (String(record.plan || "").trim().length < 20) return;
+      this.saveIndependentChallengeRecord(lesson.id, { begun: true });
+      this.renderIndependentChallengeSession(lesson);
+      this.domCodeEditor.disabled = false;
+      this.domProgramStdin.disabled = false;
+      this.domBtnResetCode.disabled = false;
+      this.domBtnRunCode.disabled = Number(record.attempts) > 0 && record.lastAttemptPassed === false && String(record.reflection || "").trim().length < 12;
+    } else if (button.dataset.challengeAction === "hint") {
+      const hints = lesson.tasks.map((task) => task.hint).filter((hint) => typeof hint === "string" && hint.trim());
+      if (Number(record.attempts) < 1 || Number(record.hintsRevealed) >= hints.length) return;
+      this.saveIndependentChallengeRecord(lesson.id, { hintsRevealed: (Number(record.hintsRevealed) || 0) + 1 });
+      this.renderIndependentChallengeSession(lesson);
+    } else if (button.dataset.challengeAction === "exit") {
+      this.exitIndependentChallenge();
+    }
   }
 
   getLessonNotebookEntry(lessonId, notebook = null) {
@@ -747,7 +933,7 @@ class PolyglotApp {
 
   mergeLearningBackupValue(key, localRaw, backupRaw) {
     const arrayKey = key === "cc_completed_lessons" || key.startsWith("cc_passed_tasks_");
-    const recordKeys = ["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_diagnostic_results", "cc_learning_notebook"];
+    const recordKeys = ["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_diagnostic_results", "cc_learning_notebook", "cc_independent_evidence"];
     const recordMapKey = recordKeys.includes(key) || key.startsWith("cc_capstone_reflection_");
     const notesKey = key === "cc_socratic_notes";
     if (!arrayKey && !recordMapKey && !notesKey) {
@@ -777,7 +963,8 @@ class PolyglotApp {
       cc_socratic_solved: "completedAt",
       cc_diagnostic_results: "assessedAt",
       cc_learning_notebook: "updatedAt",
-      cc_portfolio_entries: "updatedAt"
+      cc_portfolio_entries: "updatedAt",
+      cc_independent_evidence: "updatedAt"
     };
     const recordField = recordTimeFields[key];
     if (recordMapKey && !notesKey) {
@@ -1882,6 +2069,7 @@ class PolyglotApp {
     const statusFilter = this.domReviewCourseMapStatus?.value || "all";
     const savedEvidence = this.readLocalJSON("cc_coding_evidence", {});
     const savedNotebook = this.readLocalJSON("cc_learning_notebook", {});
+    const savedChallenges = this.readLocalJSON("cc_independent_evidence", {});
     let total = 0;
     let complete = 0;
     let started = 0;
@@ -1905,6 +2093,13 @@ class PolyglotApp {
         );
         if (hasNotebook) noted += 1;
         const evidence = lesson.assessmentOnly ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
+        const challengeEvidence = savedChallenges && typeof savedChallenges === "object" ? savedChallenges[lesson.id] || {} : {};
+        const challengeDraft = localStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
+        const challengeStdin = localStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
+        const challengePassed = Boolean(challengeEvidence.passed && challengeEvidence.codeFingerprint === this.independentChallengeFingerprint(challengeDraft, challengeStdin));
+        const challengeLabel = Number(challengeEvidence.attempts) > 0
+          ? `Independent challenge: ${challengePassed ? "passed" : challengeEvidence.passed ? "recheck changed code" : `${challengeEvidence.attempts} attempt${challengeEvidence.attempts === 1 ? "" : "s"}`}`
+          : "Independent challenge: not attempted";
         const statusLabel = status === "complete" ? (lesson.assessmentOnly ? "Completed" : "Checks passed")
           : status === "stale" ? "Recheck needed"
             : status === "in-progress" ? (evidence?.stale ? "Code changed · recheck" : evidence?.testCount && evidence.passedTaskCount === evidence.taskCount && !evidence.tested ? "Runtime checks need work" : `${evidence?.passedTaskCount || 0} / ${evidence?.taskCount || lesson.tasks?.length || 0} task checks`)
@@ -1914,10 +2109,13 @@ class PolyglotApp {
         const prerequisite = lessonIndex > 0 ? lessons[lessonIndex - 1] : null;
         const prerequisiteStatus = prerequisite ? this.getCourseLessonMapStatus(prerequisite, savedEvidence) : "complete";
         const detailMarkup = `<details class="course-map-lesson-details"><summary>Skills and prerequisites</summary>${outcomes.length ? `<ul>${outcomes.map((outcome) => `<li>${this.escapeHtml(outcome)}</li>`).join("")}</ul>` : "<p>Review the lesson explanation and complete its listed tasks.</p>"}<p><strong>Recommended lead-in:</strong> ${prerequisite ? `${this.escapeHtml(prerequisite.title)} · ${prerequisiteStatus === "complete" ? "complete" : "not complete yet"}` : "Start here; there is no earlier lesson in this track."}</p></details>`;
+        const challengeButton = !lesson.assessmentOnly && !lesson.capstone && lesson.tasks?.length
+          ? `<button type="button" class="btn-cc" data-review-action="map-challenge" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">${Number(challengeEvidence.attempts) > 0 ? (challengePassed ? "Review challenge" : "Resume challenge") : "Try independently"}</button>`
+          : "";
         return `<article class="course-map-lesson ${className}">
-          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`} · ${hasNotebook ? "Reflection saved" : "No reflection yet"}</small>${detailMarkup}</div>
+          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`} · ${hasNotebook ? "Reflection saved" : "No reflection yet"}</small><small>${this.escapeHtml(challengeLabel)}</small>${detailMarkup}</div>
           <strong>${this.escapeHtml(statusLabel)}</strong>
-          <button type="button" class="btn-cc" data-review-action="map-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">Open</button>
+          <div class="course-map-actions">${challengeButton}<button type="button" class="btn-cc" data-review-action="map-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">Open</button></div>
         </article>`;
       }).join("");
       if (!lessonRows) return "";
@@ -1935,11 +2133,17 @@ class PolyglotApp {
     if (!button) return;
     const action = button.dataset.reviewAction;
     if (action === "map-lesson") {
+      this.independentChallenge = null;
       this.closeModals();
       this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
       return;
     }
+    if (action === "map-challenge") {
+      this.startIndependentChallenge(button.dataset.courseId, Number(button.dataset.lessonIndex));
+      return;
+    }
     if (action === "path-lesson") {
+      this.independentChallenge = null;
       this.closeModals();
       this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
       return;
@@ -2455,16 +2659,30 @@ class PolyglotApp {
 
   saveEditorDraft() {
     const lesson = this.getCurrentLesson();
-    localStorage.setItem(`cc_code_${lesson.id}`, this.domCodeEditor.value);
+    if (this.isIndependentChallengeFor(lesson)) {
+      localStorage.setItem(`cc_challenge_draft_${lesson.id}`, this.domCodeEditor.value);
+      this.renderTasks(lesson);
+      this.renderIndependentChallengeSession(lesson);
+    } else {
+      localStorage.setItem(`cc_code_${lesson.id}`, this.domCodeEditor.value);
+    }
   }
 
   resetCode() {
     const lesson = this.getCurrentLesson();
-    if (confirm("Reset editor to starter code? Your changes will be reverted.")) {
-      this.domCodeEditor.value = lesson.starterCode;
-      localStorage.removeItem(`cc_code_${lesson.id}`);
+    const independentChallenge = this.isIndependentChallengeFor(lesson);
+    const prompt = independentChallenge
+      ? "Clear your independent challenge draft? Your guided course draft will be kept."
+      : "Reset editor to starter code? Your changes will be reverted.";
+    if (confirm(prompt)) {
+      this.domCodeEditor.value = independentChallenge ? "" : lesson.starterCode;
+      localStorage.removeItem(`${independentChallenge ? "cc_challenge_draft" : "cc_code"}_${lesson.id}`);
       this.updateGutter();
-      this.appendTerminalLine("system", "Editor restored to original starter code.");
+      if (independentChallenge) {
+        this.renderTasks(lesson);
+        this.renderIndependentChallengeSession(lesson);
+      }
+      this.appendTerminalLine("system", independentChallenge ? "Independent challenge editor cleared." : "Editor restored to original starter code.");
     }
   }
 
@@ -2486,6 +2704,16 @@ class PolyglotApp {
   async runCourseCode() {
     const lesson = this.getCurrentLesson();
     if (lesson.assessmentOnly) return;
+    const independentChallenge = this.isIndependentChallengeFor(lesson);
+    const challengeRecord = independentChallenge ? this.getIndependentChallengeRecord(lesson.id) : null;
+    if (independentChallenge && !challengeRecord.begun) {
+      this.appendTerminalLine("system", "Write a solution plan and unlock the editor before your first attempt.");
+      return;
+    }
+    if (independentChallenge && Number(challengeRecord.attempts) > 0 && challengeRecord.lastAttemptPassed === false && String(challengeRecord.reflection || "").trim().length < 12) {
+      this.appendTerminalLine("system", "Add a short debugging reflection before running again.");
+      return;
+    }
     const code = this.domCodeEditor.value;
     const logs = [];
     let stdoutText = "";
@@ -2573,20 +2801,54 @@ class PolyglotApp {
         taskNode?.classList.remove("passed");
         if (checkNode) checkNode.textContent = "×";
         if (feedbackNode) {
-          feedbackNode.textContent = errorMessage || "Task not completed yet. Try again, or open a hint.";
+          feedbackNode.textContent = errorMessage || (independentChallenge
+            ? "This requirement is not met yet. Compare the result with the task, reflect on the failure, and try again."
+            : "Task not completed yet. Try again, or open a hint.");
           feedbackNode.style.display = "block";
         }
         this.appendTerminalLine("error", `Task ${index + 1} is not met yet.`);
       }
     });
-    this.setPassedTasks(lesson.id, passedTaskIds);
-    this.recordCodingEvidence(lesson, code, passedTaskIds, allPassed, runResult);
-    if (allPassed) {
-      this.completeLesson(lesson);
-      this.appendTerminalLine("success", "All tasks and required behavior checks passed.");
+    if (independentChallenge) {
+      const attemptedAt = new Date().toISOString();
+      const currentRecord = this.getIndependentChallengeRecord(lesson.id);
+      const attemptNumber = (Number(currentRecord.attempts) || 0) + 1;
+      const codeFingerprint = this.independentChallengeFingerprint(code, this.domProgramStdin.value);
+      const attemptHistory = Array.isArray(currentRecord.attemptHistory) ? currentRecord.attemptHistory : [];
+      attemptHistory.push({
+        attempt: attemptNumber,
+        attemptedAt,
+        passed: allPassed,
+        passedTaskCount: passedTaskIds.length,
+        taskCount: lesson.tasks.length,
+        codeFingerprint,
+        behaviorChecks: (runResult?.behaviorResults || []).map((result) => ({ name: result.test?.name || "Behavior check", passed: Boolean(result.passed) }))
+      });
+      this.saveIndependentChallengeRecord(lesson.id, {
+        attempts: attemptNumber,
+        passed: allPassed,
+        lastAttemptPassed: allPassed,
+        reflection: allPassed ? currentRecord.reflection || "" : "",
+        passedTaskIds,
+        taskCount: lesson.tasks.length,
+        codeFingerprint,
+        lastAttemptAt: attemptedAt,
+        lastPassedAt: allPassed ? attemptedAt : currentRecord.lastPassedAt || null,
+        attemptHistory: attemptHistory.slice(-20)
+      });
+      this.appendTerminalLine(allPassed ? "success" : "system", allPassed
+        ? "Independent challenge passed. This attempt is recorded separately from guided course progress."
+        : "Attempt recorded. Review the checks, write a debugging reflection, then revise and run again.");
+      this.renderIndependentChallengeSession(lesson);
     } else {
-      this.playSound("task_fail");
+      this.setPassedTasks(lesson.id, passedTaskIds);
+      this.recordCodingEvidence(lesson, code, passedTaskIds, allPassed, runResult);
+      if (allPassed) {
+        this.completeLesson(lesson);
+        this.appendTerminalLine("success", "All tasks and required behavior checks passed.");
+      }
     }
+    if (!allPassed) this.playSound("task_fail");
     this.domTerminalBody.scrollTop = this.domTerminalBody.scrollHeight;
   }
 
@@ -2600,7 +2862,10 @@ class PolyglotApp {
     const actual = result.ok
       ? (output || "(program finished without output)")
       : String(result.stderr || result.stdout || "The program did not finish successfully.").trim();
-    const hint = test.hint || `Trace the inputs for “${test.name || `check ${index + 1}`}” through your code. Fix the first incorrect step, then run the check again.`;
+    const independentChallenge = this.isIndependentChallengeFor(this.getCurrentLesson());
+    const hint = independentChallenge
+      ? "Compare the expected and actual results, trace the failing case through your code, and revise one part of your approach."
+      : (test.hint || `Trace the inputs for “${test.name || `check ${index + 1}`}” through your code. Fix the first incorrect step, then run the check again.`);
     this.appendTerminalHTML(`
       <article class="behavior-feedback-card" role="status">
         <h4>What this check expected</h4>

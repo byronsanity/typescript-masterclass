@@ -657,6 +657,33 @@ body {
   display: block;
 }
 
+.independent-challenge {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 16px;
+  padding: 13px;
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 42%, var(--border-color));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent-cyan) 7%, var(--bg-card));
+}
+.independent-challenge[hidden] { display: none; }
+.independent-challenge-heading,
+.challenge-begin-row,
+.challenge-hint-row { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+.independent-challenge-heading h2 { margin: 3px 0 0; color: var(--text-primary); font-size: 15px; }
+.challenge-eyebrow { color: var(--accent-cyan); font-size: 8px; font-weight: 800; letter-spacing: .12em; }
+.challenge-intro,
+.challenge-hint-note { margin: 0; color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
+.challenge-field { display: block; color: var(--text-primary); font-size: 10px; font-weight: 700; line-height: 1.45; }
+.challenge-field small { display: block; margin: 2px 0 4px; color: var(--text-muted); font-size: 9px; font-weight: 400; }
+.challenge-field textarea { width: 100%; margin-top: 5px; color: var(--text-primary); font-size: 10px; font-weight: 400; }
+.challenge-status { color: var(--text-secondary); font-size: 9px; line-height: 1.4; }
+.challenge-hint-row { justify-content: flex-start; flex-wrap: wrap; color: var(--text-muted); font-size: 9px; }
+.challenge-revealed-hint { padding: 9px; border-left: 3px solid var(--accent-yellow); border-radius: 4px; background: var(--bg-pane-editor); color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
+.challenge-revealed-hint strong { color: var(--accent-yellow); }
+.independent-challenge .btn-cc { flex: 0 0 auto; }
+.independent-challenge .btn-cc:disabled { opacity: .55; cursor: not-allowed; }
+
 /* HINT DRAWER */
 .hint-container {
   margin-top: 16px;
@@ -1935,6 +1962,8 @@ body {
 .course-map-lesson.complete > strong { color: var(--accent-green); }
 .course-map-lesson.stale > strong { color: var(--accent-yellow); }
 .course-map-lesson .btn-cc { padding: 5px 8px; font-size: 9px; }
+.course-map-actions { display: flex; gap: 5px; justify-content: flex-end; }
+.course-map-actions .btn-cc { white-space: nowrap; }
 .course-map-lesson-details { margin-top: 5px; color: var(--text-secondary); font-size: 8px; line-height: 1.45; }
 .course-map-lesson-details > summary { color: var(--accent-cyan); cursor: pointer; font-size: 8px; }
 .course-map-lesson-details ul { margin: 4px 0; padding-left: 15px; }
@@ -1958,7 +1987,7 @@ body {
   .course-map-filters { grid-template-columns: 1fr; }
   .course-map-lesson { grid-template-columns: minmax(0, 1fr) auto; }
   .course-map-lesson > strong { grid-column: 1; grid-row: 2; text-align: left; }
-  .course-map-lesson .btn-cc { grid-column: 2; grid-row: 1 / span 2; }
+  .course-map-actions { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; }
 }
 
 /* Behavior check feedback and course placement diagnostic. */

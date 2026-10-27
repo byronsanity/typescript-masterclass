@@ -1,4 +1,4 @@
-/* Executable acceptance checks for the 40 skills shown in the Review map. */
+/* Executable acceptance checks for tagged skills and core lessons across all ten tracks. */
 (() => {
   const check = (name, expectedOutput, options = {}) => ({ name, expectedOutput, ...options });
   const SKILL_RUNTIME_CHECKS = {
@@ -183,6 +183,92 @@
       check("materialize only matching values", "70, 90\n70, 90", { prefix: "using System;\nusing System.Linq;\npublic class Program { public static void Main() {\n", harness: "Console.WriteLine(string.Join(\", \", passingSnapshot)); } }" })
     ] }
   };
+
+  const CORE_LESSON_RUNTIME_CHECKS = {
+    "typescript-path-javascript-prerequisites": { cases: [
+      check("include the exact passing boundary", "true", { harness: "console.log(isPassing(60));", hint: "Compare with `score >= 60`; the boundary counts as passing." }),
+      check("reject the value just below the boundary", "false", { harness: "console.log(isPassing(59));", hint: "Check the value immediately below 60 to catch an off-by-one error." }),
+      check("accept a value above the boundary", "true", { harness: "console.log(isPassing(95));", hint: "Return a boolean for the full input range." })
+    ] },
+    "python-path-functions-scope": { cases: [
+      check("recognize an even number", "True", { harness: "print(is_even(8))", hint: "Use the remainder operator; an even integer has remainder zero when divided by two." }),
+      check("recognize an odd number", "False", { harness: "print(is_even(7))", hint: "Compare the remainder with zero instead of checking only one example." }),
+      check("handle zero", "True", { harness: "print(is_even(0))", hint: "Zero is divisible by two; include it in the rule." })
+    ] },
+    "sql-path-expressions-null-case": { cases: [
+      check("label every score band and exclude a missing email", undefined, {
+        prefix: "CREATE TABLE results (name TEXT, score INTEGER, email TEXT); INSERT INTO results VALUES ('Top', 90, 'top@example.test'), ('Middle', 80, 'middle@example.test'), ('Low', 79, 'low@example.test'), ('Private', 99, NULL);",
+        expectedIncludes: ['"name": "Top"', '"grade": "A"', '"name": "Middle"', '"grade": "B"', '"name": "Low"', '"grade": "Review"'], expectedExcludes: ['"name": "Private"'],
+        hint: "Check CASE conditions from highest to lowest, and use `IS NOT NULL` to exclude missing email values."
+      }),
+      check("keep the exact lower grade boundary in the B band", undefined, {
+        prefix: "CREATE TABLE results (name TEXT, score INTEGER, email TEXT); INSERT INTO results VALUES ('Boundary', 80, 'b@example.test'), ('Below', 79, 'below@example.test');",
+        expectedIncludes: ['"name": "Boundary"', '"grade": "B"', '"name": "Below"', '"grade": "Review"'], expectedExcludes: ['"grade": "A"'],
+        hint: "The B condition must include 80 (`score >= 80`) and be checked before the fallback."
+      }),
+      check("return no rows when every email is missing", "[]", {
+        prefix: "CREATE TABLE results (name TEXT, score INTEGER, email TEXT); INSERT INTO results VALUES ('Hidden', 90, NULL);",
+        hint: "SQL NULL needs an `IS NOT NULL` predicate; equality with NULL does not match rows."
+      })
+    ] },
+    "rust-path-syntax-control-functions": { cases: [
+      check("sum positive values and ignore zero and negatives", "8", { harness: "fn main() { println!(\"{}\", sum_positive(&[-4, 0, 3, 5])); }", hint: "Only add a value to the total when it is greater than zero." }),
+      check("return zero for an empty slice", "0", { harness: "fn main() { println!(\"{}\", sum_positive(&[])); }", hint: "Initialize the total to zero so an empty input naturally returns zero." }),
+      check("return zero when there are no positive values", "0", { harness: "fn main() { println!(\"{}\", sum_positive(&[-2, 0, -1])); }", hint: "Do not add zero or negative values to the sum." })
+    ] },
+    "go-path-control-functions-types": { cases: [
+      check("divide a positive value", "", { harness: "func main() { value, err := divide(8, 2); if err != nil || value != 4 { panic(\"expected 4\") } }", hint: "Return the quotient and a nil error for a nonzero divisor." }),
+      check("report division by zero", "", { harness: "func main() { _, err := divide(8, 0); if err == nil { panic(\"expected a division error\") } }", hint: "Check the divisor before dividing and return a non-nil error when it is zero." })
+    ] },
+    "javascript-path-values-control-flow": { cases: [
+      check("count values at or above the inclusive pass mark", "2", { hint: "Count scores with `score >= 60`; the sample has two passing scores." })
+    ] },
+    "java-path-methods-control-arrays": { cases: [
+      check("average an empty array and a normal array", "0.0\n3.0", {
+        prefix: "class Main {\n",
+        harness: "public static void main(String[] args) { System.out.println(average(new int[]{})); System.out.println(average(new int[]{2, 4})); }\n}",
+        hint: "Return zero before dividing when the array is empty; otherwise divide the total by the number of scores."
+      }),
+      check("average values without truncating the decimal", "2.5", {
+        prefix: "class Main {\n",
+        harness: "public static void main(String[] args) { System.out.println(average(new int[]{2, 3})); }\n}",
+        hint: "Convert the total to `double` before dividing so integer division does not discard the fraction."
+      })
+    ] },
+    "php-path-php-values-functions": { cases: [
+      check("include the exact passing boundary", "1", { harness: "echo isPassing(60) ? '1' : '0';", hint: "Use an inclusive comparison so 60 is a passing score." }),
+      check("reject a score below the boundary", "0", { harness: "echo isPassing(59) ? '1' : '0';", hint: "Check the value just below 60 as well as the passing boundary." }),
+      check("accept a higher score", "1", { harness: "echo isPassing(100) ? '1' : '0';", hint: "Return the result of the score rule for any integer input." })
+    ] },
+    "cpp-path-types-functions-control": { cases: [
+      check("count boundary and above-boundary scores", "2", {
+        prefix: "#include <iostream>\n#include <vector>\n",
+        harness: "int main() { std::cout << countPassing(std::vector<int>{60, 59, 100}); }",
+        hint: "Count scores with `score >= 60`; test 60 and 59 to verify the boundary."
+      }),
+      check("return zero for an empty collection", "0", {
+        prefix: "#include <iostream>\n#include <vector>\n",
+        harness: "int main() { std::cout << countPassing(std::vector<int>{}); }",
+        hint: "Start the count at zero; an empty vector should need no special case."
+      })
+    ] },
+    "csharp-path-csharp-flow-methods": { cases: [
+      check("average an empty list and a normal list", "0\n3", {
+        prefix: "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nclass Program {\n",
+        harness: "static void Main() { Console.WriteLine(Average(Array.Empty<int>())); Console.WriteLine(Average(new[] { 2, 4 })); }\n}",
+        hint: "Handle an empty list before calling Average; otherwise return the arithmetic mean."
+      }),
+      check("average values without truncating the decimal", "2.5", {
+        prefix: "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nclass Program {\n",
+        harness: "static void Main() { Console.WriteLine(Average(new[] { 2, 3 })); }\n}",
+        hint: "Keep the calculation in `double` so an odd total can produce a fractional average."
+      })
+    ] }
+  };
+  Object.entries(CORE_LESSON_RUNTIME_CHECKS).forEach(([lessonId, additionalChecks]) => {
+    const existingChecks = SKILL_RUNTIME_CHECKS[lessonId]?.cases || [];
+    SKILL_RUNTIME_CHECKS[lessonId] = { ...SKILL_RUNTIME_CHECKS[lessonId], ...additionalChecks, cases: [...existingChecks, ...additionalChecks.cases] };
+  });
 
   globalThis.SKILL_RUNTIME_CHECKS = SKILL_RUNTIME_CHECKS;
 })();

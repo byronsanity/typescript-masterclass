@@ -283,6 +283,13 @@ class PolyglotApp {
     this.domReviewLanguageMastery = document.getElementById("review-language-mastery");
     this.domReviewSkillMapSummary = document.getElementById("review-skill-map-summary");
     this.domReviewSkillMap = document.getElementById("review-skill-map");
+
+    // Course diagnostic and personalized next-step recommendations
+    this.domBtnOpenDiagnostic = document.getElementById("btn-open-diagnostic");
+    this.domModalDiagnostic = document.getElementById("modal-diagnostic");
+    this.domBtnCloseDiagnostic = document.getElementById("btn-close-diagnostic");
+    this.domDiagnosticLanguageFilter = document.getElementById("diagnostic-language-filter");
+    this.domDiagnosticContent = document.getElementById("diagnostic-content");
   }
 
   bindEvents() {
@@ -300,6 +307,13 @@ class PolyglotApp {
     this.domModalReview.addEventListener("click", (event) => {
       if (event.target === this.domModalReview) this.closeModals();
     });
+    this.domBtnOpenDiagnostic.addEventListener("click", () => this.openDiagnosticModal());
+    this.domBtnCloseDiagnostic.addEventListener("click", () => this.closeModals());
+    this.domModalDiagnostic.addEventListener("click", (event) => {
+      if (event.target === this.domModalDiagnostic) this.closeModals();
+    });
+    this.domDiagnosticLanguageFilter.addEventListener("change", () => this.renderDiagnosticWelcome());
+    this.domDiagnosticContent.addEventListener("click", (event) => this.handleDiagnosticClick(event));
     this.domBtnCloseSocratic.addEventListener("click", () => this.closeModals());
     this.domSocraticLanguageFilter.addEventListener("change", () => this.resetSocraticQuestion());
     this.domSocraticLevelFilter.addEventListener("change", () => this.resetSocraticQuestion());
@@ -691,6 +705,184 @@ class PolyglotApp {
     let lessonIndex = lessons.findIndex((lesson) => lesson.title.toLowerCase().includes(query));
     if (lessonIndex < 0) lessonIndex = lessons.findIndex((lesson) => (lesson.learningTopics || []).some((topic) => topic.toLowerCase().includes(query)));
     return { course, lessonIndex: lessonIndex < 0 ? 0 : lessonIndex, lesson: lessonIndex < 0 ? null : lessons[lessonIndex] };
+  }
+
+  getDiagnosticQuestions(courseId) {
+    const levelOrder = { Beginner: 0, Intermediate: 1, Advanced: 2, Mastery: 3 };
+    return SOCRATIC_PRACTICE.filter((question) => question.course === courseId)
+      .sort((left, right) => (levelOrder[left.level] ?? 0) - (levelOrder[right.level] ?? 0));
+  }
+
+  openDiagnosticModal() {
+    this.domDiagnosticLanguageFilter.innerHTML = "";
+    Object.values(this.courses).forEach((course) => {
+      const option = document.createElement("option");
+      option.value = course.id;
+      option.textContent = course.name;
+      this.domDiagnosticLanguageFilter.appendChild(option);
+    });
+    this.domDiagnosticLanguageFilter.value = this.currentCourseId;
+    this.domModalDiagnostic.classList.add("active");
+    this.domModalDiagnostic.setAttribute("aria-hidden", "false");
+    this.renderDiagnosticWelcome();
+  }
+
+  renderDiagnosticWelcome() {
+    const courseId = this.domDiagnosticLanguageFilter.value || this.currentCourseId;
+    const course = this.courses[courseId];
+    const savedResults = this.readLocalJSON("cc_diagnostic_results", {});
+    const previous = savedResults && typeof savedResults === "object" && !Array.isArray(savedResults) ? savedResults[courseId] : null;
+    const previousScore = Number(previous?.score);
+    const previousTotal = Number(previous?.total);
+    const previousPercentage = Number(previous?.percentage);
+    const previousDate = Date.parse(previous?.assessedAt);
+    const previousNote = previous
+      ? `<p class="diagnostic-previous-result">Last attempt: ${Number.isFinite(previousScore) ? previousScore : 0} of ${Number.isFinite(previousTotal) ? previousTotal : 0} correct (${Number.isFinite(previousPercentage) ? previousPercentage : 0}%)${Number.isFinite(previousDate) ? ` on ${this.escapeHtml(new Date(previousDate).toLocaleDateString())}` : ""}.</p>`
+      : `<p class="diagnostic-previous-result">No diagnostic saved for this language yet. Your answers stay in this browser.</p>`;
+    const questionCount = this.getDiagnosticQuestions(courseId).length;
+    this.domDiagnosticContent.innerHTML = `
+      <section class="diagnostic-welcome">
+        <h3>${this.escapeHtml(course?.name || "Language track")} diagnostic</h3>
+        <p>${questionCount} short questions sample beginner, intermediate, advanced, and mastery ideas. Try to answer without notes; missed questions become lesson recommendations.</p>
+        ${previousNote}
+        <button type="button" class="btn-cc primary" data-diagnostic-action="start">Start ${questionCount}-question diagnostic</button>
+      </section>`;
+  }
+
+  startDiagnostic() {
+    const courseId = this.domDiagnosticLanguageFilter.value || this.currentCourseId;
+    const questions = this.getDiagnosticQuestions(courseId);
+    if (!questions.length) {
+      this.domDiagnosticContent.innerHTML = '<div class="diagnostic-empty">No diagnostic prompts are available for this language yet.</div>';
+      return;
+    }
+    const questionMarkup = questions.map((question, questionIndex) => `
+      <fieldset class="diagnostic-question" id="diagnostic-question-${questionIndex}">
+        <legend><span>${this.escapeHtml(question.level)} · ${this.escapeHtml(question.type)}</span><strong>${questionIndex + 1}. ${this.escapeHtml(question.title)}</strong></legend>
+        <p>${this.escapeHtml(question.prompt)}</p>
+        ${question.code ? `<pre><code>${this.escapeHtml(question.code)}</code></pre>` : ""}
+        <div class="diagnostic-choices">${question.choices.map((choice, choiceIndex) => `
+          <label class="diagnostic-choice"><input type="radio" name="diagnostic-${questionIndex}" value="${choiceIndex}"><span>${this.escapeHtml(choice)}</span></label>
+        `).join("")}</div>
+        <div class="diagnostic-feedback" id="diagnostic-feedback-${questionIndex}" aria-live="polite"></div>
+      </fieldset>
+    `).join("");
+    this.domDiagnosticContent.innerHTML = `
+      <p class="diagnostic-instructions">Choose one answer for each question. You will see explanations and a short list of linked lessons afterward.</p>
+      <form id="diagnostic-form" data-course-id="${this.escapeHtml(courseId)}">
+        <div class="diagnostic-question-list">${questionMarkup}</div>
+        <p id="diagnostic-submit-note" class="diagnostic-submit-note" aria-live="polite"></p>
+        <button type="button" class="btn-cc primary" data-diagnostic-action="submit">Show my study plan</button>
+      </form>`;
+  }
+
+  submitDiagnostic() {
+    const form = document.getElementById("diagnostic-form");
+    if (!form) return;
+    const courseId = form.dataset.courseId;
+    const questions = this.getDiagnosticQuestions(courseId);
+    const answers = questions.map((question, questionIndex) => {
+      const selected = form.querySelector(`input[name="diagnostic-${questionIndex}"]:checked`);
+      return { question, selectedIndex: selected ? Number(selected.value) : null, correct: Boolean(selected && Number(selected.value) === question.answer) };
+    });
+    const unanswered = answers.findIndex((answer) => answer.selectedIndex === null);
+    if (unanswered >= 0) {
+      const note = document.getElementById("diagnostic-submit-note");
+      note.textContent = `Answer question ${unanswered + 1} before viewing your study plan.`;
+      document.getElementById(`diagnostic-question-${unanswered}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+
+    let score = 0;
+    answers.forEach(({ question, selectedIndex, correct }, questionIndex) => {
+      const questionNode = document.getElementById(`diagnostic-question-${questionIndex}`);
+      questionNode?.classList.toggle("correct", correct);
+      questionNode?.classList.toggle("incorrect", !correct);
+      const feedback = document.getElementById(`diagnostic-feedback-${questionIndex}`);
+      const explanation = correct ? question.explanation : (question.whyWrong?.[selectedIndex] || question.explanation);
+      if (feedback) feedback.innerHTML = `<strong>${correct ? "Correct." : "Review this idea."}</strong> ${this.escapeHtml(explanation)}`;
+      if (correct) score += 1;
+    });
+
+    const percentage = Math.round((score / Math.max(1, questions.length)) * 100);
+    const assessedAt = new Date().toISOString();
+    const savedResults = this.readLocalJSON("cc_diagnostic_results", {});
+    const saved = savedResults && typeof savedResults === "object" && !Array.isArray(savedResults) ? savedResults : {};
+    saved[courseId] = {
+      score,
+      total: questions.length,
+      percentage,
+      assessedAt,
+      answers: answers.map(({ question, selectedIndex, correct }) => ({ questionId: question.id, selectedIndex, correct }))
+    };
+    localStorage.setItem("cc_diagnostic_results", JSON.stringify(saved));
+    form.querySelectorAll("input").forEach((input) => { input.disabled = true; });
+    const submitButton = form.querySelector('[data-diagnostic-action="submit"]');
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Study plan generated";
+    }
+    this.renderDiagnosticRecommendations(courseId, score, questions.length, answers);
+  }
+
+  renderDiagnosticRecommendations(courseId, score, total, answers) {
+    const course = this.courses[courseId];
+    const levelOrder = { Beginner: 0, Intermediate: 1, Advanced: 2, Mastery: 3 };
+    const missedSkills = new Map();
+    answers.filter((answer) => !answer.correct).forEach(({ question }) => {
+      const skillId = this.getQuestionSkillId(question);
+      if (!missedSkills.has(skillId)) missedSkills.set(skillId, { question, missed: 0, lesson: this.getReviewLesson(question) });
+      missedSkills.get(skillId).missed += 1;
+    });
+    const recommendations = [...missedSkills.values()]
+      .sort((left, right) => (levelOrder[left.question.level] ?? 0) - (levelOrder[right.question.level] ?? 0));
+    const recommendationMarkup = recommendations.map(({ question, missed, lesson }) => `
+      <article class="diagnostic-recommendation">
+        <div class="diagnostic-recommendation-meta"><span>${this.escapeHtml(question.level)}</span><span>${this.escapeHtml(question.type)}</span><span>${missed} prompt${missed === 1 ? "" : "s"} to revisit</span></div>
+        <h4>${this.escapeHtml(question.skillName || question.topic)}</h4>
+        <p>Review <strong>${this.escapeHtml(lesson.lesson?.title || question.lessonQuery)}</strong>, then try the linked practice prompt again.</p>
+        ${lesson.lesson ? `<button type="button" class="btn-cc" data-diagnostic-action="lesson" data-course-id="${this.escapeHtml(courseId)}" data-lesson-index="${lesson.lessonIndex}">Open this lesson</button>` : ""}
+      </article>`).join("");
+
+    let nextStep = "";
+    if (!recommendations.length) {
+      const courseLessons = this.getFlattenedLessons(course);
+      const nextLessonIndex = courseLessons.findIndex((lesson) => !this.completedLessons.includes(lesson.id));
+      const highestLevelAnswer = [...answers].sort((left, right) => (levelOrder[right.question.level] ?? 0) - (levelOrder[left.question.level] ?? 0))[0];
+      const stretchLesson = nextLessonIndex >= 0
+        ? { lesson: courseLessons[nextLessonIndex], lessonIndex: nextLessonIndex }
+        : this.getReviewLesson(highestLevelAnswer.question);
+      nextStep = `<article class="diagnostic-recommendation diagnostic-strength">
+        <div class="diagnostic-recommendation-meta"><span>Strong recall in this snapshot</span></div>
+        <h4>Keep building</h4>
+        <p>Continue with <strong>${this.escapeHtml(stretchLesson.lesson?.title || "the next course lesson")}</strong>. The diagnostic samples concepts and does not replace the coding exercises.</p>
+        ${stretchLesson.lesson ? `<button type="button" class="btn-cc" data-diagnostic-action="lesson" data-course-id="${this.escapeHtml(courseId)}" data-lesson-index="${stretchLesson.lessonIndex}">Continue learning</button>` : ""}
+      </article>`;
+    }
+
+    this.domDiagnosticContent.insertAdjacentHTML("beforeend", `
+      <section class="diagnostic-results" aria-live="polite">
+        <div class="diagnostic-score"><span>Diagnostic snapshot</span><strong>${score} / ${total}</strong><small>${Math.round((score / Math.max(1, total)) * 100)}% correct</small></div>
+        <div class="diagnostic-plan-heading"><h3>Your next steps</h3><p>${recommendations.length ? "Start with these lessons in prerequisite order, then retake the diagnostic." : "You answered this snapshot correctly. Continue with the course work below."}</p></div>
+        <div class="diagnostic-recommendations">${recommendationMarkup || nextStep}</div>
+        <p class="diagnostic-storage-note">Saved on this device. Use Practice and Review for spaced recall; use course exercises to show that you can implement each idea.</p>
+        <button type="button" class="btn-cc" data-diagnostic-action="retry">Retake diagnostic</button>
+      </section>`);
+    document.querySelector(".diagnostic-results")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  handleDiagnosticClick(event) {
+    const button = event.target.closest("[data-diagnostic-action]");
+    if (!button) return;
+    const action = button.dataset.diagnosticAction;
+    if (action === "start" || action === "retry") {
+      this.startDiagnostic();
+    } else if (action === "submit") {
+      this.submitDiagnostic();
+    } else if (action === "lesson") {
+      this.closeModals();
+      this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
+    }
   }
 
   getCodeFingerprint(code) {
@@ -1490,16 +1682,18 @@ class PolyglotApp {
           const output = String(result.stdout || "").trim();
           const exactMatch = test.expectedOutput === undefined || output === test.expectedOutput.trim();
           const includesMatch = (test.expectedIncludes || []).every(value => output.includes(value));
+          const excludesMatch = (test.expectedExcludes || []).every(value => !output.includes(value));
           const expectedFailure = Boolean(test.expectedErrorIncludes);
           const executionMatched = expectedFailure
             ? !result.ok && String(result.stderr || "").includes(test.expectedErrorIncludes)
             : result.ok;
-          const passed = Boolean(executionMatched && exactMatch && includesMatch);
-          behaviorResults.push({ passed, result });
+          const passed = Boolean(executionMatched && exactMatch && includesMatch && excludesMatch);
+          behaviorResults.push({ passed, result, test });
           if (result.stderr) this.appendTerminalLine(expectedFailure && executionMatched ? "system" : (result.ok ? "system" : "error"), result.stderr.trim());
           if (result.stdout) this.appendTerminalLine(result.ok ? "log" : "error", result.stdout.trimEnd());
           const checkName = test.name ? ` “${test.name}”` : ` ${index + 1}`;
           this.appendTerminalLine(passed ? "success" : "error", passed ? `Behavior check${checkName} passed.` : `Behavior check${checkName} failed. Compare output with the expected result.`);
+          if (!passed) this.renderBehaviorFailure(test, result, output, index);
         }
         runResult = { ...(runResult || {}), behaviorResults };
       } else if (lesson.sourceCheckOnly) {
@@ -1569,6 +1763,27 @@ class PolyglotApp {
       this.playSound("task_fail");
     }
     this.domTerminalBody.scrollTop = this.domTerminalBody.scrollHeight;
+  }
+
+  renderBehaviorFailure(test, result, output, index) {
+    const expectations = [];
+    if (test.expectedOutput !== undefined) expectations.push(`Exact output:\n${test.expectedOutput.trim() || "(no output)"}`);
+    if (test.expectedIncludes?.length) expectations.push(`Output should include: ${test.expectedIncludes.join(", ")}`);
+    if (test.expectedExcludes?.length) expectations.push(`Output should not include: ${test.expectedExcludes.join(", ")}`);
+    if (test.expectedErrorIncludes) expectations.push(`Expected an error containing: ${test.expectedErrorIncludes}`);
+    if (!expectations.length) expectations.push("The program should run successfully.");
+    const actual = result.ok
+      ? (output || "(program finished without output)")
+      : String(result.stderr || result.stdout || "The program did not finish successfully.").trim();
+    const hint = test.hint || `Trace the inputs for “${test.name || `check ${index + 1}`}” through your code. Fix the first incorrect step, then run the check again.`;
+    this.appendTerminalHTML(`
+      <article class="behavior-feedback-card" role="status">
+        <h4>What this check expected</h4>
+        <pre>${this.escapeHtml(expectations.join("\n\n").slice(0, 1400))}</pre>
+        <h4>What your program returned</h4>
+        <pre>${this.escapeHtml(String(actual).slice(0, 1800))}</pre>
+        <p><strong>Try this next:</strong> ${this.escapeHtml(hint)}</p>
+      </article>`);
   }
 
   async runLocalProgram(lesson, code, test = {}) {
@@ -2076,6 +2291,10 @@ class PolyglotApp {
     if (this.domModalReview) {
       this.domModalReview.classList.remove("active");
       this.domModalReview.setAttribute("aria-hidden", "true");
+    }
+    if (this.domModalDiagnostic) {
+      this.domModalDiagnostic.classList.remove("active");
+      this.domModalDiagnostic.setAttribute("aria-hidden", "true");
     }
   }
 }

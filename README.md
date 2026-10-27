@@ -1,8 +1,8 @@
 # Polyglot Programming School
 
-The project also includes a 40-topic cross-language Study Library for problem solving, tools, data structures and algorithms, programming styles, testing, debugging, networks, security, architecture, performance, and software delivery. Each topic has a plain-language explanation, key vocabulary, a worked example, a practice prompt, and a stretch challenge. Its algorithms path progresses from complexity and recursion through search, trees, graphs, and design strategies.
+The project also includes a 45-topic cross-language Study Library for problem solving, tools, data structures and algorithms, programming styles, testing, debugging, networks, security, architecture, performance, and software delivery. Each topic has a plain-language explanation, key vocabulary, a worked example, a practice prompt, and a stretch challenge. Its algorithms path progresses from complexity and recursion through search, trees, graphs, and design strategies.
 
-An interactive, browser-based course for learning programming by reading, predicting, writing, running, and explaining code. All ten tracks start from zero and build through foundations, core skills, advanced practice, mastery projects, and a dedicated mastery and specialization stage. The course includes 273 instructional lessons, 50 stage reviews, 916 guided exercise checks, 20 multi-skill capstones, and a 40-topic cross-language Study Library.
+An interactive, browser-based course for learning programming by reading, predicting, writing, running, and explaining code. All ten tracks start from zero and build through foundations, core skills, advanced practice, mastery projects, and dedicated mastery and professional-practice stages. The course includes 283 instructional lessons, 60 stage reviews, 1,016 guided exercise checks, 20 multi-skill capstones, and a 45-topic cross-language Study Library.
 
 - **TypeScript** — programming foundations, type modeling, narrowing, generics, type-level programming, project tooling, runtime validation, and API design.
 - **Python 3** — syntax, collections, functions, errors, files, modules, testing, iteration, typing, async I/O, performance, and secure coding.
@@ -17,7 +17,7 @@ An interactive, browser-based course for learning programming by reading, predic
 
 The final project lessons combine several skills into one task. Projects include a TypeScript task board, tested Python task CLI, SQL retail analytics schema, Rust inventory manager, Go concurrent job service, JavaScript browser task board, Java library lending system, secure PHP task service, C++ inventory manager, and C# expense tracker. They ask learners to handle validation and failure paths, not just produce a happy-path example.
 
-Each track includes specialist mastery lessons and an independent stage review. Topics include type-level API contracts and inferred plugin registries, structured Python tasks and async stream lifetimes, SQL indexes and optimistic concurrency, Rust thread-safety and pinned futures, Go shutdown and bounded retries, cancellation-safe JavaScript search and prototype-safe configuration, Java memory visibility and future composition, PHP tenant isolation and transactional outboxes, C++ exception guarantees and stable library boundaries, and C# backpressure and asynchronous streams. A further portfolio capstone for every language asks learners to integrate multiple concepts into a system with documented decisions, failure behavior, and tests: a TypeScript workflow engine, Python ingestion pipeline, SQL booking ledger, Rust job runtime, Go aggregation API, JavaScript offline search workspace, Java report service, PHP payment workflow, C++ event-processing library, and C# streaming importer.
+Each track includes specialist mastery lessons, a portfolio project, an independent stage review, and a language-specific debugging practicum that begins with a deliberately broken program. Portfolio lessons run three acceptance cases covering valid behavior, boundaries, and rejection/failure behavior when the toolchain is installed. The projects also include a 12-point self-review rubric for correctness, tests, reliability/security, and delivery. The projects are a TypeScript workflow engine, Python ingestion pipeline, SQL booking ledger, Rust job runtime, Go aggregation API, JavaScript offline search workspace, Java report service, PHP payment workflow, C++ event-processing library, and C# streaming importer.
 
 ## How to study
 
@@ -29,7 +29,7 @@ Each track includes specialist mastery lessons and an independent stage review. 
 
 Use an AI assistant as a tutor: ask it to explain an error, give one hint at a time, or ask you questions about your approach. Try not to accept a complete solution before you have made an attempt.
 
-The header's **Study Library** also provides 40 guided topics on cross-language programming skills, with searchable levels, worked examples, self-check questions, challenges, and saved review progress. Its algorithms path moves from growth analysis to recursion, stacks and queues, search and sorting, hash tables, trees, graphs, and algorithm design strategies.
+The header's **Study Library** also provides 45 guided topics on cross-language programming skills, with searchable levels, worked examples, self-check questions, challenges, and saved review progress. Its algorithms path moves from growth analysis to recursion, stacks and queues, search and sorting, hash tables, trees, graphs, and algorithm design strategies. Advanced team-workflow topics add branch reviews, conflict recovery, CI quality gates, deployment and rollback drills, and incident runbooks.
 
 ## Curriculum scope
 
@@ -46,7 +46,9 @@ npm start
 
 Open `http://127.0.0.1:4173` in your browser. The local server provides actual Node.js and TypeScript execution plus SQLite-backed SQL practice. It detects Python, Rust, Go, Java, PHP, C++, and the .NET SDK on your computer and uses their native toolchains when installed. The course displays setup guidance and keeps source checks available when a toolchain is missing. SQL runs in a fresh temporary database seeded with the sample `learners` table; changes are discarded after each run.
 
-Runnable lessons include compiler/runtime checks. Every language has a recall checkpoint at each available stage. The original runnable capstones group work into core behavior, edge cases, and test/hardening phases, with acceptance checks for success and failure behavior when the language toolchain is installed. The ten portfolio capstones use phased source reviews for broader system designs; learners build and test those projects in their own repositories.
+Runnable lessons include compiler/runtime checks. Every language has a recall checkpoint at each available stage. Capstones combine phased source review with runtime acceptance checks for success, boundary, and failure behavior when the language toolchain is installed. SQL acceptance cases exercise database constraints in a fresh in-memory database. Portfolio work also uses a mastery rubric with explicit evidence requirements for tests, security, operations, and release readiness.
+
+GitHub Actions checks curriculum and runner JavaScript syntax and runs the repository's TypeScript exercise typecheck on pushes and pull requests to `main`. The learner-facing language acceptance checks run locally through the course server and use only toolchains installed on the learner's computer.
 
 The runner executes code on your computer under your Windows account. Keep it local, and only run code you trust. Lesson programs have time and output limits, but this is a learning runner rather than a hardened sandbox.
 
@@ -67,6 +69,10 @@ The course list, syllabus, lesson navigation, and completion progress are genera
 - `track-labs.js` adds one language-specific mastery lab to each course and includes a review question for each new lab.
 - `mastery-curriculum.js` adds the fifth-stage advanced challenges and independent review to every language track.
 - `portfolio-curriculum.js` adds one integrated, staged portfolio capstone to every language track and extends its mastery review.
+- `portfolio-verification.js` attaches runnable acceptance cases and a 12-point mastery rubric to each portfolio capstone.
+- `debugging-curriculum.js` adds an intentionally broken program and regression-focused debugging practicum to every language track.
+- `professional-practice-content.js` adds hands-on Git collaboration, CI, deployment, rollback, and incident-response topics to the Study Library.
+- `.github/workflows/quality.yml` checks JavaScript syntax and runs the TypeScript exercise typecheck on GitHub Actions.
 
 ## TypeScript reference files
 

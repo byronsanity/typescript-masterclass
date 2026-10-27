@@ -123,13 +123,14 @@ function safeEnv(directory) {
   return env;
 }
 
-async function runSql(code) {
+async function runSql(code, harness = "", prefix = "") {
   let DatabaseSync;
   try { ({ DatabaseSync } = require("node:sqlite")); }
   catch { return { ok: false, stdout: "", stderr: "SQLite support is unavailable in this Node.js version. Install SQLite 3 or use Node.js 22.13+.", exitCode: -1 }; }
   let db;
   try {
-    const codeWithoutComments = code.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    const codeWithHarness = [prefix, code, harness].filter(Boolean).join("\n");
+    const codeWithoutComments = codeWithHarness.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
     db = new DatabaseSync(":memory:");
     db.exec("PRAGMA foreign_keys = ON;");
     const creates = name => new RegExp(`\\bCREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${name}\\b`, "i").test(codeWithoutComments);
@@ -283,7 +284,7 @@ const server = http.createServer(async (request, response) => {
       if (typeof harness === "string" && Buffer.byteLength(harness) > 8 * 1024) { sendJson(response, 413, { error: "Behavioral check is too large." }); return; }
       if (typeof prefix === "string" && Buffer.byteLength(prefix) > 8 * 1024) { sendJson(response, 413, { error: "Runner setup is too large." }); return; }
       if (!RUNTIMES[language].available) { sendJson(response, 200, { ok: false, unavailable: true, error: `${RUNTIMES[language].label} is unavailable. ${RUNTIMES[language].detail}` }); return; }
-      const result = language === "sql" ? await runSql(code) : await executeLesson(language, code, filename, stdin, harness, prefix);
+      const result = language === "sql" ? await runSql(code, harness, prefix) : await executeLesson(language, code, filename, stdin, harness, prefix);
       sendJson(response, 200, result);
     } catch (error) { sendJson(response, error.status || 500, { error: error.message || "Runner error." }); }
     return;

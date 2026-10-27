@@ -142,7 +142,7 @@
       checks: [
         ["Run independent source calls on a bounded, explicit executor.", "Do not use an accidental unbounded common-pool assumption.", /CompletableFuture\.supplyAsync[\s\S]*Executor|ExecutorService/],
         ["Compose independent futures without blocking with join.", "Combine the futures with thenCombine or allOf and map the result.", /(?:thenCombine|allOf)[\s\S]*(?![\s\S]*\.join\s*\()/],
-        ["Apply a timeout and define exceptional or partial-result behavior.", "Handle timeout and dependency failure deliberately.", /orTimeout|completeOnTimeout[\s\S]*(?:exceptionally|handle)|(?:exceptionally|handle)[\s\S]*(?:orTimeout|completeOnTimeout)/],
+        ["Apply a timeout and define exceptional or partial-result behavior.", "Handle timeout and dependency failure deliberately.", /(?:orTimeout|completeOnTimeout)[\s\S]*(?:exceptionally|handle|failedFuture)|(?:exceptionally|handle|failedFuture)[\s\S]*(?:orTimeout|completeOnTimeout)/],
         ["Publish shared configuration as an immutable value.", "Use a record or final fields with defensive copies where needed.", /record\s+\w*Config|final\s+class\s+\w*Config[\s\S]*final\s/],
         ["Avoid blocking request threads while futures are pending.", "Keep the service method asynchronous through its public boundary.", /CompletableFuture\s*<\s*Report\s*>\s+\w+\s*\(/],
         ["Test timeout and dependency-failure behavior.", "Use controllable fake clients to make failures deterministic.", /@Test[\s\S]*(?:timeout|Timeout)[\s\S]*@Test[\s\S]*(?:exception|failure|Exception)/]

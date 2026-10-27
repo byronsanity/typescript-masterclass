@@ -1,0 +1,32 @@
+name: Course quality checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    name: TypeScript exercise typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check JavaScript curriculum and runner syntax
+        run: |
+          for file in app.js server.js content.js expanded-curriculum.js comprehensive-curriculum.js track-labs.js mastery-curriculum.js portfolio-curriculum.js portfolio-verification.js debugging-curriculum.js study-library-content.js professional-practice-content.js study-library.js; do
+            node --check "$file"
+          done
+      - name: Typecheck the TypeScript exercises
+        run: npm run typecheck

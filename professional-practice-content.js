@@ -1,0 +1,78 @@
+/* Advanced team workflow and release exercises for the shared Study Library. */
+window.POLYGLOT_STUDY_LIBRARY_EXTRA.push(
+  {
+    id: "git-team-delivery", level: "Intermediate", area: "Team workflow", title: "Practice a complete Git review workflow",
+    summary: "Move a focused change from a branch through review and merge while keeping the shared branch stable.",
+    why: "Teams need a shared history that explains why changes happened. A reviewable branch makes discussion and rollback easier.",
+    terms: [["Feature branch", "A short-lived branch for one change."], ["Pull request", "A proposal to review and merge a branch."], ["Diff", "A view of what changed between two versions."], ["Protected branch", "A branch that requires checks or review before updates are accepted."]],
+    steps: ["Start from an up-to-date main branch and create a descriptive feature branch.", "Make one coherent change and inspect git diff before staging it.", "Run the project checks locally and commit with a message that explains the change.", "Open a review request with purpose, implementation notes, test evidence, and known risks.", "Address feedback in small commits, rerun checks, and merge only after required reviews pass."],
+    exampleLabel: "A reviewable delivery sequence",
+    example: "git switch main\ngit pull --ff-only\ngit switch -c fix/empty-input\n# edit and run checks\ngit diff --check\ngit add src/ tests/\ngit commit -m \"Handle empty input\"\ngit push -u origin fix/empty-input",
+    trace: "A reviewer should be able to understand the purpose, inspect the exact diff, and see which checks ran. A focused branch makes it easier to ask for one change at a time.",
+    watchFor: "Committing generated artifacts or secrets, merging while required checks are failing, or treating review feedback as a request to hide a real risk.",
+    practice: "Write a short pull request description for one change in your course project. Include purpose, test commands and results, and one risk a reviewer should inspect.",
+    challenge: "Create a branch, make a small change, request review from a teammate, address one comment, and merge only after the checks pass. Record the branch and commit ids in your project notes.",
+    question: "What evidence should accompany a change request?",
+    answer: "The user or engineering goal, a concise implementation summary, checks that ran, known limitations, and any risky areas that need review."
+  },
+  {
+    id: "git-conflict-recovery", level: "Advanced", area: "Team workflow", title: "Resolve merge conflicts without losing work",
+    summary: "Use repository history and tests to combine concurrent edits deliberately, or safely abandon a merge when needed.",
+    why: "A conflict is Git asking a person to decide how two edits fit together. Choosing a side blindly can silently remove valid behavior.",
+    terms: [["Merge base", "The common ancestor from which two branches diverged."], ["Conflict marker", "Text Git adds to show competing edits that need a decision."], ["Abort", "Cancel an in-progress merge and return to its starting state."], ["Resolution commit", "A recorded commit that contains the combined, reviewed result."]],
+    steps: ["Check git status and read the conflict paths before editing.", "Inspect both changes and the shared base; understand why each edit was made.", "Edit the file into the intended combined state and remove every conflict marker.", "Run focused tests plus the broader project checks; inspect the complete diff.", "Commit the resolution, or use git merge --abort if the state is unclear and restart safely."],
+    exampleLabel: "A deliberate conflict check",
+    example: "git status\ngit diff --merge\n# edit both intended behaviors into one valid file\nrg '^(<<<<<<<|=======|>>>>>>>)' .\nnpm test\ngit diff --check\ngit add path/to/file\ngit commit",
+    trace: "The merged result must preserve the intended behavior from both branches. A file with no conflict markers can still be wrong, so tests and a full diff review are required.",
+    watchFor: "Choosing 'ours' or 'theirs' for a whole file without understanding it, or committing before testing the combined behavior.",
+    practice: "Simulate two branches that change different cases in one function. Merge them and write down which behavior each side added before resolving the conflict.",
+    challenge: "Resolve a real or deliberately created conflict. Ask another person to review the final diff and explain how your tests show that neither change was lost.",
+    question: "Why is removing all conflict markers insufficient to prove a resolution is correct?",
+    answer: "The resulting file may compile while silently discarding one branch's behavior. The combined intent must be understood, reviewed, and tested."
+  },
+  {
+    id: "ci-quality-gates", level: "Advanced", area: "Delivery and operations", title: "Build a useful continuous integration pipeline",
+    summary: "Automate repeatable checks for every change and make failures easy to reproduce locally.",
+    why: "A continuous integration pipeline gives a team shared evidence that formatting, compilation, and tests still work on a clean machine.",
+    terms: [["CI job", "An automated task that runs in response to a repository event."], ["Quality gate", "A required check that must pass before a change can merge."], ["Artifact", "A build output preserved for later review or deployment."], ["Reproducible build", "A build whose inputs and steps are controlled well enough to repeat reliably."]],
+    steps: ["Document one local command that runs the same checks as CI.", "Run formatting or lint checks, type or compile checks, and focused tests.", "Use a clean checkout and install from the committed lock file.", "Set timeouts and preserve useful logs or test reports when a job fails.", "Require relevant checks before merge and keep deployment credentials out of pull request jobs."],
+    exampleLabel: "A quality gate sequence",
+    example: "checkout pinned revision\ninstall from lock file\nformat --check\nlint\ntypecheck / compile\nunit and integration tests\npackage artifact\nupload test report",
+    trace: "A failing pipeline should show which command failed and how to reproduce it. Fast, independent checks can run early; expensive integration checks can run after compilation succeeds.",
+    watchFor: "A green badge from checks that never exercise important behavior, a workflow that prints secrets, or a pipeline that cannot be reproduced from local instructions.",
+    practice: "Write a CI checklist for one capstone with exact commands, runtime versions, required secrets (if any), and the evidence saved after each run.",
+    challenge: "Add a CI workflow to a practice repository. Make it fail on a deliberately broken test, repair the test, and document how to reproduce the failure locally.",
+    question: "Why should CI install dependencies from a lock file?",
+    answer: "It makes dependency versions repeatable so a clean build is less likely to change because a package resolved differently."
+  },
+  {
+    id: "deployment-release-drill", level: "Expert", area: "Delivery and operations", title: "Plan a release, deployment, and rollback drill",
+    summary: "Prepare a versioned artifact, deploy it safely, verify real health, and rehearse recovery before an incident.",
+    why: "A release plan turns deployment into a repeatable operation. Recovery steps matter because a successful build does not guarantee a healthy service.",
+    terms: [["Environment configuration", "Settings supplied separately for local, staging, and production environments."], ["Health check", "A signal that confirms a service can perform an important function."], ["Canary", "A gradual release to a small portion of traffic or users."], ["Rollback", "Returning to a known-good release or compatible state after a problem."]],
+    steps: ["Build and identify an immutable, versioned artifact from a reviewed commit.", "Inject environment configuration and secrets at runtime; never bake credentials into source or images.", "Deploy to staging and run smoke checks against the real service boundary.", "Release gradually when possible and watch error rate, latency, and key user outcomes.", "Practice rollback and verify the recovered version; document database compatibility and follow-up actions."],
+    exampleLabel: "A release record",
+    example: "commit: 4f1c2ab\nartifact: task-api:2026.10.2\nchecks: compile, unit, integration, migration review\nhealth: /health/ready + error rate + p95 latency\nrollback: redeploy 2026.10.1; restore snapshot only if migration policy requires it",
+    trace: "A rollback is safe only if the older application can use the current database state. Destructive migrations need a staged or backward-compatible plan, not an improvised restore.",
+    watchFor: "Putting secrets into build logs, deploying an untraceable artifact, or claiming rollback is safe without checking data migrations and external side effects.",
+    practice: "Write a release checklist for a course project with artifact identity, configuration source, smoke checks, success signals, and a rollback or recovery path.",
+    challenge: "Deploy a non-sensitive demo to a staging environment. Simulate a failed health check, roll back to the prior version, and save evidence that the old version is serving again.",
+    question: "What must be checked before relying on an application rollback?",
+    answer: "Whether the previous version can safely read the current data and whether external side effects or migrations require a separate recovery plan."
+  },
+  {
+    id: "incident-runbook-practice", level: "Expert", area: "Reliability", title: "Write and rehearse an incident runbook",
+    summary: "Turn monitoring signals into safe investigation, mitigation, recovery, and learning steps.",
+    why: "A runbook helps people respond under pressure. It should describe observable symptoms and safe actions rather than depend on one expert's memory.",
+    terms: [["Service-level indicator", "A measured signal of a user-relevant service outcome."], ["Service-level objective", "A target for a service indicator over a stated time window."], ["Mitigation", "An action that reduces ongoing impact while the root cause is investigated."], ["Post-incident review", "A record of impact, contributing conditions, and follow-up improvements."]],
+    steps: ["Define the user impact and the signal that pages or alerts the team.", "Start with read-only checks: release version, error logs, dependency health, and recent change history.", "Choose a reversible mitigation and state its expected effect and risk.", "Verify recovery through user-facing health signals, not only process status.", "Record a timeline and assign follow-up work that addresses contributing conditions."],
+    exampleLabel: "An actionable runbook entry",
+    example: "Signal: payment failures exceed 3% for 5 minutes\nCheck: compare error codes by release and dependency\nMitigate: disable new retry policy with feature flag\nVerify: failure rate returns below target for 10 minutes\nFollow up: add a regression test and review retry budget",
+    trace: "A process can be running while users still receive errors. Recovery checks should match the user-facing symptom that triggered the incident.",
+    watchFor: "A runbook that says only 'check the logs', a mitigation with unknown blast radius, or a postmortem that assigns blame instead of improving the system.",
+    practice: "Choose a failure in your portfolio project and write its alert, first three checks, safe mitigation, recovery evidence, and follow-up test.",
+    challenge: "Run a tabletop exercise with a peer. One person follows the runbook without extra hints; revise every step they cannot execute or verify.",
+    question: "What makes an operational recovery step useful?",
+    answer: "It names an observable condition, gives a safe action, explains its risk or expected effect, and states how to verify recovery."
+  }
+);

@@ -656,9 +656,13 @@ class PolyglotApp {
           const output = String(result.stdout || "").trim();
           const exactMatch = test.expectedOutput === undefined || output === test.expectedOutput.trim();
           const includesMatch = (test.expectedIncludes || []).every(value => output.includes(value));
-          const passed = Boolean(result.ok && exactMatch && includesMatch);
+          const expectedFailure = Boolean(test.expectedErrorIncludes);
+          const executionMatched = expectedFailure
+            ? !result.ok && String(result.stderr || "").includes(test.expectedErrorIncludes)
+            : result.ok;
+          const passed = Boolean(executionMatched && exactMatch && includesMatch);
           behaviorResults.push({ passed, result });
-          if (result.stderr) this.appendTerminalLine(result.ok ? "system" : "error", result.stderr.trim());
+          if (result.stderr) this.appendTerminalLine(expectedFailure && executionMatched ? "system" : (result.ok ? "system" : "error"), result.stderr.trim());
           if (result.stdout) this.appendTerminalLine(result.ok ? "log" : "error", result.stdout.trimEnd());
           this.appendTerminalLine(passed ? "success" : "error", passed ? `Behavior check ${index + 1} passed.` : `Behavior check ${index + 1} failed. Compare output with the expected result.`);
         }

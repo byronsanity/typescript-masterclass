@@ -2164,3 +2164,40 @@ body {
     height: 33.33%;
   }
 }
+
+/* Per-lesson teach-back notes and portable local progress backups. */
+.lesson-notebook {
+  margin: 12px 0;
+  padding: 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+}
+.lesson-notebook > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  list-style-position: inside;
+}
+.lesson-notebook > summary small { color: var(--text-muted); font-size: 9px; font-weight: 500; text-align: right; }
+.lesson-notebook > p { margin: 8px 0; color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
+.lesson-notebook label { display: block; margin-top: 9px; color: var(--text-secondary); font-size: 10px; font-weight: 700; line-height: 1.45; }
+.lesson-notebook textarea,
+.lesson-notebook select { width: 100%; margin-top: 4px; color: var(--text-primary); font-size: 11px; font-weight: 400; }
+.review-backup-panel { margin-top: 12px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
+.review-backup-panel h3 { margin: 0; color: var(--text-primary); font-size: 12px; }
+.review-backup-panel p { margin: 5px 0 0; color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
+.review-backup-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.review-backup-actions .btn-cc { padding: 7px 10px; font-size: 10px; }
+.review-backup-panel .learning-backup-status { color: var(--accent-cyan); }
+
+@media (max-width: 560px) {
+  .lesson-notebook > summary { align-items: flex-start; }
+  .lesson-notebook > summary small { max-width: 50%; }
+  .review-backup-actions { display: grid; }
+}

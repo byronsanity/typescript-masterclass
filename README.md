@@ -27,12 +27,14 @@ The **Review** button adds a skill-level spaced-recall schedule. A first correct
 
 After completing a portfolio capstone, learners can explain key decisions and failure evidence, assess all four dimensions of the existing 12-point rubric, and save a next-step reflection. The score only counts as meeting the target when it reaches 10 with nonzero correctness and testing evidence.
 
+Every lesson also has an optional **Learning notebook** for teach-back explanations, questions or edge cases, and self-rated confidence. Notes save automatically in the current browser and appear as reflection evidence in the course map. The Review dashboard can export a JSON progress backup containing local course work, including notes and code drafts. Import merges completed work and newer timestamped records, fills missing drafts, and keeps the current browser's course, theme, sound, and lesson-position settings. Backups are local files and may contain personal notes or code; store them privately.
+
 ## How to study
 
 1. Start at **Start here: how programs work** in any track; no coding experience is assumed.
 2. Read the explanation and worked example. Predict what it will do before you run it.
 3. Complete the starter exercise yourself. Open hints only when you need them.
-4. Run the lesson, examine the feedback, and explain the choices you made in your own words.
+4. Run the lesson, examine the feedback, and use the Learning notebook to explain the choices you made in your own words.
 5. Change an input or add a test case. Then try the same idea in a small project of your own.
 6. Use **Practice** to predict behavior and explain your reasoning before checking. Open the linked lesson if a question exposes a gap.
 7. Use **Review** when the header shows a due count. Try recalling the idea before opening the lesson; correct answers earn longer gaps, while missed ideas return sooner.

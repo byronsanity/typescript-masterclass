@@ -287,6 +287,7 @@ class PolyglotApp {
     this.domReviewCourseMapStatus = document.getElementById("review-course-map-status");
     this.domReviewCourseMapSummary = document.getElementById("review-course-map-summary");
     this.domReviewCourseMap = document.getElementById("review-course-map");
+    this.domReviewLearningPath = document.getElementById("review-learning-path");
 
     // Course diagnostic and personalized next-step recommendations
     this.domBtnOpenDiagnostic = document.getElementById("btn-open-diagnostic");
@@ -309,6 +310,7 @@ class PolyglotApp {
     this.domReviewDueList.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domReviewSkillMap.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domReviewCourseMap?.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
+    this.domReviewLearningPath?.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domReviewCourseMapSearch?.addEventListener("input", () => this.renderCourseMap());
     this.domReviewCourseMapStatus?.addEventListener("change", () => this.renderCourseMap());
     this.domModalReview.addEventListener("click", (event) => {
@@ -1212,8 +1214,132 @@ class PolyglotApp {
     const testedCount = runnableEvidence.filter((evidence) => evidence.testsPassed).length;
     this.domReviewSkillMapSummary.textContent = `${masteredSkills.length} retained by recall · ${implementedCount} of ${mappedExercises.length} exercises implemented · ${testedCount} of ${runnableEvidence.length} runnable checks passed · ${revisitCount} to revisit`;
     this.domReviewSkillMap.innerHTML = skillStatuses || '<div class="review-dashboard-empty">No tagged skills are available for this filter.</div>';
+    this.renderLearningPath(language);
     this.renderCourseMap(language);
     this.updateReviewReminder();
+  }
+
+  getLessonLearningOutcomes(lesson) {
+    const topics = Array.isArray(lesson.learningTopics) ? lesson.learningTopics : [];
+    const taskOutcomes = Array.isArray(lesson.tasks) ? lesson.tasks.map((task) => task.text).filter(Boolean) : [];
+    const outcomes = [...topics, ...taskOutcomes].map((item) => String(item).trim()).filter(Boolean);
+    return [...new Set(outcomes)].slice(0, 5);
+  }
+
+  getCoursePathRecommendation(course, lessons, statuses) {
+    const dueQuestion = this.getDueReviewQuestions(this.getSpacedReviews(), course.id)[0];
+    if (dueQuestion) {
+      const mapped = this.getReviewLesson(dueQuestion);
+      return {
+        type: "practice",
+        question: dueQuestion,
+        lesson: mapped.lesson,
+        lessonIndex: mapped.lesson ? mapped.lessonIndex : -1,
+        reason: `A spaced-recall review for ${dueQuestion.skillName || dueQuestion.topic} is due.`
+      };
+    }
+
+    const diagnosticResults = this.readLocalJSON("cc_diagnostic_results", {});
+    const saved = diagnosticResults && typeof diagnosticResults === "object" && !Array.isArray(diagnosticResults) ? diagnosticResults[course.id] : null;
+    const assessmentAt = Date.parse(saved?.assessedAt);
+    const reviews = this.getSpacedReviews();
+    const levelOrder = { Beginner: 0, Intermediate: 1, Advanced: 2, Mastery: 3 };
+    const missedQuestions = (saved?.answers || [])
+      .filter((answer) => answer && answer.correct === false)
+      .map((answer) => SOCRATIC_PRACTICE.find((question) => question.id === answer.questionId))
+      .filter(Boolean)
+      .filter((question) => {
+        const reviewedAt = Date.parse(reviews[this.getQuestionSkillId(question)]?.lastReviewedAt);
+        return !Number.isFinite(assessmentAt) || !Number.isFinite(reviewedAt) || reviewedAt < assessmentAt;
+      })
+      .sort((left, right) => (levelOrder[left.level] ?? 0) - (levelOrder[right.level] ?? 0));
+
+    for (const question of missedQuestions) {
+      const mapped = this.getReviewLesson(question);
+      if (!mapped.lesson) continue;
+      const firstUnfinishedPrerequisite = statuses.findIndex((status, index) => index < mapped.lessonIndex && status !== "complete");
+      const lessonIndex = firstUnfinishedPrerequisite >= 0 ? firstUnfinishedPrerequisite : mapped.lessonIndex;
+      const lesson = lessons[lessonIndex];
+      if (firstUnfinishedPrerequisite < 0 && statuses[lessonIndex] === "complete") {
+        return {
+          type: "practice",
+          question,
+          lesson: mapped.lesson,
+          lessonIndex: mapped.lessonIndex,
+          reason: `Your last diagnostic flagged ${question.skillName || question.topic}; try a fresh recall prompt for this skill.`
+        };
+      }
+      return {
+        type: "lesson",
+        lesson,
+        lessonIndex,
+        reason: firstUnfinishedPrerequisite >= 0
+          ? `Your diagnostic flagged ${question.skillName || question.topic}. This earlier course step builds the preparation for that topic.`
+          : `Your last diagnostic flagged ${question.skillName || question.topic}; revisit it before moving on.`
+      };
+    }
+
+    const nextIndex = statuses.findIndex((status) => status !== "complete");
+    if (nextIndex < 0) return null;
+    return {
+      type: "lesson",
+      lesson: lessons[nextIndex],
+      lessonIndex: nextIndex,
+      reason: nextIndex === 0
+        ? "Start with this track's first lesson, then follow the course sequence."
+        : "Continue with the earliest lesson whose course checks are not complete."
+    };
+  }
+
+  renderLearningPath(language = this.domReviewLanguageFilter?.value || "all") {
+    if (!this.domReviewLearningPath) return;
+    const courses = language === "all" ? Object.values(this.courses) : [this.courses[language]].filter(Boolean);
+    this.domReviewLearningPath.classList.toggle("single-track", courses.length === 1);
+    const cards = courses.map((course) => {
+      const lessons = this.getFlattenedLessons(course);
+      const savedEvidence = this.readLocalJSON("cc_coding_evidence", {});
+      const statuses = lessons.map((lesson) => this.getCourseLessonMapStatus(lesson, savedEvidence));
+      const completed = statuses.filter((status) => status === "complete").length;
+      const percentage = Math.round((completed / Math.max(1, lessons.length)) * 100);
+      const recommendation = this.getCoursePathRecommendation(course, lessons, statuses);
+      const unitProgress = new Map();
+      lessons.forEach((lesson, index) => {
+        if (!unitProgress.has(lesson.unitTitle)) unitProgress.set(lesson.unitTitle, { total: 0, complete: 0 });
+        const unit = unitProgress.get(lesson.unitTitle);
+        unit.total += 1;
+        if (statuses[index] === "complete") unit.complete += 1;
+      });
+      const unitsMarkup = [...unitProgress.entries()].map(([title, progress]) => {
+        const unitPercentage = Math.round((progress.complete / Math.max(1, progress.total)) * 100);
+        return `<div class="learning-path-unit"><span>${this.escapeHtml(title)}</span><strong>${progress.complete}/${progress.total}</strong><div class="review-language-bar" role="progressbar" aria-label="${this.escapeHtml(title)} progress" aria-valuemin="0" aria-valuemax="${progress.total}" aria-valuenow="${progress.complete}"><span style="width:${unitPercentage}%"></span></div></div>`;
+      }).join("");
+
+      let recommendationMarkup;
+      if (!recommendation) {
+        recommendationMarkup = `<div class="learning-path-next learning-path-finished"><span>Track complete</span><h4>All lesson checks are complete</h4><p>Keep your knowledge fresh with scheduled recall practice or revisit a capstone project.</p><button type="button" class="btn-cc" data-review-action="practice">Open Practice</button></div>`;
+      } else {
+        const lesson = recommendation.lesson;
+        const outcomes = lesson ? this.getLessonLearningOutcomes(lesson) : [];
+        const prerequisite = recommendation.lessonIndex > 0 ? lessons[recommendation.lessonIndex - 1] : null;
+        const prerequisiteStatus = prerequisite ? this.getCourseLessonMapStatus(prerequisite, savedEvidence) : "complete";
+        const outcomeMarkup = outcomes.length ? `<ul>${outcomes.map((outcome) => `<li>${this.escapeHtml(outcome)}</li>`).join("")}</ul>` : "";
+        const prerequisiteMarkup = prerequisite
+          ? `<p class="learning-path-prerequisite"><strong>Recommended lead-in:</strong> ${this.escapeHtml(prerequisite.title)} · ${prerequisiteStatus === "complete" ? "complete" : "not complete yet"}</p>`
+          : `<p class="learning-path-prerequisite"><strong>Recommended lead-in:</strong> none; this is the first lesson in the course.</p>`;
+        const actionButton = recommendation.type === "practice"
+          ? `<button type="button" class="btn-cc primary" data-review-action="path-practice" data-question-id="${this.escapeHtml(recommendation.question.id)}">Review this skill</button>${lesson ? `<button type="button" class="btn-cc" data-review-action="path-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${recommendation.lessonIndex}">Open related lesson</button>` : ""}`
+          : `<button type="button" class="btn-cc primary" data-review-action="path-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${recommendation.lessonIndex}">Continue this track</button>`;
+        recommendationMarkup = `<div class="learning-path-next"><span>Recommended next</span><h4>${this.escapeHtml(lesson?.title || recommendation.question?.skillName || "Review your course")}</h4><p>${this.escapeHtml(recommendation.reason)}</p>${prerequisiteMarkup}${outcomeMarkup ? `<div class="learning-path-outcomes"><strong>Skills and outcomes</strong>${outcomeMarkup}</div>` : ""}<div class="review-due-actions">${actionButton}</div></div>`;
+      }
+
+      return `<article class="learning-path-course">
+        <div class="learning-path-course-heading"><div><span>${this.escapeHtml(course.icon || "")}</span><h4>${this.escapeHtml(course.name)}</h4></div><strong>${completed}/${lessons.length} lessons · ${percentage}%</strong></div>
+        <div class="review-language-bar" role="progressbar" aria-label="${this.escapeHtml(course.name)} course progress" aria-valuemin="0" aria-valuemax="${lessons.length}" aria-valuenow="${completed}"><span style="width:${percentage}%"></span></div>
+        <div class="learning-path-units">${unitsMarkup}</div>
+        ${recommendationMarkup}
+      </article>`;
+    }).join("");
+    this.domReviewLearningPath.innerHTML = cards || '<div class="review-dashboard-empty">No learning paths match this language filter.</div>';
   }
 
   getCourseLessonMapStatus(lesson, savedEvidence) {
@@ -1252,8 +1378,12 @@ class PolyglotApp {
             : status === "in-progress" ? (evidence?.stale ? "Code changed · recheck" : evidence?.testCount && evidence.passedTaskCount === evidence.taskCount && !evidence.tested ? "Runtime checks need work" : `${evidence?.passedTaskCount || 0} / ${evidence?.taskCount || lesson.tasks?.length || 0} task checks`)
               : "Not started";
         const className = status === "complete" ? "complete" : status === "stale" ? "stale" : status === "in-progress" ? "in-progress" : "not-started";
+        const outcomes = this.getLessonLearningOutcomes(lesson);
+        const prerequisite = lessonIndex > 0 ? lessons[lessonIndex - 1] : null;
+        const prerequisiteStatus = prerequisite ? this.getCourseLessonMapStatus(prerequisite, savedEvidence) : "complete";
+        const detailMarkup = `<details class="course-map-lesson-details"><summary>Skills and prerequisites</summary>${outcomes.length ? `<ul>${outcomes.map((outcome) => `<li>${this.escapeHtml(outcome)}</li>`).join("")}</ul>` : "<p>Review the lesson explanation and complete its listed tasks.</p>"}<p><strong>Recommended lead-in:</strong> ${prerequisite ? `${this.escapeHtml(prerequisite.title)} · ${prerequisiteStatus === "complete" ? "complete" : "not complete yet"}` : "Start here; there is no earlier lesson in this track."}</p></details>`;
         return `<article class="course-map-lesson ${className}">
-          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`}</small></div>
+          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`}</small>${detailMarkup}</div>
           <strong>${this.escapeHtml(statusLabel)}</strong>
           <button type="button" class="btn-cc" data-review-action="map-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">Open</button>
         </article>`;
@@ -1277,7 +1407,16 @@ class PolyglotApp {
       this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
       return;
     }
+    if (action === "path-lesson") {
+      this.closeModals();
+      this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
+      return;
+    }
     const question = SOCRATIC_PRACTICE.find((item) => item.id === button.dataset.questionId);
+    if (action === "path-practice") {
+      if (question) this.startSpacedReview(question);
+      return;
+    }
     if (action === "practice") {
       this.closeModals();
       this.openSocraticModal();

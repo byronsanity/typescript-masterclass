@@ -296,6 +296,7 @@ class PolyglotApp {
     this.domBtnCloseReview.addEventListener("click", () => this.closeModals());
     this.domReviewLanguageFilter.addEventListener("change", () => this.renderReviewDashboard());
     this.domReviewDueList.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
+    this.domReviewSkillMap.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domModalReview.addEventListener("click", (event) => {
       if (event.target === this.domModalReview) this.closeModals();
     });
@@ -676,11 +677,98 @@ class PolyglotApp {
 
   getReviewLesson(question) {
     const course = this.courses[question.course];
+    if (!course) return { course: null, lessonIndex: 0, lesson: null };
     const lessons = this.getFlattenedLessons(course);
     const query = question.lessonQuery.toLowerCase();
     let lessonIndex = lessons.findIndex((lesson) => lesson.title.toLowerCase().includes(query));
     if (lessonIndex < 0) lessonIndex = lessons.findIndex((lesson) => (lesson.learningTopics || []).some((topic) => topic.toLowerCase().includes(query)));
-    return { course, lessonIndex: lessonIndex < 0 ? 0 : lessonIndex };
+    return { course, lessonIndex: lessonIndex < 0 ? 0 : lessonIndex, lesson: lessonIndex < 0 ? null : lessons[lessonIndex] };
+  }
+
+  getCodeFingerprint(code) {
+    let hash = 2166136261;
+    const source = String(code);
+    for (let index = 0; index < source.length; index += 1) {
+      hash ^= source.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16);
+  }
+
+  getSkillCodingEvidence(skill) {
+    const question = skill.questions[0];
+    const { course, lesson } = this.getReviewLesson(question);
+    if (!course || !lesson || !Array.isArray(lesson.tasks) || !lesson.tasks.length) {
+      return { lesson: null, course, taskCount: 0, testCount: 0, passedTaskCount: 0, implementation: "Unavailable", tested: "Unavailable", implemented: false, testsPassed: false };
+    }
+
+    const storedEvidence = this.readLocalJSON("cc_coding_evidence", {});
+    const saved = storedEvidence && typeof storedEvidence === "object" && !Array.isArray(storedEvidence) ? storedEvidence : {};
+    const record = saved[lesson.id];
+    const legacyTaskIds = !record ? this.readLocalJSON(`cc_passed_tasks_${lesson.id}`, []) : [];
+    const legacyPassedCount = Array.isArray(legacyTaskIds)
+      ? lesson.tasks.filter((task) => legacyTaskIds.includes(task.id)).length
+      : 0;
+    const currentCode = localStorage.getItem(`cc_code_${lesson.id}`) ?? lesson.starterCode ?? "";
+    const isCurrent = Boolean(record?.fingerprint && record.fingerprint === this.getCodeFingerprint(currentCode));
+    const passedTaskIds = isCurrent && Array.isArray(record.passedTaskIds) ? record.passedTaskIds : [];
+    const taskCount = lesson.tasks.length;
+    const passedTaskCount = lesson.tasks.filter((task) => passedTaskIds.includes(task.id)).length;
+    const implementation = !record
+      ? legacyPassedCount ? `Previous checks · ${legacyPassedCount} / ${taskCount}; rerun` : "Not started"
+      : !isCurrent
+        ? "Code changed · recheck"
+        : record.implemented && passedTaskCount === taskCount
+          ? "Implemented"
+          : passedTaskCount
+            ? `${passedTaskCount} / ${taskCount} checks`
+            : "Not yet implemented";
+
+    const hasRuntimeChecks = lesson.runnerMode === "native" && Array.isArray(lesson.behavioralTests) && lesson.behavioralTests.length > 0;
+    const testCount = hasRuntimeChecks ? lesson.behavioralTests.length : 0;
+    let tested = hasRuntimeChecks ? "Not run" : "Not configured";
+    if (hasRuntimeChecks && record?.tested) {
+      tested = !isCurrent
+        ? "Code changed · rerun"
+        : record.tested.passed
+          ? `${record.tested.passedCases} / ${record.tested.totalCases} passed`
+          : `${record.tested.passedCases} / ${record.tested.totalCases} passed · fix failures`;
+    }
+    return {
+      lesson, course, taskCount, testCount, passedTaskCount, implementation, tested, hasRuntimeChecks,
+      implemented: isCurrent && Boolean(record.implemented) && passedTaskCount === taskCount,
+      testsPassed: isCurrent && Boolean(record?.tested?.passed),
+      stale: Boolean((record && !isCurrent) || legacyPassedCount),
+      legacy: Boolean(legacyPassedCount)
+    };
+  }
+
+  recordCodingEvidence(lesson, code, passedTaskIds, allPassed, runResult) {
+    if (!lesson?.id || !Array.isArray(lesson.tasks) || !lesson.tasks.length) return;
+    const storedEvidence = this.readLocalJSON("cc_coding_evidence", {});
+    const saved = storedEvidence && typeof storedEvidence === "object" && !Array.isArray(storedEvidence) ? storedEvidence : {};
+    const fingerprint = this.getCodeFingerprint(code);
+    const previous = saved[lesson.id];
+    const sameCode = previous?.fingerprint === fingerprint;
+    const hasRuntimeChecks = lesson.runnerMode === "native" && Array.isArray(lesson.behavioralTests) && lesson.behavioralTests.length > 0;
+    const results = Array.isArray(runResult?.behaviorResults) ? runResult.behaviorResults : [];
+    const tested = hasRuntimeChecks
+      ? {
+          passed: results.length === lesson.behavioralTests.length && results.every((result) => result.passed),
+          passedCases: results.filter((result) => result.passed).length,
+          totalCases: lesson.behavioralTests.length,
+          at: new Date().toISOString()
+        }
+      : (sameCode ? previous.tested || null : null);
+
+    saved[lesson.id] = {
+      fingerprint,
+      passedTaskIds,
+      implemented: allPassed && passedTaskIds.length === lesson.tasks.length,
+      attemptedAt: new Date().toISOString(),
+      tested
+    };
+    localStorage.setItem("cc_coding_evidence", JSON.stringify(saved));
   }
 
   openSocraticLesson(question) {
@@ -770,6 +858,7 @@ class PolyglotApp {
       return `<div class="review-language-row"><div class="review-language-row-top"><strong>${this.escapeHtml(course.name)}</strong><span>${mastered} / ${skills.length} retained${due ? ` · ${due} due` : ""}</span></div><div class="review-language-bar" role="progressbar" aria-label="${this.escapeHtml(course.name)} retained skills" aria-valuemin="0" aria-valuemax="${skills.length}" aria-valuenow="${mastered}"><span style="width:${percentage}%"></span></div><small>${started} started · ${skills.length - started} not attempted</small></div>`;
     }).join("") || '<div class="review-dashboard-empty">No language track is available for this filter.</div>';
 
+    const codingBySkill = new Map(visibleSkills.map((skill) => [skill.skillId, this.getSkillCodingEvidence(skill)]));
     const skillStatuses = visibleSkills.map((skill) => {
       const record = reviews[skill.skillId];
       const dueAt = Date.parse(record?.dueAt);
@@ -783,13 +872,50 @@ class PolyglotApp {
       const supportingText = record?.dueAt
         ? `${seen} of ${skill.questions.length} prompt variants tried · ${this.escapeHtml(this.formatReviewDue(record.dueAt))}`
         : `${skill.questions.length} varied prompts · practice to start this skill`;
-      return `<article class="review-skill-card ${statusClass}"><div class="review-skill-card-head"><div><span>${this.escapeHtml(courseName)}</span><h4>${this.escapeHtml(skill.skillName)}</h4></div><strong>${status}</strong></div><p>${supportingText}</p><div class="review-skill-variants">${skill.questions.map((question) => `<span class="${record?.variantsSeen?.includes(question.id) ? "seen" : ""}" title="${this.escapeHtml(question.title)}">${this.escapeHtml(question.level)}</span>`).join("")}</div></article>`;
+      const coding = codingBySkill.get(skill.skillId);
+      const recallEvidence = revisiting ? "Needs review" : retained ? "Retained" : record?.lastResult === "correct" ? "Practiced" : record?.totalAttempts ? "Retry due" : "Not started";
+      const codingNote = !coding.lesson
+        ? "No matching exercise is available yet."
+        : coding.legacy
+          ? "Older task checks were saved without a code-version record. Rerun this exercise to refresh the evidence."
+        : coding.stale
+          ? "The saved code changed after its last check. Run the exercise again to refresh this evidence."
+          : record?.totalAttempts && !coding.implemented
+            ? "Recall is recorded; complete this coding exercise to show implementation evidence."
+        : coding.tested === "Not configured"
+          ? "This lesson has guided source checks but no runtime acceptance checks."
+          : coding.tested === "Not run"
+            ? "Run the exercise to record compiler/runtime evidence."
+            : coding.implementation === "Implemented"
+              ? "Implementation checks passed for this saved code."
+              : "Use the linked exercise to build and check this skill.";
+      const nextAction = coding.implemented && (!coding.hasRuntimeChecks || coding.testsPassed)
+        ? "Review exercise"
+        : "Build this skill";
+      return `<article class="review-skill-card ${statusClass}">
+        <div class="review-skill-card-head"><div><span>${this.escapeHtml(courseName)}</span><h4>${this.escapeHtml(skill.skillName)}</h4></div><strong>${status}</strong></div>
+        <p>${supportingText}</p>
+        <div class="review-skill-evidence" aria-label="Learning evidence">
+          <div><span>Recall</span><strong>${this.escapeHtml(recallEvidence)}</strong></div>
+          <div><span>Implemented</span><strong>${this.escapeHtml(coding.implementation)}</strong></div>
+          <div><span>Tested</span><strong>${this.escapeHtml(coding.tested)}</strong></div>
+        </div>
+        <p class="review-skill-evidence-note">${this.escapeHtml(codingNote)}</p>
+        ${coding.lesson ? `<p class="review-skill-exercise-title">Course exercise: ${this.escapeHtml(coding.lesson.title)}</p>` : ""}
+        <div class="review-skill-variants">${skill.questions.map((question) => `<span class="${record?.variantsSeen?.includes(question.id) ? "seen" : ""}" title="${this.escapeHtml(question.title)}">${this.escapeHtml(question.level)}</span>`).join("")}</div>
+        ${coding.lesson ? `<div class="review-due-actions"><button type="button" class="btn-cc primary" data-review-action="exercise" data-question-id="${this.escapeHtml(skill.questions[0].id)}">${nextAction}</button></div>` : ""}
+      </article>`;
     }).join("");
     const revisitCount = visibleSkills.filter((skill) => {
       const record = reviews[skill.skillId];
       return record?.lastResult === "again" || (Number.isFinite(Date.parse(record?.dueAt)) && Date.parse(record.dueAt) <= Date.now());
     }).length;
-    this.domReviewSkillMapSummary.textContent = `${masteredSkills.length} retained · ${revisitCount} to revisit · ${trackedSkills.length} practiced · ${visibleSkills.length - trackedSkills.length} not started`;
+    const codingEvidence = [...codingBySkill.values()];
+    const mappedExercises = codingEvidence.filter((evidence) => evidence.lesson);
+    const implementedCount = codingEvidence.filter((evidence) => evidence.implemented).length;
+    const runnableEvidence = codingEvidence.filter((evidence) => evidence.hasRuntimeChecks);
+    const testedCount = runnableEvidence.filter((evidence) => evidence.testsPassed).length;
+    this.domReviewSkillMapSummary.textContent = `${masteredSkills.length} retained by recall · ${implementedCount} of ${mappedExercises.length} exercises implemented · ${testedCount} of ${runnableEvidence.length} runnable checks passed · ${revisitCount} to revisit`;
     this.domReviewSkillMap.innerHTML = skillStatuses || '<div class="review-dashboard-empty">No tagged skills are available for this filter.</div>';
     this.updateReviewReminder();
   }
@@ -807,7 +933,7 @@ class PolyglotApp {
     if (!question) return;
     if (action === "start") {
       this.startSpacedReview(question);
-    } else if (action === "lesson") {
+    } else if (action === "lesson" || action === "exercise") {
       this.openSocraticLesson(question);
     } else if (action === "snooze") {
       const reviews = this.getSpacedReviews();
@@ -1426,6 +1552,7 @@ class PolyglotApp {
       }
     });
     this.setPassedTasks(lesson.id, passedTaskIds);
+    this.recordCodingEvidence(lesson, code, passedTaskIds, allPassed, runResult);
     if (allPassed) {
       this.completeLesson(lesson);
       this.appendTerminalLine("success", "All tasks and required behavior checks passed.");

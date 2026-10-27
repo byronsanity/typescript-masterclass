@@ -1864,7 +1864,7 @@ body {
 .review-storage-note { margin: 12px 0 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
 .review-schedule-note { margin: 8px 0 0 !important; color: var(--accent-cyan) !important; font-size: 11px; }
 .review-skill-map-panel { margin-top: 12px; }
-.review-skill-map-summary { margin: 0 0 11px; color: var(--text-secondary); font-size: 11px; font-weight: 700; }
+.review-skill-map-summary { margin: 0 0 11px; color: var(--text-secondary); font-size: 11px; font-weight: 700; line-height: 1.5; }
 .review-skill-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .review-skill-card { min-width: 0; padding: 11px; border: 1px solid var(--border-subtle); border-left: 3px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
 .review-skill-card.needs-review { border-left-color: var(--accent-yellow); }
@@ -1878,6 +1878,12 @@ body {
 .review-skill-card.needs-review .review-skill-card-head > strong { color: var(--accent-yellow); }
 .review-skill-card.retained .review-skill-card-head > strong { color: var(--accent-green); }
 .review-skill-card p { margin: 7px 0; color: var(--text-muted); font-size: 10px; line-height: 1.45; }
+.review-skill-evidence { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 9px; }
+.review-skill-evidence > div { min-width: 0; padding: 6px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--bg-card); }
+.review-skill-evidence span { display: block; margin-bottom: 3px; color: var(--text-muted); font-size: 8px; text-transform: uppercase; letter-spacing: .04em; }
+.review-skill-evidence strong { display: block; color: var(--text-primary); font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
+.review-skill-evidence-note { min-height: 29px; }
+.review-skill-card .review-skill-exercise-title { margin: 6px 0; color: var(--text-secondary); font-size: 9px; font-weight: 700; }
 .review-skill-variants { display: flex; flex-wrap: wrap; gap: 5px; }
 .review-skill-variants span { padding: 3px 6px; border: 1px solid var(--border-subtle); border-radius: 999px; color: var(--text-muted); font-size: 9px; }
 .review-skill-variants span.seen { border-color: var(--accent-cyan); color: var(--accent-cyan); }

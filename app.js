@@ -421,7 +421,15 @@ class PolyglotApp {
     const list = [];
     course.units.forEach(u => {
       u.lessons.forEach(l => {
-        list.push({ ...l, unitTitle: u.title });
+        const lesson = { ...l, unitTitle: u.title };
+        const runtimeEvidence = globalThis.SKILL_RUNTIME_CHECKS?.[lesson.id] || null;
+        if (runtimeEvidence?.cases?.length) {
+          lesson.runnerMode = "native";
+          lesson.sourceCheckOnly = false;
+          lesson.behavioralTests = runtimeEvidence.cases;
+          lesson.command = `Run ${runtimeEvidence.cases.length} behavior checks`;
+        }
+        list.push(lesson);
       });
     });
     return list;
@@ -1490,7 +1498,8 @@ class PolyglotApp {
           behaviorResults.push({ passed, result });
           if (result.stderr) this.appendTerminalLine(expectedFailure && executionMatched ? "system" : (result.ok ? "system" : "error"), result.stderr.trim());
           if (result.stdout) this.appendTerminalLine(result.ok ? "log" : "error", result.stdout.trimEnd());
-          this.appendTerminalLine(passed ? "success" : "error", passed ? `Behavior check ${index + 1} passed.` : `Behavior check ${index + 1} failed. Compare output with the expected result.`);
+          const checkName = test.name ? ` “${test.name}”` : ` ${index + 1}`;
+          this.appendTerminalLine(passed ? "success" : "error", passed ? `Behavior check${checkName} passed.` : `Behavior check${checkName} failed. Compare output with the expected result.`);
         }
         runResult = { ...(runResult || {}), behaviorResults };
       } else if (lesson.sourceCheckOnly) {
@@ -1573,7 +1582,8 @@ class PolyglotApp {
           filename: lesson.filename,
           stdin: test.stdin ?? this.domProgramStdin.value,
           harness: test.harness || "",
-          prefix: test.prefix || ""
+          prefix: test.prefix || "",
+          bindings: test.bindings || undefined
         })
       });
       const result = await response.json();

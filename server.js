@@ -123,12 +123,28 @@ function safeEnv(directory) {
   return env;
 }
 
-async function runSql(code, harness = "", prefix = "") {
+function normalizeSqlBindings(value) {
+  if (value === undefined) return {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw Object.assign(new Error("SQL bindings must be a named object."), { status: 400 });
+  }
+  const bindings = Object.create(null);
+  Object.entries(value).forEach(([name, item]) => {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || !(item === null || typeof item === "string" || (typeof item === "number" && Number.isFinite(item)))) {
+      throw Object.assign(new Error("SQL bindings must use named string, number, or null values."), { status: 400 });
+    }
+    bindings[name] = item;
+  });
+  return bindings;
+}
+
+async function runSql(code, harness = "", prefix = "", suppliedBindings) {
   let DatabaseSync;
   try { ({ DatabaseSync } = require("node:sqlite")); }
   catch { return { ok: false, stdout: "", stderr: "SQLite support is unavailable in this Node.js version. Install SQLite 3 or use Node.js 22.13+.", exitCode: -1 }; }
   let db;
   try {
+    const bindings = normalizeSqlBindings(suppliedBindings);
     const codeWithHarness = [prefix, code, harness].filter(Boolean).join("\n");
     const codeWithoutComments = codeWithHarness.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
     db = new DatabaseSync(":memory:");
@@ -167,12 +183,23 @@ async function runSql(code, harness = "", prefix = "") {
     const statements = trimmed.split(/;\s*/).map(statement => statement.trim()).filter(Boolean);
     let lastRows = [];
     let returnedRows = false;
+    const bindingsFor = statement => {
+      const matched = {};
+      Object.entries(bindings).forEach(([name, value]) => {
+        const placeholder = statement.match(new RegExp(`([:@$])${name}(?![A-Za-z0-9_])`));
+        if (placeholder) matched[`${placeholder[1]}${name}`] = value;
+      });
+      return matched;
+    };
     statements.forEach(statement => {
+      const statementBindings = bindingsFor(statement);
       if (/^(?:SELECT|WITH|PRAGMA|EXPLAIN)\b/i.test(statement) || /\bRETURNING\b/i.test(statement)) {
-        lastRows = db.prepare(statement).all();
+        const prepared = db.prepare(statement);
+        lastRows = Object.keys(statementBindings).length ? prepared.all(statementBindings) : prepared.all();
         returnedRows = true;
       } else {
-        db.exec(statement);
+        if (Object.keys(statementBindings).length) db.prepare(statement).run(statementBindings);
+        else db.exec(statement);
         returnedRows = false;
       }
     });
@@ -196,7 +223,8 @@ async function executeLesson(language, source, filename, stdin, harness = "", pr
   const write = (name, contents) => fs.promises.writeFile(path.join(directory, name), contents, "utf8");
   const execute = (command, args, options = {}) => runProcess(command, args, { cwd: directory, env, stdin, timeout: options.timeout || 5000 });
   try {
-    await write(path.basename(file), `${prefix}${source}${harness ? `\n\n${harness}` : ""}`);
+    const phpPrefix = language === "php" && /\?>\s*$/.test(prefix) && !/^\s*<\?php/i.test(source) ? `${prefix}\n<?php\n` : prefix;
+    await write(path.basename(file), `${phpPrefix}${source}${harness ? `\n\n${harness}` : ""}`);
     if (language === "javascript") return await execute(process.execPath, [file]);
     if (language === "typescript") {
       if (!RUNTIMES.typescript.available) return { ok: false, stdout: "", stderr: RUNTIMES.typescript.detail, exitCode: -1 };
@@ -277,14 +305,14 @@ const server = http.createServer(async (request, response) => {
     if (origin && !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin)) { sendJson(response, 403, { error: "Requests must come from the local course page." }); return; }
     try {
       const payload = await readJson(request);
-      const { language, code, filename, stdin, harness, prefix } = payload;
+      const { language, code, filename, stdin, harness, prefix, bindings } = payload;
       if (!Object.hasOwn(RUNTIMES, language)) { sendJson(response, 400, { error: "Unknown language." }); return; }
       if (typeof code !== "string" || Buffer.byteLength(code) > MAX_SOURCE_BYTES) { sendJson(response, 413, { error: "Code must be text under 64 KB." }); return; }
       if (typeof stdin === "string" && Buffer.byteLength(stdin) > 8 * 1024) { sendJson(response, 413, { error: "Input must be under 8 KB." }); return; }
       if (typeof harness === "string" && Buffer.byteLength(harness) > 8 * 1024) { sendJson(response, 413, { error: "Behavioral check is too large." }); return; }
       if (typeof prefix === "string" && Buffer.byteLength(prefix) > 8 * 1024) { sendJson(response, 413, { error: "Runner setup is too large." }); return; }
       if (!RUNTIMES[language].available) { sendJson(response, 200, { ok: false, unavailable: true, error: `${RUNTIMES[language].label} is unavailable. ${RUNTIMES[language].detail}` }); return; }
-      const result = language === "sql" ? await runSql(code, harness, prefix) : await executeLesson(language, code, filename, stdin, harness, prefix);
+      const result = language === "sql" ? await runSql(code, harness, prefix, bindings) : await executeLesson(language, code, filename, stdin, harness, prefix);
       sendJson(response, 200, result);
     } catch (error) { sendJson(response, error.status || 500, { error: error.message || "Runner error." }); }
     return;

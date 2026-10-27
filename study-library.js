@@ -273,15 +273,23 @@
   const progressFill = document.getElementById("study-library-progress-fill");
   const progressTrack = document.querySelector(".study-library-progress-track");
   const courseContext = document.getElementById("study-library-course-context");
+  const testingPathButton = document.getElementById("study-library-testing-path-toggle");
+  const testingPathProgress = document.getElementById("testing-path-progress");
   if (!levelFilter || !grid || !search || !modal || !openButton || !closeButton) return;
 
-  const storageKey = "polyglot_study_topics_v1";
+  const storageKey = "cc_study_topics";
+  const legacyStorageKey = "polyglot_study_topics_v1";
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
   })[char]);
   const readStudied = () => {
     try {
-      const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      let raw = localStorage.getItem(storageKey);
+      if (raw === null) {
+        raw = localStorage.getItem(legacyStorageKey) || "[]";
+        try { localStorage.setItem(storageKey, raw); } catch (_error) { /* Existing progress remains readable when storage is full. */ }
+      }
+      const stored = JSON.parse(raw || "[]");
       return new Set(Array.isArray(stored) ? stored.filter((id) => topics.some((topic) => topic.id === id)) : []);
     } catch (_error) {
       return new Set();
@@ -289,10 +297,13 @@
   };
   let studied = readStudied();
   let activeLevel = "All levels";
+  let activePath = null;
   let expanded = new Set();
 
   function updateProgress() {
     const count = studied.size;
+    const testingPath = topics.filter((topic) => topic.learningPath === "testing-verification");
+    const testingPathStudied = testingPath.filter((topic) => studied.has(topic.id)).length;
     if (progressLabel) progressLabel.textContent = `${count} of ${topics.length} topics studied`;
     if (progressFill) progressFill.style.width = `${(count / topics.length) * 100}%`;
     if (progressTrack) {
@@ -306,6 +317,11 @@
         ? `Connect each idea to your ${labels[selectedCourse]} lessons`
         : "For every programming language";
     }
+    if (testingPathProgress) testingPathProgress.textContent = `${testingPathStudied} of ${testingPath.length} path topics studied`;
+    if (testingPathButton) {
+      testingPathButton.textContent = activePath === "testing-verification" ? "Show all topics" : "Explore the path";
+      testingPathButton.setAttribute("aria-pressed", String(activePath === "testing-verification"));
+    }
   }
 
   function renderFilters() {
@@ -318,9 +334,11 @@
     const query = search.value.trim().toLowerCase();
     const visibleTopics = topics.filter((topic) => {
       const matchesLevel = activeLevel === "All levels" || topic.level === activeLevel;
+      const matchesPath = !activePath || topic.learningPath === activePath;
       const searchable = [topic.title, topic.summary, topic.area, topic.why, topic.practice, topic.challenge, ...topic.terms.flat()].join(" ").toLowerCase();
-      return matchesLevel && (!query || searchable.includes(query));
+      return matchesLevel && matchesPath && (!query || searchable.includes(query));
     }).sort((left, right) => {
+      if (activePath) return (left.pathStep || 0) - (right.pathStep || 0);
       const levelOrder = { Beginner: 0, Intermediate: 1, Advanced: 2, Expert: 3 };
       return levelOrder[left.level] - levelOrder[right.level];
     });
@@ -333,9 +351,11 @@
       const isStudied = studied.has(topic.id);
       const termRows = topic.terms.map(([term, definition]) => `<li><strong>${escapeHtml(term)}:</strong> ${escapeHtml(definition)}</li>`).join("");
       const steps = topic.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("");
+      const pathLength = topic.learningPath ? topics.filter((entry) => entry.learningPath === topic.learningPath).length : 0;
+      const pathStep = topic.learningPath ? `<span class="study-path-step">Path ${topic.pathStep} of ${pathLength}</span>` : "";
       return `<article class="study-topic-card ${isStudied ? "is-studied" : ""}">
         <div class="study-topic-heading">
-          <div><span class="study-level-badge level-${topic.level.toLowerCase()}">${escapeHtml(topic.level)}</span><span class="study-topic-area">${escapeHtml(topic.area)}</span></div>
+          <div><span class="study-level-badge level-${topic.level.toLowerCase()}">${escapeHtml(topic.level)}</span><span class="study-topic-area">${escapeHtml(topic.area)}</span>${pathStep}</div>
           <span class="study-topic-status">${isStudied ? "Studied" : "Ready to learn"}</span>
         </div>
         <h3>${escapeHtml(topic.title)}</h3>
@@ -387,6 +407,12 @@
     if (event.key === "Escape" && modal.classList.contains("active")) closeLibrary();
   });
   search.addEventListener("input", renderList);
+  testingPathButton?.addEventListener("click", () => {
+    activePath = activePath === "testing-verification" ? null : "testing-verification";
+    activeLevel = "All levels";
+    search.value = "";
+    render();
+  });
   levelFilter.addEventListener("click", (event) => {
     const button = event.target.closest("[data-study-level]");
     if (!button) return;

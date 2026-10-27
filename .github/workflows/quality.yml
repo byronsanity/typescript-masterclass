@@ -25,7 +25,7 @@ jobs:
         run: npm ci
       - name: Check JavaScript curriculum and runner syntax
         run: |
-          for file in app.js server.js content.js expanded-curriculum.js comprehensive-curriculum.js track-labs.js mastery-curriculum.js portfolio-curriculum.js portfolio-verification.js debugging-curriculum.js study-library-content.js professional-practice-content.js study-library.js; do
+          for file in app.js server.js content.js expanded-curriculum.js comprehensive-curriculum.js track-labs.js mastery-curriculum.js portfolio-curriculum.js portfolio-verification.js debugging-curriculum.js study-library-content.js testing-mastery-content.js professional-practice-content.js study-library.js; do
             node --check "$file"
           done
       - name: Typecheck the TypeScript exercises

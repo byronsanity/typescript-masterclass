@@ -295,15 +295,19 @@
       </div>
       <div class="study-library-progress-row">
         <div>
-          <strong id="study-library-progress-label">0 of 45 topics studied</strong>
+          <strong id="study-library-progress-label">0 of 53 topics studied</strong>
           <span id="study-library-course-context">For every programming language</span>
         </div>
-        <div class="study-library-progress-track" role="progressbar" aria-label="Study library progress" aria-valuemin="0" aria-valuemax="45" aria-valuenow="0">
+        <div class="study-library-progress-track" role="progressbar" aria-label="Study library progress" aria-valuemin="0" aria-valuemax="53" aria-valuenow="0">
           <div id="study-library-progress-fill"></div>
         </div>
       </div>
       <label class="study-library-search-label" for="study-library-search">Find a topic</label>
-      <input class="cheatsheet-search" id="study-library-search" type="search" placeholder="Try: debugging, Git, security, database, complexity..." autocomplete="off">
+      <input class="cheatsheet-search" id="study-library-search" type="search" placeholder="Try: test design, TDD, debugging, Git, security..." autocomplete="off">
+      <section class="study-path-callout" aria-labelledby="testing-path-title">
+        <div><strong id="testing-path-title">Testing &amp; Verification Mastery Path</strong><p>Eight ordered topics, from your first assertion to reliable expert-level test strategy, for every language track.</p><small id="testing-path-progress" aria-live="polite">0 of 8 path topics studied</small></div>
+        <button class="btn-cc" id="study-library-testing-path-toggle" type="button" aria-pressed="false">Explore the path</button>
+      </section>
       <div class="study-library-filters" id="study-library-filters" aria-label="Filter topics by level"></div>
       <p class="study-library-study-tip"><strong>Study actively:</strong> read a section, hide the explanation, say the idea in your own words, then try the challenge in your selected language.</p>
       <div class="study-library-grid" id="study-library-grid" aria-live="polite"></div>
@@ -505,6 +509,7 @@
   <script src="debugging-curriculum.js"></script>
   <script src="app.js"></script>
   <script src="study-library-content.js"></script>
+  <script src="testing-mastery-content.js"></script>
   <script src="professional-practice-content.js"></script>
   <script src="study-library.js"></script>
   <script src="socratic-practice-content.js"></script>

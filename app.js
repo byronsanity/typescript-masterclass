@@ -932,7 +932,7 @@ class PolyglotApp {
   }
 
   mergeLearningBackupValue(key, localRaw, backupRaw) {
-    const arrayKey = key === "cc_completed_lessons" || key.startsWith("cc_passed_tasks_");
+    const arrayKey = key === "cc_completed_lessons" || key === "cc_study_topics" || key.startsWith("cc_passed_tasks_");
     const recordKeys = ["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_diagnostic_results", "cc_learning_notebook", "cc_independent_evidence"];
     const recordMapKey = recordKeys.includes(key) || key.startsWith("cc_capstone_reflection_");
     const notesKey = key === "cc_socratic_notes";

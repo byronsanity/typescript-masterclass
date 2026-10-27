@@ -1,0 +1,107 @@
+/* A staged, framework-aware testing and verification path for every language track. */
+window.POLYGLOT_STUDY_LIBRARY_EXTRA.push(
+  {
+    id: "testing-first-assertions", learningPath: "testing-verification", pathStep: 1, level: "Beginner", area: "Testing foundations", title: "Write your first behavior tests",
+    summary: "Turn a requirement into an executable check and learn to read a test failure as evidence.",
+    why: "Programmers need to show that behavior is correct after each change. A small test makes the promise visible and repeatable.",
+    terms: [["Test case", "One situation, its inputs, and the result the program should produce."], ["Assertion", "A check that reports a failure when an observed value differs from what was expected."], ["Arrange, Act, Assert", "Prepare inputs, call the behavior, then check its result."], ["Test runner", "A tool that discovers tests, executes them, and reports failures."]],
+    steps: ["Choose one observable behavior from the requirement.", "Arrange the smallest useful input and starting state.", "Call the public function or operation once.", "Assert on the returned value or visible effect.", "Run the test and read its expected value, actual value, and failure location before changing code."],
+    exampleLabel: "A framework-neutral first test", example: "test addsTwoValues: result = add(2, 3); assertEqual(result, 5)",
+    trace: "The test calls the same public operation a user would call. If the result is 4, the assertion reports expected 5 and actual 4, giving a reproducible failure.",
+    watchFor: "Testing a private implementation detail, or checking only that the program ran without checking the promised result.",
+    practice: "Write an executable test in your current language for a function that returns the larger of two numbers. State the expected output before running it.",
+    challenge: "Create a function that converts minutes to seconds. Write and run tests for 0, 1, and 5 minutes. Keep the tests separate from normal program output.",
+    question: "What does an assertion contribute to a test?", answer: "It compares an observed result with the behavior the test expects and reports a failure when they differ."
+  },
+  {
+    id: "testing-case-design", learningPath: "testing-verification", pathStep: 2, level: "Beginner", area: "Testing foundations", title: "Design cases from rules and boundaries",
+    summary: "Choose useful ordinary, boundary, invalid, and failure inputs from a behavior contract.",
+    why: "A few carefully chosen cases can expose mistakes that many ordinary examples miss. Good coverage begins with the rules, not random numbers.",
+    terms: [["Equivalence partition", "A group of inputs expected to follow the same rule."], ["Boundary value", "An input at or next to a point where behavior changes."], ["Negative case", "An input or action that should be rejected or handled as a failure."], ["Decision table", "A list of rule combinations and the outcome each requires."]],
+    steps: ["Rewrite the requirement as input rules and observable outcomes.", "Group inputs expected to behave alike, such as valid, missing, or malformed values.", "Select a representative from each group.", "Add values immediately below, at, and above important cutoffs.", "Include empty input and expected failure cases, then remove duplicate cases that prove nothing new."],
+    exampleLabel: "Tests for an inclusive passing score", example: "59 -> failing; 60 -> passing; 61 -> passing; no scores -> total is 0",
+    trace: "The values 59, 60, and 61 distinguish a strict greater-than check from an inclusive check. The empty collection tests a separate zero-item rule.",
+    watchFor: "Choosing only typical values far from a cutoff, or assuming that many cases automatically make a complete suite.",
+    practice: "For a password rule requiring 8 to 64 characters, list the shortest useful tests and the expected result for each.",
+    challenge: "Test a function that accepts quantities from 1 through 20. Include both boundaries, a middle value, zero, 21, and invalid text if it accepts text.",
+    question: "Why test values immediately around a boundary?", answer: "They distinguish the exact cutoff rule and expose off-by-one or inclusive-versus-exclusive mistakes."
+  },
+  {
+    id: "testing-tdd-cycle", learningPath: "testing-verification", pathStep: 3, level: "Intermediate", area: "Test-driven development", title: "Use the red, green, refactor cycle",
+    summary: "Use a failing test to define one behavior, make it pass with a small change, then improve the design safely.",
+    why: "Writing a test before its implementation forces the requirement to be observable and gives each change a quick feedback loop.",
+    terms: [["Red", "Run a new test and confirm it fails for the behavior you intend to add."], ["Green", "Make the smallest implementation change that passes the relevant tests."], ["Refactor", "Improve structure while keeping the tests passing."], ["Regression test", "A test kept to prevent a previously fixed behavior from breaking again."]],
+    steps: ["Write one test for a missing behavior and run it before changing production code.", "Confirm it fails because the behavior is missing, not because the test is broken.", "Make the smallest change that passes the test.", "Run the new test and the existing suite.", "Refactor duplication or names, then rerun the suite."],
+    exampleLabel: "Add the blank-title rule first", example: "RED: blank title returns a validation error; GREEN: trim then reject empty; REFACTOR: move validation into a named helper; CHECK: rerun blank, valid, and regression cases",
+    trace: "A red run establishes that the test detects the missing rule. A green run shows the implementation meets it. Refactoring is safe while the same behavior remains checked.",
+    watchFor: "A test that fails because it has a syntax error, or changing tests until they simply agree with the implementation.",
+    practice: "Choose a small project behavior. Write the test first, record why the first run fails, then implement and refactor in separate steps.",
+    challenge: "Add a rule that rejects duplicate task names. Show the test failing before the implementation, make it pass, then refactor without changing public behavior.",
+    question: "Why should a new test fail before its implementation changes?", answer: "That confirms the test can detect the missing behavior; otherwise a passing result gives no evidence that the test protects the rule."
+  },
+  {
+    id: "testing-isolation-doubles", learningPath: "testing-verification", pathStep: 4, level: "Intermediate", area: "Reliable unit tests", title: "Isolate tests without hiding behavior",
+    summary: "Keep tests repeatable by controlling state, time, randomness, and external dependencies at clear boundaries.",
+    why: "A test that depends on a live network, shared database state, current time, or test order can fail for reasons unrelated to the rule being checked.",
+    terms: [["Fixture", "Known data or setup used by a test."], ["Fake", "A lightweight working substitute that follows relevant dependency behavior."], ["Stub", "A substitute that returns a preselected value to drive a scenario."], ["Mock", "A test double that records interactions so a test can assert on them."]],
+    steps: ["Keep each test independent of the order in which others run.", "Create only the needed state and clean it up afterward.", "Pass dependencies such as storage or a clock through a small interface.", "Use a fake when its behavior matters and a stub when only a chosen response matters.", "Assert on public results first; verify interactions only when they are part of the contract."],
+    exampleLabel: "Control the clock instead of waiting", example: "service = ReminderService(clock = FakeClock(start)); service.schedule(task, 5 minutes); clock.advanceBy(5 minutes); assertEqual(service.dueTasks(), [task])",
+    trace: "The fake clock advances instantly and deterministically. The test checks reminder behavior without sleeping or depending on the machine's real time.",
+    watchFor: "Mocking every collaborator and asserting private call order, which can make a test pass while observable behavior is wrong.",
+    practice: "Find one test that uses current time, random values, files, or a network. Describe how to control that dependency without slowing the test.",
+    challenge: "Test retry behavior using a fake service that fails once then succeeds. Verify the final result and retry limit without making a network request.",
+    question: "When is a fake preferable to a mock?", answer: "Use a fake when a small, realistic dependency behavior matters; use a mock when the interaction itself is part of the contract."
+  },
+  {
+    id: "testing-integration-contracts", learningPath: "testing-verification", pathStep: 5, level: "Advanced", area: "Integration and contracts", title: "Test boundaries between components",
+    summary: "Choose integration, API, database, and contract tests for risks isolated unit tests cannot cover.",
+    why: "Components can work alone yet disagree about data formats, transactions, HTTP statuses, or errors when connected.",
+    terms: [["Integration test", "Checks meaningful behavior across two or more real components."], ["Contract test", "Checks that a provider and its client agree on an interface or message shape."], ["Test database", "An isolated data store created for tests and discarded afterward."], ["Test pyramid", "A planning model with many fast focused tests, fewer integration tests, and a small number of end-to-end tests."]],
+    steps: ["Identify where components exchange data or effects.", "Keep domain rules in fast unit tests; use integration tests for wiring, persistence, and protocols.", "Use a temporary database or isolated schema and clean it between cases.", "Check success, invalid input, authorization, timeout, and partial-failure behavior where relevant.", "Make contracts explicit so incompatible changes trigger useful failures."],
+    exampleLabel: "Verify an API and database together", example: "Given a temporary database; POST a valid task; expect 201 and an id; GET that id; expect the stored task; discard the database.",
+    trace: "The test crosses HTTP and storage boundaries, so it can reveal serialization or persistence wiring errors that a unit test of the task rule cannot detect.",
+    watchFor: "Using production data in tests, sharing mutable rows between cases, or making every small rule depend on a slow application startup.",
+    practice: "Pick a capstone boundary. Decide which part needs a unit test and which needs an integration test, and explain the risk each covers.",
+    challenge: "Test a create-and-read workflow with an isolated database. Include a rejected request and verify it left no row behind.",
+    question: "What does an integration test prove that a unit test may not?", answer: "It provides evidence that selected components are wired together and agree on their real boundary behavior."
+  },
+  {
+    id: "testing-properties-invariants", learningPath: "testing-verification", pathStep: 6, level: "Advanced", area: "Property-based verification", title: "Test properties across many inputs",
+    summary: "Express invariants that should hold for classes of inputs, then generate examples that probe them.",
+    why: "Example-based tests check chosen cases. Properties can cover broad rules such as conservation, ordering, idempotence, and encode/decode round trips.",
+    terms: [["Invariant", "A condition that must remain true before and after an operation."], ["Property-based test", "Generates many inputs and checks a general rule for each one."], ["Generator", "A description of how to produce inputs from a chosen domain."], ["Shrinking", "Reduces a failing generated input to a smaller, easier-to-understand example."]],
+    steps: ["State a rule that should hold for many valid inputs.", "Define a generator inside the valid domain and include meaningful boundaries.", "Run the property over generated values with a recorded seed when supported.", "When it fails, shrink the input and preserve the smallest useful case as a regression test.", "Keep named examples for business rules that are clearer as specific cases."],
+    exampleLabel: "A round-trip property", example: "For every valid x: decode(encode(x)) == x. For every list xs: sort(sort(xs)) == sort(xs).",
+    trace: "The first property checks that encoding and decoding preserve valid data. The second checks sorting is idempotent; empty, repeated, and large lists can expose edge cases.",
+    watchFor: "Generating invalid values when a property only applies to valid ones, or treating random runs as proof that no counterexample exists.",
+    practice: "Write two properties for a path normalizer or sorting function. State the input domain and assumptions.",
+    challenge: "Use a property-testing library available in your language on a parser or collection operation. Save a discovered counterexample as a named regression test.",
+    question: "What should you do with a small counterexample found by a property test?", answer: "Understand the violated rule, keep the minimized case as a readable regression example, then fix the cause."
+  },
+  {
+    id: "testing-fuzz-mutation-coverage", learningPath: "testing-verification", pathStep: 7, level: "Expert", area: "Test suite quality", title: "Measure whether tests can find defects",
+    summary: "Use coverage, mutation testing, and fuzzing as diagnostics for test quality, not as substitutes for reasoning.",
+    why: "A suite can execute every line and still miss important behavior. Deliberate mutations and malformed generated inputs reveal blind spots.",
+    terms: [["Line coverage", "The share of executable lines reached during a test run."], ["Mutation testing", "Makes deliberate code changes and checks whether tests detect them."], ["Fuzzing", "Feeds generated or mutated inputs to look for crashes or violated properties."], ["Mutation score", "The share of meaningful introduced mutations that the suite detects."]],
+    steps: ["Use coverage to find untested code, then inspect behavior instead of chasing a percentage.", "Introduce a small mutation such as changing a comparison or removing validation.", "Confirm a test fails for the intended reason; investigate surviving mutations.", "Fuzz parsers and input boundaries with limits and reproducible seeds where supported.", "Turn each useful defect into a clear, stable regression test."],
+    exampleLabel: "A comparison mutation exposes a missing boundary", example: "Original: score >= cutoff. Mutated: score > cutoff. Expected: the test at exactly cutoff fails.",
+    trace: "If the suite uses values only below and above the cutoff, both implementations pass. The surviving mutation shows which behavior the tests failed to distinguish.",
+    watchFor: "Treating high line coverage as proof of correctness, or counting equivalent mutations as meaningful test failures.",
+    practice: "Choose a conditional in your code. Describe a small behavior-changing edit and identify which test should catch it.",
+    challenge: "Run a mutation or fuzzing tool on a parser or validation function. Explain one detected defect, one surviving mutation, and what test would close the gap.",
+    question: "Why can high line coverage still miss a bug?", answer: "A line can execute without its important outcomes or boundary behavior being asserted. Coverage measures execution, not whether a test notices a wrong result."
+  },
+  {
+    id: "testing-concurrency-ci", learningPath: "testing-verification", pathStep: 8, level: "Expert", area: "Reliable verification", title: "Verify async code and build a trustworthy test gate",
+    summary: "Make concurrent tests deterministic, diagnose flakes, and choose checks that give useful release evidence.",
+    why: "Timing-sensitive tests can fail intermittently, and a green check is useful only when it is repeatable and checks important risks.",
+    terms: [["Flaky test", "A test that sometimes passes and sometimes fails without a relevant code change."], ["Race condition", "A result that depends on uncontrolled ordering of concurrent work."], ["Deterministic test", "A test whose result is repeatable for the same code and controlled inputs."], ["Quality gate", "Required checks that must pass before a change is released or merged."]],
+    steps: ["Control time, network responses, scheduling points, and shared state where possible.", "Use explicit synchronization or observable conditions instead of arbitrary sleeps.", "Reproduce a flaky failure and preserve its seed, logs, or trace.", "Separate fast unit tests from slower integration tests while keeping required checks visible in CI.", "Investigate failures; do not retry until green without understanding the cause."],
+    exampleLabel: "Wait for an event, not a guessed delay", example: "Start worker; submit job; await completion for that job with a timeout; assert its result. Avoid sleeping and checking whichever job finished first.",
+    trace: "Waiting for the submitted job's completion gives a clear condition. A fixed sleep may be too short on a slow machine and waste time on a fast one.",
+    watchFor: "Adding retries that hide a race, depending on test order, or requiring flaky tests to pass without investigating them.",
+    practice: "Review one async test. Identify what controls completion and what could make the result depend on machine speed or test order.",
+    challenge: "Add a deterministic test for concurrent updates or an async timeout. Run it repeatedly and in parallel, then explain the synchronization rule that makes it reliable.",
+    question: "Why should an unexplained flaky test not simply be retried until it passes?", answer: "A retry can hide a race or intermittent defect. Investigate the failure before trusting the test as release evidence."
+  }
+);

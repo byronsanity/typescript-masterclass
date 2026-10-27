@@ -1310,6 +1310,23 @@ body {
   transition: width 0.25s ease;
 }
 
+.study-path-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 15px;
+  margin: 0 0 15px;
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 42%, var(--border-color));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent-cyan) 7%, var(--bg-pane-editor));
+}
+.study-path-callout > div { display: grid; gap: 3px; }
+.study-path-callout strong { color: var(--text-primary); font-size: 12px; }
+.study-path-callout p { margin: 0; color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+.study-path-callout small { color: var(--accent-cyan); font-size: 10px; }
+.study-path-step { color: var(--accent-cyan); font-size: 9px; font-weight: 800; letter-spacing: .04em; }
+
 .study-library-search-label {
   display: block;
   margin-bottom: 6px;
@@ -1603,6 +1620,7 @@ body {
 }
 
 @media (max-width: 560px) {
+  .study-path-callout { align-items: stretch; flex-direction: column; }
   .study-library-progress-row { align-items: stretch; flex-direction: column; gap: 10px; }
   .study-library-progress-track { width: 100%; }
   .study-library-modal-box { max-height: 94vh; padding: 16px; }

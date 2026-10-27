@@ -385,6 +385,24 @@
         <p id="review-course-map-summary" class="review-skill-map-summary" aria-live="polite">Course lessons will appear here.</p>
         <div id="review-course-map" class="review-course-map" aria-live="polite"></div>
       </section>
+      <section class="review-panel review-portfolio-panel" aria-labelledby="review-portfolio-heading">
+        <div class="review-panel-heading">
+          <div><h3 id="review-portfolio-heading">Build your project portfolio</h3><p>Turn a completed capstone into a shareable project report with your code, saved check evidence, self-review, and design notes. Exports are created on this device.</p></div>
+        </div>
+        <p id="portfolio-builder-summary" class="portfolio-builder-summary" role="status" aria-live="polite">Loading capstone projects…</p>
+        <div id="portfolio-project-list" class="portfolio-project-list" aria-live="polite"></div>
+        <section id="portfolio-entry-editor" class="portfolio-entry-editor" aria-labelledby="portfolio-entry-title" hidden>
+          <div class="portfolio-entry-heading"><div><span>PORTFOLIO ENTRY</span><h4 id="portfolio-entry-title">Project title</h4></div><span id="portfolio-entry-language"></span></div>
+          <label for="portfolio-entry-author">Name or handle (optional; included in exports)<input id="portfolio-entry-author" data-portfolio-field="author" maxlength="100" autocomplete="name" placeholder="How you want to be credited"></label>
+          <label for="portfolio-entry-overview">Project summary<textarea id="portfolio-entry-overview" data-portfolio-field="overview" rows="4" maxlength="2000" placeholder="What problem does it solve? What did you build, and what would you point a reviewer to first?"></textarea></label>
+          <div id="portfolio-entry-evidence" class="portfolio-entry-evidence"></div>
+          <div class="review-backup-actions">
+            <button type="button" class="btn-cc primary" id="btn-export-portfolio-markdown">Download Markdown report</button>
+            <button type="button" class="btn-cc" id="btn-export-portfolio-bundle">Download project bundle (.zip)</button>
+          </div>
+          <p id="portfolio-entry-status" class="portfolio-entry-status" role="status" aria-live="polite">Your entry saves automatically in this browser.</p>
+        </section>
+      </section>
       <section class="review-panel review-backup-panel" aria-labelledby="review-backup-heading">
         <div class="review-panel-heading">
           <div><h3 id="review-backup-heading">Protect your learning progress</h3><p>Export or merge a backup of your lesson notes, code drafts, diagnostic results, and course progress. The backup stays on your device.</p></div>

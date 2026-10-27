@@ -29,6 +29,8 @@ After completing a portfolio capstone, learners can explain key decisions and fa
 
 Every lesson also has an optional **Learning notebook** for teach-back explanations, questions or edge cases, and self-rated confidence. Notes save automatically in the current browser and appear as reflection evidence in the course map. The Review dashboard can export a JSON progress backup containing local course work, including notes and code drafts. Import merges completed work and newer timestamped records, fills missing drafts, and keeps the current browser's course, theme, sound, and lesson-position settings. Backups are local files and may contain personal notes or code; store them privately.
 
+The Review dashboard also includes a **Portfolio builder** for the ten language capstones. A project unlocks after its source tasks and runtime acceptance checks pass for the saved code version. Students can add a project summary and optional name, then download a Markdown report or a ZIP containing the README, source file, and machine-readable course evidence. The report includes saved self-review scores and design reflections, and clearly distinguishes course-runner checks from peer review, deployment, and certification. Portfolio summaries save locally and are included in progress backups.
+
 ## How to study
 
 1. Start at **Start here: how programs work** in any track; no coding experience is assumed.

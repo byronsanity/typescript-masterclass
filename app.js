@@ -22,6 +22,7 @@ class PolyglotApp {
     this.socraticSelectedIndex = null;
     this.socraticHintLevel = 0;
     this.socraticReviewMode = false;
+    this.portfolioSelectedProjectId = null;
 
     // Audio setup
     this.audioCtx = null;
@@ -293,6 +294,17 @@ class PolyglotApp {
     this.domBtnImportLearningBackup = document.getElementById("btn-import-learning-backup");
     this.domLearningBackupFile = document.getElementById("learning-backup-file");
     this.domLearningBackupStatus = document.getElementById("learning-backup-status");
+    this.domPortfolioProjectList = document.getElementById("portfolio-project-list");
+    this.domPortfolioBuilderSummary = document.getElementById("portfolio-builder-summary");
+    this.domPortfolioEntryEditor = document.getElementById("portfolio-entry-editor");
+    this.domPortfolioEntryTitle = document.getElementById("portfolio-entry-title");
+    this.domPortfolioEntryLanguage = document.getElementById("portfolio-entry-language");
+    this.domPortfolioEntryAuthor = document.getElementById("portfolio-entry-author");
+    this.domPortfolioEntryOverview = document.getElementById("portfolio-entry-overview");
+    this.domPortfolioEntryEvidence = document.getElementById("portfolio-entry-evidence");
+    this.domPortfolioEntryStatus = document.getElementById("portfolio-entry-status");
+    this.domBtnExportPortfolioMarkdown = document.getElementById("btn-export-portfolio-markdown");
+    this.domBtnExportPortfolioBundle = document.getElementById("btn-export-portfolio-bundle");
 
     // Course diagnostic and personalized next-step recommendations
     this.domBtnOpenDiagnostic = document.getElementById("btn-open-diagnostic");
@@ -321,6 +333,11 @@ class PolyglotApp {
     this.domBtnExportLearningBackup?.addEventListener("click", () => this.exportLearningBackup());
     this.domBtnImportLearningBackup?.addEventListener("click", () => this.domLearningBackupFile?.click());
     this.domLearningBackupFile?.addEventListener("change", (event) => this.importLearningBackup(event.target.files?.[0]));
+    this.domPortfolioProjectList?.addEventListener("click", (event) => this.handlePortfolioProjectClick(event));
+    this.domPortfolioEntryEditor?.addEventListener("input", (event) => this.handlePortfolioEntryInput(event));
+    this.domPortfolioEntryEditor?.addEventListener("change", (event) => this.handlePortfolioEntryInput(event));
+    this.domBtnExportPortfolioMarkdown?.addEventListener("click", () => this.exportPortfolioEntry("markdown"));
+    this.domBtnExportPortfolioBundle?.addEventListener("click", () => this.exportPortfolioEntry("zip"));
     this.domModalReview.addEventListener("click", (event) => {
       if (event.target === this.domModalReview) this.closeModals();
     });
@@ -759,7 +776,8 @@ class PolyglotApp {
       cc_coding_evidence: "attemptedAt",
       cc_socratic_solved: "completedAt",
       cc_diagnostic_results: "assessedAt",
-      cc_learning_notebook: "updatedAt"
+      cc_learning_notebook: "updatedAt",
+      cc_portfolio_entries: "updatedAt"
     };
     const recordField = recordTimeFields[key];
     if (recordMapKey && !notesKey) {
@@ -1433,7 +1451,295 @@ class PolyglotApp {
     this.domReviewSkillMap.innerHTML = skillStatuses || '<div class="review-dashboard-empty">No tagged skills are available for this filter.</div>';
     this.renderLearningPath(language);
     this.renderCourseMap(language);
+    this.renderPortfolioBuilder();
     this.updateReviewReminder();
+  }
+
+  getPortfolioProjects() {
+    return Object.values(this.courses).flatMap((course) => {
+      const lessons = this.getFlattenedLessons(course);
+      return lessons.flatMap((lesson, lessonIndex) => {
+        if (lesson.badge !== "PORTFOLIO CAPSTONE") return [];
+        const evidence = this.getLessonCodingEvidence(lesson);
+        const coding = this.readLocalJSON("cc_coding_evidence", {})?.[lesson.id] || {};
+        const passedTaskIds = evidence.current && Array.isArray(coding.passedTaskIds) ? coding.passedTaskIds : [];
+        const sourceTasks = (lesson.tasks || []).filter((task) => !/-acceptance-\d+$/.test(task.id));
+        const passedSourceTaskCount = sourceTasks.filter((task) => passedTaskIds.includes(task.id)).length;
+        return [{
+          course,
+          lesson,
+          lessonIndex,
+          evidence,
+          sourceTaskCount: sourceTasks.length,
+          passedSourceTaskCount,
+          completed: this.completedLessons.includes(lesson.id) && evidence.complete
+        }];
+      });
+    });
+  }
+
+  renderPortfolioBuilder() {
+    if (!this.domPortfolioProjectList || !this.domPortfolioBuilderSummary) return;
+    const projects = this.getPortfolioProjects();
+    const readyProjects = projects.filter((project) => project.completed);
+    if (!readyProjects.some((project) => project.lesson.id === this.portfolioSelectedProjectId)) {
+      this.portfolioSelectedProjectId = null;
+    }
+    this.domPortfolioBuilderSummary.textContent = `${readyProjects.length} of ${projects.length} capstones ready for a portfolio entry. Complete every project task and runtime acceptance check to unlock export.`;
+    this.domPortfolioProjectList.innerHTML = projects.map(({ course, lesson, lessonIndex, evidence, completed }) => `
+      <article class="portfolio-project-card ${completed ? "ready" : "incomplete"}">
+        <div class="portfolio-project-card-heading"><span>${this.escapeHtml(course.icon || "")}</span><div><small>${this.escapeHtml(course.name)}</small><h4>${this.escapeHtml(lesson.title)}</h4></div><strong>${completed ? "Ready" : evidence.stale ? "Recheck needed" : "In progress"}</strong></div>
+        <p>${completed ? `${evidence.passedSourceTaskCount} project checks and ${evidence.testCount} runtime acceptance checks passed for the saved code.` : "Finish and verify this capstone in the course workspace before exporting it."}</p>
+        <div class="portfolio-project-actions">
+          ${completed ? `<button type="button" class="btn-cc primary" data-portfolio-action="select" data-project-id="${this.escapeHtml(lesson.id)}">${this.portfolioSelectedProjectId === lesson.id ? "Entry selected" : "Build entry"}</button>` : ""}
+          <button type="button" class="btn-cc" data-portfolio-action="open" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">${completed ? "Review project" : "Open capstone"}</button>
+        </div>
+      </article>`).join("");
+
+    if (!this.domPortfolioEntryEditor) return;
+    const selected = readyProjects.find((project) => project.lesson.id === this.portfolioSelectedProjectId);
+    if (!selected) {
+      this.domPortfolioEntryEditor.hidden = true;
+      return;
+    }
+
+    const { course, lesson, evidence } = selected;
+    const entryMap = this.readLocalJSON("cc_portfolio_entries", {});
+    const savedEntries = entryMap && typeof entryMap === "object" && !Array.isArray(entryMap) ? entryMap : {};
+    const savedEntry = savedEntries[lesson.id] && typeof savedEntries[lesson.id] === "object" && !Array.isArray(savedEntries[lesson.id]) ? savedEntries[lesson.id] : {};
+    const reflection = this.readLocalJSON(`cc_capstone_reflection_${lesson.id}`, {});
+    const scoreFields = [
+      ["score_correctness", "Correctness and boundaries"],
+      ["score_tests", "Tests and diagnosis"],
+      ["score_reliability", "Reliability and security"],
+      ["score_delivery", "Delivery and communication"]
+    ];
+    const validRubricScore = (value) => (typeof value === "number" || (typeof value === "string" && /^[0-3]$/.test(value))) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 3;
+    const numericScores = scoreFields.map(([key]) => reflection?.[key])
+      .filter(validRubricScore)
+      .map(Number);
+    const rubricScore = numericScores.length === scoreFields.length ? `${numericScores.reduce((sum, value) => sum + value, 0)} / 12` : `${numericScores.length} of 4 dimensions scored`;
+    const evidenceRecord = this.readLocalJSON("cc_coding_evidence", {})?.[lesson.id] || {};
+    const tests = Array.isArray(lesson.behavioralTests) ? lesson.behavioralTests : [];
+    const runtimeAt = evidenceRecord.tested?.at ? new Date(evidenceRecord.tested.at).toLocaleString() : "date not recorded";
+    const reflectionItems = [
+      ["decision", "Design decision"],
+      ["failure", "Boundary or failure evidence"],
+      ["next", "Next improvement"]
+    ].filter(([key]) => typeof reflection?.[key] === "string" && reflection[key].trim());
+    this.domPortfolioEntryTitle.textContent = lesson.title;
+    this.domPortfolioEntryLanguage.textContent = `${course.icon || ""} ${course.name}`;
+    this.domPortfolioEntryAuthor.value = String(savedEntry.author || "");
+    this.domPortfolioEntryOverview.value = String(savedEntry.overview || "");
+    this.domPortfolioEntryEvidence.innerHTML = `
+      <h5>Saved learning evidence</h5>
+      <ul>
+        <li>${evidence.passedSourceTaskCount} / ${evidence.sourceTaskCount} project source checks passed for this code version.</li>
+        <li>${evidenceRecord.tested?.passed ? `${evidenceRecord.tested.passedCases} / ${evidenceRecord.tested.totalCases} runtime acceptance checks passed` : `${tests.length} runtime checks are required`}; ${this.escapeHtml(runtimeAt)}.</li>
+        <li>Self-review: ${this.escapeHtml(rubricScore)}.</li>
+      </ul>
+      ${tests.length ? `<details><summary>Acceptance cases</summary><ul>${tests.map((test) => `<li>${this.escapeHtml(test.name || "Acceptance check")}</li>`).join("")}</ul></details>` : ""}
+      ${reflectionItems.length ? `<details><summary>Saved design reflections</summary>${reflectionItems.map(([key, label]) => `<p><strong>${label}:</strong> ${this.escapeHtml(reflection[key])}</p>`).join("")}</details>` : '<p class="portfolio-evidence-note">Add decision, failure, and next-step notes in the capstone self-review to make this entry richer.</p>'}
+      <p class="portfolio-evidence-note">The report labels this as course-runner evidence. It does not claim peer review, deployment, or external certification.</p>`;
+    this.domPortfolioEntryEditor.hidden = false;
+    if (this.domPortfolioEntryStatus && !this.domPortfolioEntryStatus.textContent.startsWith("Saved")) {
+      this.domPortfolioEntryStatus.textContent = "Your entry saves automatically in this browser.";
+    }
+  }
+
+  handlePortfolioProjectClick(event) {
+    const button = event.target.closest("[data-portfolio-action]");
+    if (!button) return;
+    if (button.dataset.portfolioAction === "open") {
+      this.closeModals();
+      this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
+      return;
+    }
+    const project = this.getPortfolioProjects().find((item) => item.lesson.id === button.dataset.projectId && item.completed);
+    if (!project) return;
+    this.portfolioSelectedProjectId = project.lesson.id;
+    this.renderPortfolioBuilder();
+    this.domPortfolioEntryEditor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  handlePortfolioEntryInput(event) {
+    const control = event.target.closest("[data-portfolio-field]");
+    if (!control || !this.portfolioSelectedProjectId) return;
+    const entries = this.readLocalJSON("cc_portfolio_entries", {});
+    const saved = entries && typeof entries === "object" && !Array.isArray(entries) ? entries : {};
+    const previous = saved[this.portfolioSelectedProjectId] && typeof saved[this.portfolioSelectedProjectId] === "object" && !Array.isArray(saved[this.portfolioSelectedProjectId])
+      ? saved[this.portfolioSelectedProjectId]
+      : {};
+    saved[this.portfolioSelectedProjectId] = { ...previous, [control.dataset.portfolioField]: control.value, updatedAt: new Date().toISOString() };
+    try {
+      localStorage.setItem("cc_portfolio_entries", JSON.stringify(saved));
+      if (this.domPortfolioEntryStatus) this.domPortfolioEntryStatus.textContent = "Saved automatically in this browser.";
+    } catch {
+      if (this.domPortfolioEntryStatus) this.domPortfolioEntryStatus.textContent = "Could not save; browser storage may be full.";
+    }
+  }
+
+  getPortfolioArtifact() {
+    const project = this.getPortfolioProjects().find((item) => item.lesson.id === this.portfolioSelectedProjectId && item.completed);
+    if (!project) throw new Error("Choose a completed capstone before exporting a portfolio entry.");
+    const entries = this.readLocalJSON("cc_portfolio_entries", {});
+    const saved = entries && typeof entries === "object" && !Array.isArray(entries) ? entries[project.lesson.id] || {} : {};
+    const reflection = this.readLocalJSON(`cc_capstone_reflection_${project.lesson.id}`, {});
+    const coding = this.readLocalJSON("cc_coding_evidence", {})?.[project.lesson.id] || {};
+    const code = localStorage.getItem(`cc_code_${project.lesson.id}`) ?? project.lesson.starterCode ?? "";
+    return { ...project, author: String(saved.author || "").trim(), overview: String(saved.overview || "").trim(), reflection, coding, code, generatedAt: new Date().toISOString() };
+  }
+
+  makePortfolioMarkdown(artifact) {
+    const { course, lesson, author, overview, reflection, evidence, coding, code, generatedAt } = artifact;
+    const dimensions = [
+      ["score_correctness", "Correctness and boundaries"],
+      ["score_tests", "Tests and diagnosis"],
+      ["score_reliability", "Reliability and security"],
+      ["score_delivery", "Delivery and communication"]
+    ];
+    const fenceLength = Math.max(3, ...((code.match(/`+/g) || []).map((fence) => fence.length + 1)));
+    const fence = "`".repeat(fenceLength);
+    const tests = (lesson.behavioralTests || []).map((test) => `- Passed: ${test.name || "Acceptance check"}`).join("\n") || "- No runtime acceptance cases are configured for this project.";
+    const reflectionText = [["decision", "Design decision"], ["failure", "Boundary or failure evidence"], ["next", "Next improvement"]]
+      .map(([key, label]) => typeof reflection?.[key] === "string" && reflection[key].trim() ? `### ${label}\n\n${reflection[key].trim()}` : "")
+      .filter(Boolean).join("\n\n");
+    const validRubricScore = (value) => (typeof value === "number" || (typeof value === "string" && /^[0-3]$/.test(value))) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 3;
+    const scores = dimensions.map(([key, label]) => {
+      const value = reflection?.[key];
+      const rating = validRubricScore(value) ? `${Number(value)} / 3` : "Not scored";
+      return `- ${label}: ${rating}`;
+    }).join("\n");
+    const verifiedAt = coding.tested?.at ? new Date(coding.tested.at).toLocaleString() : "not recorded";
+    return `# ${lesson.title}\n\n${author ? `**Author:** ${author}  \n` : ""}**Language:** ${course.name}  \n**Source file:** \`${lesson.filename || "main"}\`  \n**Exported:** ${new Date(generatedAt).toLocaleString()}\n\n## Project summary\n\n${overview || "Add a project summary in the portfolio builder before sharing this entry."}\n\n## Course verification\n\n- Project source checks: ${artifact.passedSourceTaskCount} / ${artifact.sourceTaskCount} passed for the exported code version.\n- Runtime acceptance checks: ${coding.tested?.passed ? `${coding.tested.passedCases} / ${coding.tested.totalCases} passed` : "not currently passing"}.\n- Runtime evidence date: ${verifiedAt}.\n\n${tests}\n\n## Self-review\n\n${scores}\n\n${reflectionText ? `## Design reflections\n\n${reflectionText}\n\n` : ""}## Source code\n\n${fence}${lesson.filename?.split(".").pop() || "text"}\n${code}\n${fence}\n\n## Evidence limits\n\nThese results came from the course's local checks for the saved code version. They do not represent independent peer review, deployment, or an external certification.\n`;
+  }
+
+  exportPortfolioEntry(format) {
+    if (!this.domPortfolioEntryStatus) return;
+    try {
+      const artifact = this.getPortfolioArtifact();
+      const report = this.makePortfolioMarkdown(artifact);
+      const safeProjectName = `${artifact.course.id}-${artifact.lesson.id}`.replace(/[^a-z0-9_-]+/gi, "-").toLowerCase();
+      if (format === "markdown") {
+        this.downloadBlob(new Blob([report], { type: "text/markdown;charset=utf-8" }), `portfolio-${safeProjectName}.md`);
+        this.domPortfolioEntryStatus.textContent = "Downloaded Markdown report with the saved code and evidence.";
+        return;
+      }
+      const fileName = String(artifact.lesson.filename || "project-source.txt").split(/[\\/]/).pop().replace(/[^a-z0-9_.-]+/gi, "_");
+      const evidence = {
+        generatedAt: artifact.generatedAt,
+        projectId: artifact.lesson.id,
+        course: artifact.course.name,
+        codeFingerprint: this.getCodeFingerprint(artifact.code),
+        projectSourceChecks: { passed: artifact.passedSourceTaskCount, total: artifact.sourceTaskCount },
+        runtimeChecks: {
+          passed: artifact.coding.tested?.passed === true,
+          passedCases: artifact.coding.tested?.passedCases || 0,
+          totalCases: artifact.coding.tested?.totalCases || artifact.evidence.testCount,
+          checkedAt: artifact.coding.tested?.at || null,
+          cases: (artifact.lesson.behavioralTests || []).map((test) => test.name || "Acceptance check")
+        },
+        selfReview: artifact.reflection,
+        evidenceScope: "Local course checks for the saved source version; not peer review, deployment, or certification."
+      };
+      const zip = this.createPortfolioZip([
+        { name: "README.md", text: report },
+        { name: `src/${fileName}`, text: artifact.code },
+        { name: "portfolio-evidence.json", text: JSON.stringify(evidence, null, 2) }
+      ]);
+      this.downloadBlob(zip, `portfolio-${safeProjectName}.zip`);
+      this.domPortfolioEntryStatus.textContent = "Downloaded project bundle with README, source file, and verification evidence.";
+    } catch (error) {
+      this.domPortfolioEntryStatus.textContent = error.message || "Could not create this portfolio export.";
+    }
+  }
+
+  downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  createPortfolioZip(files) {
+    const encoder = new TextEncoder();
+    const crcTable = new Uint32Array(256);
+    for (let index = 0; index < 256; index += 1) {
+      let value = index;
+      for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+      crcTable[index] = value >>> 0;
+    }
+    const crc32 = (bytes) => {
+      let value = 0xffffffff;
+      for (const byte of bytes) value = crcTable[(value ^ byte) & 0xff] ^ (value >>> 8);
+      return (value ^ 0xffffffff) >>> 0;
+    };
+    const date = new Date();
+    const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
+    const dosDate = ((Math.max(1980, date.getFullYear()) - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    for (const file of files) {
+      const name = encoder.encode(file.name);
+      const data = encoder.encode(file.text);
+      const checksum = crc32(data);
+      const local = new Uint8Array(30 + name.length + data.length);
+      const localView = new DataView(local.buffer);
+      localView.setUint32(0, 0x04034b50, true);
+      localView.setUint16(4, 20, true);
+      localView.setUint16(6, 0x0800, true);
+      localView.setUint16(8, 0, true);
+      localView.setUint16(10, dosTime, true);
+      localView.setUint16(12, dosDate, true);
+      localView.setUint32(14, checksum, true);
+      localView.setUint32(18, data.length, true);
+      localView.setUint32(22, data.length, true);
+      localView.setUint16(26, name.length, true);
+      localView.setUint16(28, 0, true);
+      local.set(name, 30);
+      local.set(data, 30 + name.length);
+      localParts.push(local);
+
+      const central = new Uint8Array(46 + name.length);
+      const centralView = new DataView(central.buffer);
+      centralView.setUint32(0, 0x02014b50, true);
+      centralView.setUint16(4, 20, true);
+      centralView.setUint16(6, 20, true);
+      centralView.setUint16(8, 0x0800, true);
+      centralView.setUint16(10, 0, true);
+      centralView.setUint16(12, dosTime, true);
+      centralView.setUint16(14, dosDate, true);
+      centralView.setUint32(16, checksum, true);
+      centralView.setUint32(20, data.length, true);
+      centralView.setUint32(24, data.length, true);
+      centralView.setUint16(28, name.length, true);
+      centralView.setUint16(30, 0, true);
+      centralView.setUint16(32, 0, true);
+      centralView.setUint16(34, 0, true);
+      centralView.setUint16(36, 0, true);
+      centralView.setUint32(38, 0, true);
+      centralView.setUint32(42, offset, true);
+      central.set(name, 46);
+      centralParts.push(central);
+      offset += local.length;
+    }
+    const centralSize = centralParts.reduce((size, part) => size + part.length, 0);
+    const end = new Uint8Array(22);
+    const endView = new DataView(end.buffer);
+    endView.setUint32(0, 0x06054b50, true);
+    endView.setUint16(4, 0, true);
+    endView.setUint16(6, 0, true);
+    endView.setUint16(8, files.length, true);
+    endView.setUint16(10, files.length, true);
+    endView.setUint32(12, centralSize, true);
+    endView.setUint32(16, offset, true);
+    endView.setUint16(20, 0, true);
+    return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
   }
 
   getLessonLearningOutcomes(lesson) {

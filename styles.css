@@ -2195,9 +2195,43 @@ body {
 .review-backup-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
 .review-backup-actions .btn-cc { padding: 7px 10px; font-size: 10px; }
 .review-backup-panel .learning-backup-status { color: var(--accent-cyan); }
+.review-portfolio-panel { margin-top: 12px; }
+.portfolio-builder-summary { margin: 0 0 10px; color: var(--accent-cyan); font-size: 11px; font-weight: 700; line-height: 1.5; }
+.portfolio-project-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.portfolio-project-card { min-width: 0; padding: 11px; border: 1px solid var(--border-subtle); border-left: 3px solid var(--accent-yellow); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
+.portfolio-project-card.ready { border-left-color: var(--accent-green); }
+.portfolio-project-card-heading { display: flex; align-items: flex-start; gap: 7px; }
+.portfolio-project-card-heading > span { flex: 0 0 auto; font-size: 14px; }
+.portfolio-project-card-heading > div { min-width: 0; flex: 1; }
+.portfolio-project-card-heading small { color: var(--text-muted); font-size: 9px; }
+.portfolio-project-card-heading h4 { margin: 2px 0 0; color: var(--text-primary); font-size: 11px; line-height: 1.4; }
+.portfolio-project-card-heading > strong { flex: 0 0 auto; color: var(--accent-yellow); font-size: 9px; text-align: right; }
+.portfolio-project-card.ready .portfolio-project-card-heading > strong { color: var(--accent-green); }
+.portfolio-project-card > p { margin: 7px 0; color: var(--text-secondary); font-size: 9px; line-height: 1.45; }
+.portfolio-project-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.portfolio-project-actions .btn-cc { padding: 5px 8px; font-size: 9px; }
+.portfolio-entry-editor { display: grid; gap: 9px; margin-top: 12px; padding: 13px; border: 1px solid var(--accent-cyan); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
+.portfolio-entry-editor[hidden] { display: none; }
+.portfolio-entry-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.portfolio-entry-heading > div > span { color: var(--accent-cyan); font-size: 8px; font-weight: 900; letter-spacing: .08em; }
+.portfolio-entry-heading h4 { margin: 3px 0 0; color: var(--text-primary); font-size: 14px; }
+.portfolio-entry-heading > span { color: var(--text-secondary); font-size: 10px; text-align: right; }
+.portfolio-entry-editor > label { display: grid; gap: 4px; color: var(--text-secondary); font-size: 10px; font-weight: 700; }
+.portfolio-entry-editor input,
+.portfolio-entry-editor textarea { width: 100%; color: var(--text-primary); font-size: 11px; font-weight: 400; }
+.portfolio-entry-evidence { padding: 10px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--bg-card); }
+.portfolio-entry-evidence h5 { margin: 0 0 5px; color: var(--text-primary); font-size: 10px; }
+.portfolio-entry-evidence ul { margin: 4px 0; padding-left: 17px; color: var(--text-secondary); font-size: 9px; line-height: 1.5; }
+.portfolio-entry-evidence details { margin-top: 6px; color: var(--text-secondary); font-size: 9px; }
+.portfolio-entry-evidence details > summary { color: var(--accent-cyan); cursor: pointer; }
+.portfolio-entry-evidence details p { margin: 5px 0; font-size: 9px; line-height: 1.5; }
+.portfolio-evidence-note { margin: 7px 0 0; color: var(--text-muted); font-size: 9px; line-height: 1.45; }
+.portfolio-entry-status { margin: 0 !important; color: var(--accent-cyan) !important; }
 
 @media (max-width: 560px) {
   .lesson-notebook > summary { align-items: flex-start; }
   .lesson-notebook > summary small { max-width: 50%; }
   .review-backup-actions { display: grid; }
+  .portfolio-project-list { grid-template-columns: 1fr; }
+  .portfolio-entry-heading { flex-direction: column; }
 }

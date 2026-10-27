@@ -45,6 +45,7 @@ class PolyglotApp {
     // Initial render
     this.loadCourse(this.currentCourseId, this.currentLessonIndex);
     this.updateAcademicHUD();
+    this.updateReviewReminder();
     this.refreshRuntimeStatus();
   }
 
@@ -280,6 +281,8 @@ class PolyglotApp {
     this.domReviewDueList = document.getElementById("review-due-list");
     this.domReviewUpcomingSummary = document.getElementById("review-upcoming-summary");
     this.domReviewLanguageMastery = document.getElementById("review-language-mastery");
+    this.domReviewSkillMapSummary = document.getElementById("review-skill-map-summary");
+    this.domReviewSkillMap = document.getElementById("review-skill-map");
   }
 
   bindEvents() {
@@ -562,37 +565,84 @@ class PolyglotApp {
 
   getSpacedReviews() {
     const savedReviews = this.readLocalJSON("cc_spaced_reviews", {});
-    const reviews = savedReviews && typeof savedReviews === "object" && !Array.isArray(savedReviews) ? savedReviews : {};
+    const saved = savedReviews && typeof savedReviews === "object" && !Array.isArray(savedReviews) ? savedReviews : {};
+    const questionIds = new Set(SOCRATIC_PRACTICE.map((question) => question.id));
+    const reviews = Object.fromEntries(Object.entries(saved).filter(([key]) => !questionIds.has(key)));
     const solved = this.getSocraticSolved();
-    let migrated = false;
-    SOCRATIC_PRACTICE.forEach((question) => {
-      if (reviews[question.id] || !solved[question.id]?.solved) return;
-      const completedAt = Date.parse(solved[question.id].completedAt) || Date.now();
-      reviews[question.id] = {
+    const skillGroups = this.getReviewSkillGroups();
+    let changed = false;
+    skillGroups.forEach((group) => {
+      const existing = reviews[group.skillId];
+      const legacyRecords = group.questions.map((question) => ({ question, record: saved[question.id] })).filter((item) => item.record);
+      if (legacyRecords.length) {
+        const mostRecent = legacyRecords.sort((left, right) => (Date.parse(right.record.lastReviewedAt || right.record.dueAt) || 0) - (Date.parse(left.record.lastReviewedAt || left.record.dueAt) || 0))[0];
+        const existingTime = Date.parse(existing?.lastReviewedAt || existing?.dueAt) || 0;
+        const legacyTime = Date.parse(mostRecent.record.lastReviewedAt || mostRecent.record.dueAt) || 0;
+        if (!existing || legacyTime > existingTime) {
+          const lastQuestionId = mostRecent.record.lastQuestionId || mostRecent.question.id;
+          reviews[group.skillId] = {
+            ...mostRecent.record,
+            lastQuestionId,
+            variantsSeen: Array.isArray(mostRecent.record.variantsSeen) ? mostRecent.record.variantsSeen : [lastQuestionId]
+          };
+        }
+        changed = true;
+      }
+      if (reviews[group.skillId]) return;
+      const solvedVariants = group.questions.filter((question) => solved[question.id]?.solved);
+      if (!solvedVariants.length) return;
+      const latestSolved = solvedVariants.sort((left, right) => (Date.parse(solved[right.id].completedAt) || 0) - (Date.parse(solved[left.id].completedAt) || 0))[0];
+      const completedAt = Date.parse(solved[latestSolved.id].completedAt) || Date.now();
+      reviews[group.skillId] = {
         intervalDays: 1,
         repetitions: 1,
         correctStreak: 1,
         totalAttempts: 1,
         correctAttempts: 1,
         lastResult: "correct",
+        lastQuestionId: latestSolved.id,
+        variantsSeen: [latestSolved.id],
         lastReviewedAt: new Date(completedAt).toISOString(),
         dueAt: new Date(completedAt + 86400000).toISOString()
       };
-      migrated = true;
+      changed = true;
     });
-    if (migrated) localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+    if (changed || Object.keys(reviews).length !== Object.keys(saved).length) {
+      localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+    }
     return reviews;
+  }
+
+  getQuestionSkillId(question) {
+    return question.skillId || `${question.course}:${question.topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`;
+  }
+
+  getReviewSkillGroups(language = "all") {
+    const groups = new Map();
+    SOCRATIC_PRACTICE.filter((question) => language === "all" || question.course === language).forEach((question) => {
+      const skillId = this.getQuestionSkillId(question);
+      if (!groups.has(skillId)) groups.set(skillId, { skillId, skillName: question.skillName || question.topic, course: question.course, questions: [] });
+      groups.get(skillId).questions.push(question);
+    });
+    return [...groups.values()];
+  }
+
+  getReviewRecord(question, reviews = this.getSpacedReviews()) {
+    return reviews[this.getQuestionSkillId(question)];
   }
 
   getDueReviewQuestions(reviews = this.getSpacedReviews(), language = "all") {
     const now = Date.now();
-    return SOCRATIC_PRACTICE
-      .filter((question) => language === "all" || question.course === language)
-      .filter((question) => {
-        const dueAt = Date.parse(reviews[question.id]?.dueAt);
+    return this.getReviewSkillGroups(language)
+      .filter((group) => {
+        const dueAt = Date.parse(reviews[group.skillId]?.dueAt);
         return Number.isFinite(dueAt) && dueAt <= now;
       })
-      .sort((left, right) => Date.parse(reviews[left.id].dueAt) - Date.parse(reviews[right.id].dueAt));
+      .sort((left, right) => Date.parse(reviews[left.skillId].dueAt) - Date.parse(reviews[right.skillId].dueAt))
+      .map((group) => {
+        const lastQuestionId = reviews[group.skillId].lastQuestionId;
+        return group.questions.find((question) => question.id !== lastQuestionId) || group.questions[0];
+      });
   }
 
   getReviewIntervalLabel(days) {
@@ -644,8 +694,8 @@ class PolyglotApp {
     const dueCount = this.getDueReviewQuestions().length;
     this.domReviewDueCount.textContent = String(dueCount);
     this.domReviewDueCount.hidden = dueCount === 0;
-    this.domBtnOpenReview.setAttribute("aria-label", dueCount ? `Review due prompts (${dueCount} due)` : "Review spaced practice and mastery");
-    this.domBtnOpenReview.title = dueCount ? `${dueCount} prompt${dueCount === 1 ? "" : "s"} due for review` : "Review your schedule and long-term recall";
+    this.domBtnOpenReview.setAttribute("aria-label", dueCount ? `Review due skills (${dueCount} due)` : "Review spaced practice and mastery");
+    this.domBtnOpenReview.title = dueCount ? `${dueCount} skill${dueCount === 1 ? "" : "s"} due for review` : "Review your schedule and long-term recall";
   }
 
   openReviewModal() {
@@ -667,56 +717,80 @@ class PolyglotApp {
     if (!this.domReviewDueList) return;
     const reviews = this.getSpacedReviews();
     const language = this.domReviewLanguageFilter.value || "all";
-    const visibleQuestions = SOCRATIC_PRACTICE.filter((question) => language === "all" || question.course === language);
+    const visibleSkills = this.getReviewSkillGroups(language);
     const dueQuestions = this.getDueReviewQuestions(reviews, language);
-    const trackedQuestions = visibleQuestions.filter((question) => reviews[question.id]?.totalAttempts > 0);
-    const masteredQuestions = visibleQuestions.filter((question) => reviews[question.id]?.lastResult === "correct" && reviews[question.id]?.intervalDays >= 14);
-    const upcomingQuestions = visibleQuestions.filter((question) => {
-      const dueAt = Date.parse(reviews[question.id]?.dueAt);
+    const trackedSkills = visibleSkills.filter((skill) => reviews[skill.skillId]?.totalAttempts > 0);
+    const masteredSkills = visibleSkills.filter((skill) => reviews[skill.skillId]?.lastResult === "correct" && reviews[skill.skillId]?.intervalDays >= 14 && Date.parse(reviews[skill.skillId]?.dueAt) > Date.now());
+    const upcomingSkills = visibleSkills.filter((skill) => {
+      const dueAt = Date.parse(reviews[skill.skillId]?.dueAt);
       return Number.isFinite(dueAt) && dueAt > Date.now();
-    }).sort((left, right) => Date.parse(reviews[left.id].dueAt) - Date.parse(reviews[right.id].dueAt));
-    const upcomingThisWeek = upcomingQuestions.filter((question) => Date.parse(reviews[question.id].dueAt) <= Date.now() + 7 * 86400000).length;
+    }).sort((left, right) => Date.parse(reviews[left.skillId].dueAt) - Date.parse(reviews[right.skillId].dueAt));
+    const upcomingThisWeek = upcomingSkills.filter((skill) => Date.parse(reviews[skill.skillId].dueAt) <= Date.now() + 7 * 86400000).length;
 
     this.domReviewStats.innerHTML = `
       <div class="review-stat-card due"><span>Due now</span><strong>${dueQuestions.length}</strong><small>Short recall checks ready</small></div>
-      <div class="review-stat-card mastered"><span>Mastered</span><strong>${masteredQuestions.length} / ${visibleQuestions.length}</strong><small>Reached a 14-day interval</small></div>
-      <div class="review-stat-card"><span>In progress</span><strong>${trackedQuestions.length}</strong><small>Prompts with saved attempts</small></div>
+      <div class="review-stat-card mastered"><span>Retained skills</span><strong>${masteredSkills.length} / ${visibleSkills.length}</strong><small>Reached a 14-day interval</small></div>
+      <div class="review-stat-card"><span>In progress</span><strong>${trackedSkills.length}</strong><small>Skills with saved attempts</small></div>
       <div class="review-stat-card"><span>Next 7 days</span><strong>${upcomingThisWeek}</strong><small>Scheduled follow-up reviews</small></div>`;
 
-    this.domReviewDueSummary.textContent = `${dueQuestions.length} due`;
+    this.domReviewDueSummary.textContent = `${dueQuestions.length} skill${dueQuestions.length === 1 ? "" : "s"} due`;
     if (!dueQuestions.length) {
-      const nextQuestion = upcomingQuestions[0];
-      this.domReviewDueList.innerHTML = `<div class="review-dashboard-empty"><strong>${trackedQuestions.length ? "You are caught up." : "Your review schedule starts with Practice."}</strong>${trackedQuestions.length ? "There are no overdue prompts in this language filter." : "Answer a Practice prompt to begin a personalized recall schedule."}<div class="review-due-actions"><button type="button" class="btn-cc primary" data-review-action="practice">Open Practice</button></div></div>`;
-      this.domReviewUpcomingSummary.innerHTML = nextQuestion
-        ? `<strong>Next scheduled:</strong> ${this.escapeHtml(nextQuestion.title)} · ${this.escapeHtml(this.formatReviewDate(reviews[nextQuestion.id].dueAt))}`
+      const nextSkill = upcomingSkills[0];
+      this.domReviewDueList.innerHTML = `<div class="review-dashboard-empty"><strong>${trackedSkills.length ? "You are caught up." : "Your review schedule starts with Practice."}</strong>${trackedSkills.length ? "There are no overdue skills in this language filter." : "Answer a Practice prompt to begin a personalized recall schedule."}<div class="review-due-actions"><button type="button" class="btn-cc primary" data-review-action="practice">Open Practice</button></div></div>`;
+      this.domReviewUpcomingSummary.innerHTML = nextSkill
+        ? `<strong>Next scheduled:</strong> ${this.escapeHtml(nextSkill.skillName)} · ${this.escapeHtml(this.formatReviewDate(reviews[nextSkill.skillId].dueAt))}`
         : "Upcoming reviews will appear here after you solve or miss a practice prompt.";
     } else {
       this.domReviewDueList.innerHTML = dueQuestions.map((question) => {
-        const record = reviews[question.id];
+        const skill = visibleSkills.find((item) => item.skillId === this.getQuestionSkillId(question)) || this.getReviewSkillGroups().find((item) => item.skillId === this.getQuestionSkillId(question));
+        const record = reviews[this.getQuestionSkillId(question)];
         const courseName = this.courses[question.course]?.name || question.course;
         const resultText = record.lastResult === "again" ? "Needs another recall" : `Previous interval: ${this.getReviewIntervalLabel(Math.max(1, record.intervalDays || 1))}`;
+        const seen = Array.isArray(record.variantsSeen) ? record.variantsSeen.length : 0;
         return `<article class="review-due-card ${record.lastResult === "again" ? "review-relearn" : ""}">
-          <h4>${this.escapeHtml(question.title)}</h4>
+          <h4>${this.escapeHtml(skill?.skillName || question.skillName || question.topic)}</h4>
           <div class="review-due-meta"><span>${this.escapeHtml(courseName)}</span><span>${this.escapeHtml(question.level)}</span><span>${this.escapeHtml(this.formatReviewDue(record.dueAt))}</span></div>
-          <p>${this.escapeHtml(question.topic)} · ${this.escapeHtml(resultText)} · ${Number(record.correctStreak || 0)} successful recall${Number(record.correctStreak || 0) === 1 ? "" : "s"} in a row</p>
+          <p>Fresh prompt: ${this.escapeHtml(question.title)} · ${this.escapeHtml(resultText)} · ${Number(record.correctStreak || 0)} successful recall${Number(record.correctStreak || 0) === 1 ? "" : "s"} in a row · ${seen} of ${skill?.questions.length || 1} variants tried</p>
           <div class="review-due-actions"><button type="button" class="btn-cc primary" data-review-action="start" data-question-id="${this.escapeHtml(question.id)}">Review now</button><button type="button" class="btn-cc" data-review-action="lesson" data-question-id="${this.escapeHtml(question.id)}">Open lesson</button><button type="button" class="btn-cc" data-review-action="snooze" data-question-id="${this.escapeHtml(question.id)}">Tomorrow</button></div>
         </article>`;
       }).join("");
-      const soon = upcomingQuestions[0];
+      const soon = upcomingSkills[0];
       this.domReviewUpcomingSummary.innerHTML = soon
-        ? `<strong>Also coming up:</strong> ${upcomingQuestions.length} prompt${upcomingQuestions.length === 1 ? "" : "s"} scheduled. Next is ${this.escapeHtml(soon.title)} on ${this.escapeHtml(this.formatReviewDate(reviews[soon.id].dueAt))}.`
+        ? `<strong>Also coming up:</strong> ${upcomingSkills.length} skill${upcomingSkills.length === 1 ? "" : "s"} scheduled. Next is ${this.escapeHtml(soon.skillName)} on ${this.escapeHtml(this.formatReviewDate(reviews[soon.skillId].dueAt))}.`
         : "No other follow-up reviews are scheduled yet.";
     }
 
     const courses = language === "all" ? Object.values(this.courses) : [this.courses[language]].filter(Boolean);
     this.domReviewLanguageMastery.innerHTML = courses.map((course) => {
-      const questions = SOCRATIC_PRACTICE.filter((question) => question.course === course.id);
-      const mastered = questions.filter((question) => reviews[question.id]?.lastResult === "correct" && reviews[question.id]?.intervalDays >= 14).length;
-      const started = questions.filter((question) => reviews[question.id]?.totalAttempts > 0).length;
+      const skills = this.getReviewSkillGroups(course.id);
+      const mastered = skills.filter((skill) => reviews[skill.skillId]?.lastResult === "correct" && reviews[skill.skillId]?.intervalDays >= 14 && Date.parse(reviews[skill.skillId]?.dueAt) > Date.now()).length;
+      const started = skills.filter((skill) => reviews[skill.skillId]?.totalAttempts > 0).length;
       const due = this.getDueReviewQuestions(reviews, course.id).length;
-      const percentage = Math.round((mastered / Math.max(1, questions.length)) * 100);
-      return `<div class="review-language-row"><div class="review-language-row-top"><strong>${this.escapeHtml(course.name)}</strong><span>${mastered} / ${questions.length} mastered${due ? ` · ${due} due` : ""}</span></div><div class="review-language-bar" role="progressbar" aria-label="${this.escapeHtml(course.name)} mastery" aria-valuemin="0" aria-valuemax="${questions.length}" aria-valuenow="${mastered}"><span style="width:${percentage}%"></span></div><small>${started} started · ${questions.length - started} not attempted</small></div>`;
+      const percentage = Math.round((mastered / Math.max(1, skills.length)) * 100);
+      return `<div class="review-language-row"><div class="review-language-row-top"><strong>${this.escapeHtml(course.name)}</strong><span>${mastered} / ${skills.length} retained${due ? ` · ${due} due` : ""}</span></div><div class="review-language-bar" role="progressbar" aria-label="${this.escapeHtml(course.name)} retained skills" aria-valuemin="0" aria-valuemax="${skills.length}" aria-valuenow="${mastered}"><span style="width:${percentage}%"></span></div><small>${started} started · ${skills.length - started} not attempted</small></div>`;
     }).join("") || '<div class="review-dashboard-empty">No language track is available for this filter.</div>';
+
+    const skillStatuses = visibleSkills.map((skill) => {
+      const record = reviews[skill.skillId];
+      const dueAt = Date.parse(record?.dueAt);
+      const due = Number.isFinite(dueAt) && dueAt <= Date.now();
+      const revisiting = record?.lastResult === "again" || due;
+      const retained = record?.lastResult === "correct" && record.intervalDays >= 14 && !due;
+      const status = revisiting ? "Needs revisit" : retained ? "Retained" : record?.totalAttempts ? "Practiced" : "Not started";
+      const statusClass = revisiting ? "needs-review" : retained ? "retained" : record?.totalAttempts ? "practiced" : "not-started";
+      const seen = Array.isArray(record?.variantsSeen) ? record.variantsSeen.length : 0;
+      const courseName = this.courses[skill.course]?.name || skill.course;
+      const supportingText = record?.dueAt
+        ? `${seen} of ${skill.questions.length} prompt variants tried · ${this.escapeHtml(this.formatReviewDue(record.dueAt))}`
+        : `${skill.questions.length} varied prompts · practice to start this skill`;
+      return `<article class="review-skill-card ${statusClass}"><div class="review-skill-card-head"><div><span>${this.escapeHtml(courseName)}</span><h4>${this.escapeHtml(skill.skillName)}</h4></div><strong>${status}</strong></div><p>${supportingText}</p><div class="review-skill-variants">${skill.questions.map((question) => `<span class="${record?.variantsSeen?.includes(question.id) ? "seen" : ""}" title="${this.escapeHtml(question.title)}">${this.escapeHtml(question.level)}</span>`).join("")}</div></article>`;
+    }).join("");
+    const revisitCount = visibleSkills.filter((skill) => {
+      const record = reviews[skill.skillId];
+      return record?.lastResult === "again" || (Number.isFinite(Date.parse(record?.dueAt)) && Date.parse(record.dueAt) <= Date.now());
+    }).length;
+    this.domReviewSkillMapSummary.textContent = `${masteredSkills.length} retained · ${revisitCount} to revisit · ${trackedSkills.length} practiced · ${visibleSkills.length - trackedSkills.length} not started`;
+    this.domReviewSkillMap.innerHTML = skillStatuses || '<div class="review-dashboard-empty">No tagged skills are available for this filter.</div>';
     this.updateReviewReminder();
   }
 
@@ -737,8 +811,9 @@ class PolyglotApp {
       this.openSocraticLesson(question);
     } else if (action === "snooze") {
       const reviews = this.getSpacedReviews();
-      if (reviews[question.id]) {
-        reviews[question.id].dueAt = new Date(Date.now() + 86400000).toISOString();
+      const skillId = this.getQuestionSkillId(question);
+      if (reviews[skillId]) {
+        reviews[skillId].dueAt = new Date(Date.now() + 86400000).toISOString();
         localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
         this.renderReviewDashboard();
       }
@@ -747,28 +822,44 @@ class PolyglotApp {
 
   recordSpacedReview(question, correct, isReview) {
     const reviews = this.getSpacedReviews();
-    const previous = reviews[question.id] || {};
+    const skillId = this.getQuestionSkillId(question);
+    const previous = reviews[skillId] || {};
     const intervals = [1, 3, 7, 14, 30, 60, 90, 180, 365];
-    const intervalDays = correct
-      ? isReview && previous.lastResult === "correct"
-        ? intervals[Math.min(intervals.findIndex((days) => days >= Math.max(1, Number(previous.intervalDays) || 1)) + 1, intervals.length - 1)]
-        : 1
-      : 0;
-    const nextDueDays = correct ? intervalDays : 1;
+    let intervalDays = 0;
+    let dueAt;
+    if (correct) {
+      if (isReview && previous.lastResult === "correct") {
+        const currentIndex = Math.max(0, intervals.findIndex((days) => days >= Math.max(1, Number(previous.intervalDays) || 1)));
+        intervalDays = intervals[Math.min(currentIndex + 1, intervals.length - 1)];
+        dueAt = new Date(Date.now() + intervalDays * 86400000).toISOString();
+      } else if (previous.lastResult === "correct" && previous.dueAt) {
+        intervalDays = Number(previous.intervalDays) || 1;
+        dueAt = previous.dueAt;
+      } else {
+        intervalDays = 1;
+        dueAt = new Date(Date.now() + 86400000).toISOString();
+      }
+    } else {
+      dueAt = new Date(Date.now() + 86400000).toISOString();
+    }
     const now = Date.now();
-    reviews[question.id] = {
+    const variantsSeen = new Set(Array.isArray(previous.variantsSeen) ? previous.variantsSeen : []);
+    variantsSeen.add(question.id);
+    reviews[skillId] = {
       intervalDays,
       repetitions: correct ? Number(previous.repetitions || 0) + 1 : 0,
       correctStreak: correct ? Number(previous.correctStreak || 0) + 1 : 0,
       totalAttempts: Number(previous.totalAttempts || 0) + 1,
       correctAttempts: Number(previous.correctAttempts || 0) + (correct ? 1 : 0),
       lastResult: correct ? "correct" : "again",
+      lastQuestionId: question.id,
+      variantsSeen: [...variantsSeen],
       lastReviewedAt: new Date(now).toISOString(),
-      dueAt: new Date(now + nextDueDays * 86400000).toISOString()
+      dueAt
     };
     localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
     this.updateReviewReminder();
-    return reviews[question.id];
+    return reviews[skillId];
   }
 
   getSocraticSolved() {
@@ -866,7 +957,7 @@ class PolyglotApp {
 
     let resultPanel = "";
     if (priorAnswer) {
-      const reviewRecord = this.getSpacedReviews()[question.id];
+      const reviewRecord = this.getReviewRecord(question);
       const scheduleNote = reviewRecord?.dueAt ? `<p class="review-schedule-note">Next review: ${this.escapeHtml(this.formatReviewDate(reviewRecord.dueAt))} (in ${this.escapeHtml(this.getReviewIntervalLabel(Math.max(1, reviewRecord.intervalDays || 1)))})</p>` : "";
       resultPanel = `<div class="socratic-feedback correct" role="status"><strong>Reason it through:</strong> ${this.escapeHtml(question.explanation)}<p>You solved this prompt earlier. Revisit the linked lesson to deepen the idea or choose another challenge.</p>${scheduleNote}</div>
         ${question.runCode ? `<div id="socratic-run-result"></div>` : ""}

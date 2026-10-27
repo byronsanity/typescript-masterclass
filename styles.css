@@ -1863,6 +1863,24 @@ body {
 .review-dashboard-empty strong { display: block; margin-bottom: 4px; color: var(--text-primary); }
 .review-storage-note { margin: 12px 0 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
 .review-schedule-note { margin: 8px 0 0 !important; color: var(--accent-cyan) !important; font-size: 11px; }
+.review-skill-map-panel { margin-top: 12px; }
+.review-skill-map-summary { margin: 0 0 11px; color: var(--text-secondary); font-size: 11px; font-weight: 700; }
+.review-skill-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.review-skill-card { min-width: 0; padding: 11px; border: 1px solid var(--border-subtle); border-left: 3px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
+.review-skill-card.needs-review { border-left-color: var(--accent-yellow); }
+.review-skill-card.retained { border-left-color: var(--accent-green); }
+.review-skill-card.practiced { border-left-color: var(--accent-cyan); }
+.review-skill-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.review-skill-card-head > div { min-width: 0; }
+.review-skill-card-head span { display: block; margin-bottom: 3px; color: var(--text-muted); font-size: 9px; }
+.review-skill-card-head h4 { margin: 0; color: var(--text-primary); font-size: 12px; }
+.review-skill-card-head > strong { flex: 0 0 auto; color: var(--text-secondary); font-size: 9px; text-align: right; }
+.review-skill-card.needs-review .review-skill-card-head > strong { color: var(--accent-yellow); }
+.review-skill-card.retained .review-skill-card-head > strong { color: var(--accent-green); }
+.review-skill-card p { margin: 7px 0; color: var(--text-muted); font-size: 10px; line-height: 1.45; }
+.review-skill-variants { display: flex; flex-wrap: wrap; gap: 5px; }
+.review-skill-variants span { padding: 3px 6px; border: 1px solid var(--border-subtle); border-radius: 999px; color: var(--text-muted); font-size: 9px; }
+.review-skill-variants span.seen { border-color: var(--accent-cyan); color: var(--accent-cyan); }
 
 @media (max-width: 760px) {
   .review-dashboard-columns { grid-template-columns: 1fr; }
@@ -1876,6 +1894,7 @@ body {
   .review-language-filter { grid-template-columns: 1fr; gap: 5px; }
   .review-panel { padding: 11px; }
   .review-panel-heading { flex-direction: column; }
+  .review-skill-map { grid-template-columns: 1fr; }
 }
 
 /* Capstone reflection rubric and saved design notes. */

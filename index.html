@@ -300,13 +300,13 @@
       <div class="modal-header-row">
         <div>
           <h2 id="socratic-title"><span>🧠</span> Think Through the Code</h2>
-          <p class="study-library-subtitle">Predict first, write down why, then check your reasoning. Hints arrive one step at a time.</p>
+          <p class="study-library-subtitle">Predict first, write down why, then check your reasoning. Two scenarios cover each skill; due reviews switch to the alternate scenario.</p>
         </div>
         <button class="btn-close-modal" id="btn-close-socratic" aria-label="Close practice">✕</button>
       </div>
       <div class="socratic-progress-row">
-        <strong id="socratic-progress-label">0 of 40 prompts solved</strong>
-        <span id="socratic-filter-count">40 prompts in this view</span>
+        <strong id="socratic-progress-label">0 of 80 prompts solved</strong>
+        <span id="socratic-filter-count">80 prompts in this view</span>
       </div>
       <div class="socratic-filters">
         <label>Language<select id="socratic-language-filter"></select></label>
@@ -347,7 +347,14 @@
           <div id="review-language-mastery" class="review-language-mastery"></div>
         </section>
       </div>
-      <p class="review-storage-note">Your schedule and recall history are saved in this browser. The Review button shows how many prompts are due.</p>
+      <section class="review-panel review-skill-map-panel" aria-labelledby="review-skill-map-heading">
+        <div class="review-panel-heading">
+          <div><h3 id="review-skill-map-heading">Skill map</h3><p>Two question scenarios check each tagged skill. Status comes from your saved recall evidence.</p></div>
+        </div>
+        <p id="review-skill-map-summary" class="review-skill-map-summary" aria-live="polite">Skills will appear after the schedule loads.</p>
+        <div id="review-skill-map" class="review-skill-map" aria-live="polite"></div>
+      </section>
+      <p class="review-storage-note">Your skill schedules and recall history are saved in this browser. The Review button shows how many skills are due.</p>
     </div>
   </div>
 

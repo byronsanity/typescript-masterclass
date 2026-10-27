@@ -283,6 +283,10 @@ class PolyglotApp {
     this.domReviewLanguageMastery = document.getElementById("review-language-mastery");
     this.domReviewSkillMapSummary = document.getElementById("review-skill-map-summary");
     this.domReviewSkillMap = document.getElementById("review-skill-map");
+    this.domReviewCourseMapSearch = document.getElementById("review-course-map-search");
+    this.domReviewCourseMapStatus = document.getElementById("review-course-map-status");
+    this.domReviewCourseMapSummary = document.getElementById("review-course-map-summary");
+    this.domReviewCourseMap = document.getElementById("review-course-map");
 
     // Course diagnostic and personalized next-step recommendations
     this.domBtnOpenDiagnostic = document.getElementById("btn-open-diagnostic");
@@ -304,6 +308,9 @@ class PolyglotApp {
     this.domReviewLanguageFilter.addEventListener("change", () => this.renderReviewDashboard());
     this.domReviewDueList.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domReviewSkillMap.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
+    this.domReviewCourseMap?.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
+    this.domReviewCourseMapSearch?.addEventListener("input", () => this.renderCourseMap());
+    this.domReviewCourseMapStatus?.addEventListener("change", () => this.renderCourseMap());
     this.domModalReview.addEventListener("click", (event) => {
       if (event.target === this.domModalReview) this.closeModals();
     });
@@ -746,6 +753,87 @@ class PolyglotApp {
         <p>${questionCount} short questions sample beginner, intermediate, advanced, and mastery ideas. Try to answer without notes; missed questions become lesson recommendations.</p>
         ${previousNote}
         <button type="button" class="btn-cc primary" data-diagnostic-action="start">Start ${questionCount}-question diagnostic</button>
+        <button type="button" class="btn-cc" data-diagnostic-action="coding">Try hands-on coding checks</button>
+      </section>`;
+  }
+
+  getCodingDiagnosticChallenges(courseId) {
+    const lessons = this.getFlattenedLessons(this.courses[courseId]);
+    const candidates = lessons.map((lesson, lessonIndex) => ({ lesson, lessonIndex }))
+      .filter(({ lesson }) => !lesson.assessmentOnly && !lesson.capstone && Array.isArray(lesson.tasks) && lesson.tasks.length > 0);
+    if (!candidates.length) return [];
+    const levels = ["Beginner", "Intermediate", "Advanced", "Mastery"];
+    const usedIndexes = new Set();
+    return levels.map((level, levelIndex) => {
+      const target = Math.round((levelIndex / Math.max(1, levels.length - 1)) * (candidates.length - 1));
+      let candidateIndex = target;
+      while (usedIndexes.has(candidateIndex) && candidateIndex < candidates.length - 1) candidateIndex += 1;
+      while (usedIndexes.has(candidateIndex) && candidateIndex > 0) candidateIndex -= 1;
+      usedIndexes.add(candidateIndex);
+      const candidate = candidates[candidateIndex];
+      return { ...candidate, level };
+    });
+  }
+
+  getLessonCodingEvidence(lesson, storedEvidence = null) {
+    const savedEvidence = storedEvidence || this.readLocalJSON("cc_coding_evidence", {});
+    const saved = savedEvidence && typeof savedEvidence === "object" && !Array.isArray(savedEvidence) ? savedEvidence : {};
+    const record = saved[lesson.id];
+    const code = localStorage.getItem(`cc_code_${lesson.id}`) ?? lesson.starterCode ?? "";
+    const current = Boolean(record?.fingerprint && record.fingerprint === this.getCodeFingerprint(code));
+    const tasks = Array.isArray(lesson.tasks) ? lesson.tasks : [];
+    const passedTaskIds = current && Array.isArray(record.passedTaskIds) ? record.passedTaskIds : [];
+    const passedTaskCount = tasks.filter((task) => passedTaskIds.includes(task.id)).length;
+    const implemented = tasks.length
+      ? current && Boolean(record.implemented) && passedTaskCount === tasks.length
+      : this.completedLessons.includes(lesson.id);
+    const hasRuntimeChecks = lesson.runnerMode === "native" && Array.isArray(lesson.behavioralTests) && lesson.behavioralTests.length > 0;
+    const tested = !hasRuntimeChecks || (current && Boolean(record?.tested?.passed));
+    return {
+      current,
+      attempted: Boolean(record),
+      stale: Boolean(record && !current),
+      implemented,
+      tested,
+      complete: implemented && tested,
+      passedTaskCount,
+      taskCount: tasks.length,
+      testCount: hasRuntimeChecks ? lesson.behavioralTests.length : 0
+    };
+  }
+
+  renderCodingDiagnostic() {
+    const courseId = this.domDiagnosticLanguageFilter.value || this.currentCourseId;
+    const course = this.courses[courseId];
+    const challenges = this.getCodingDiagnosticChallenges(courseId);
+    if (!challenges.length) {
+      this.domDiagnosticContent.innerHTML = `<section class="diagnostic-welcome"><h3>Hands-on coding check</h3><p>This track has no task-based lessons available for the coding check yet.</p><button type="button" class="btn-cc" data-diagnostic-action="back">Back to study plan</button></section>`;
+      return;
+    }
+    const completed = challenges.filter(({ lesson }) => this.getLessonCodingEvidence(lesson).complete).length;
+    const cards = challenges.map(({ lesson, lessonIndex, level }) => {
+      const evidence = this.getLessonCodingEvidence(lesson);
+      const status = evidence.complete ? "Passed"
+        : evidence.stale ? "Code changed · rerun"
+          : evidence.attempted && evidence.testCount && evidence.passedTaskCount === evidence.taskCount && !evidence.tested ? "Runtime checks need work"
+            : evidence.attempted ? `${evidence.passedTaskCount} / ${evidence.taskCount} task checks`
+              : "Not attempted";
+      const tasks = lesson.tasks.slice(0, 2).map((task) => `<li>${this.escapeHtml(task.text)}</li>`).join("");
+      const extraTaskCount = Math.max(0, lesson.tasks.length - 2);
+      return `<article class="diagnostic-code-card ${evidence.complete ? "passed" : ""}">
+        <div class="diagnostic-recommendation-meta"><span>${this.escapeHtml(level)}</span><span>${this.escapeHtml(lesson.unitTitle)}</span><span>${evidence.testCount ? `${evidence.testCount} runtime checks` : "Code checks"}</span><span>${this.escapeHtml(status)}</span></div>
+        <h4>${this.escapeHtml(lesson.title)}</h4>
+        <ul>${tasks}${extraTaskCount ? `<li>Complete ${extraTaskCount} more course task${extraTaskCount === 1 ? "" : "s"} in the workspace.</li>` : ""}</ul>
+        <p>Open this exercise, write the solution yourself, then run it. ${evidence.testCount ? "The compiler and behavior checks must pass." : "All guided code checks must pass."}</p>
+        <button type="button" class="btn-cc ${evidence.complete ? "" : "primary"}" data-diagnostic-action="coding-lesson" data-course-id="${this.escapeHtml(courseId)}" data-lesson-index="${lessonIndex}">${evidence.complete ? "Review challenge" : "Open challenge"}</button>
+      </article>`;
+    }).join("");
+    this.domDiagnosticContent.innerHTML = `
+      <section class="diagnostic-coding">
+        <div class="diagnostic-coding-heading"><div><h3>${this.escapeHtml(course?.name || "Language track")} coding check</h3><p>These are real course exercises. The workspace uses the course task checks and any configured local runtime checks.</p></div><strong>${completed} / ${challenges.length} passed</strong></div>
+        <p class="diagnostic-storage-note">Open a challenge, make your own solution, and run all checks. Return here to see your saved results. If a language runtime is missing, install it before attempting its runnable checks.</p>
+        <div class="diagnostic-code-grid">${cards}</div>
+        <button type="button" class="btn-cc" data-diagnostic-action="back">Back to study plan</button>
       </section>`;
   }
 
@@ -877,6 +965,13 @@ class PolyglotApp {
     const action = button.dataset.diagnosticAction;
     if (action === "start" || action === "retry") {
       this.startDiagnostic();
+    } else if (action === "coding") {
+      this.renderCodingDiagnostic();
+    } else if (action === "back") {
+      this.renderDiagnosticWelcome();
+    } else if (action === "coding-lesson") {
+      this.closeModals();
+      this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
     } else if (action === "submit") {
       this.submitDiagnostic();
     } else if (action === "lesson") {
@@ -1117,13 +1212,71 @@ class PolyglotApp {
     const testedCount = runnableEvidence.filter((evidence) => evidence.testsPassed).length;
     this.domReviewSkillMapSummary.textContent = `${masteredSkills.length} retained by recall · ${implementedCount} of ${mappedExercises.length} exercises implemented · ${testedCount} of ${runnableEvidence.length} runnable checks passed · ${revisitCount} to revisit`;
     this.domReviewSkillMap.innerHTML = skillStatuses || '<div class="review-dashboard-empty">No tagged skills are available for this filter.</div>';
+    this.renderCourseMap(language);
     this.updateReviewReminder();
+  }
+
+  getCourseLessonMapStatus(lesson, savedEvidence) {
+    if (lesson.assessmentOnly) return this.completedLessons.includes(lesson.id) ? "complete" : "not-started";
+    const evidence = this.getLessonCodingEvidence(lesson, savedEvidence);
+    if (evidence.complete) return "complete";
+    if (evidence.stale) return "stale";
+    if (evidence.attempted || localStorage.getItem(`cc_code_${lesson.id}`) !== null) return "in-progress";
+    if (this.completedLessons.includes(lesson.id)) return "stale";
+    return "not-started";
+  }
+
+  renderCourseMap(language = this.domReviewLanguageFilter?.value || "all") {
+    if (!this.domReviewCourseMap) return;
+    const courses = language === "all" ? Object.values(this.courses) : [this.courses[language]].filter(Boolean);
+    const query = (this.domReviewCourseMapSearch?.value || "").trim().toLowerCase();
+    const statusFilter = this.domReviewCourseMapStatus?.value || "all";
+    const savedEvidence = this.readLocalJSON("cc_coding_evidence", {});
+    let total = 0;
+    let complete = 0;
+    let started = 0;
+    let shown = 0;
+    const courseMarkup = courses.map((course) => {
+      const lessons = this.getFlattenedLessons(course);
+      const lessonRows = lessons.map((lesson, lessonIndex) => {
+        total += 1;
+        const status = this.getCourseLessonMapStatus(lesson, savedEvidence);
+        if (status === "complete") complete += 1;
+        if (status === "in-progress" || status === "stale") started += 1;
+        const searchable = `${course.name} ${lesson.unitTitle} ${lesson.title} ${(lesson.learningTopics || []).join(" ")}`.toLowerCase();
+        if ((query && !searchable.includes(query)) || (statusFilter !== "all" && status !== statusFilter)) return "";
+        shown += 1;
+        const evidence = lesson.assessmentOnly ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
+        const statusLabel = status === "complete" ? (lesson.assessmentOnly ? "Completed" : "Checks passed")
+          : status === "stale" ? "Recheck needed"
+            : status === "in-progress" ? (evidence?.stale ? "Code changed · recheck" : evidence?.testCount && evidence.passedTaskCount === evidence.taskCount && !evidence.tested ? "Runtime checks need work" : `${evidence?.passedTaskCount || 0} / ${evidence?.taskCount || lesson.tasks?.length || 0} task checks`)
+              : "Not started";
+        const className = status === "complete" ? "complete" : status === "stale" ? "stale" : status === "in-progress" ? "in-progress" : "not-started";
+        return `<article class="course-map-lesson ${className}">
+          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`}</small></div>
+          <strong>${this.escapeHtml(statusLabel)}</strong>
+          <button type="button" class="btn-cc" data-review-action="map-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">Open</button>
+        </article>`;
+      }).join("");
+      if (!lessonRows) return "";
+      const courseLessonCount = lessons.length;
+      return `<details class="course-map-course" ${query || language !== "all" ? "open" : ""}><summary><strong>${this.escapeHtml(course.name)}</strong><span>${courseLessonCount} lessons</span></summary><div class="course-map-lessons">${lessonRows}</div></details>`;
+    }).join("");
+    if (this.domReviewCourseMapSummary) {
+      this.domReviewCourseMapSummary.textContent = `${total} lessons across ${courses.length} language track${courses.length === 1 ? "" : "s"} · ${complete} completed · ${started} with coding work · ${shown} shown`;
+    }
+    this.domReviewCourseMap.innerHTML = courseMarkup || '<div class="review-dashboard-empty">No lessons match these filters.</div>';
   }
 
   handleReviewDashboardClick(event) {
     const button = event.target.closest("[data-review-action]");
     if (!button) return;
     const action = button.dataset.reviewAction;
+    if (action === "map-lesson") {
+      this.closeModals();
+      this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
+      return;
+    }
     const question = SOCRATIC_PRACTICE.find((item) => item.id === button.dataset.questionId);
     if (action === "practice") {
       this.closeModals();

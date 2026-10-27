@@ -1864,6 +1864,7 @@ body {
 .review-storage-note { margin: 12px 0 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
 .review-schedule-note { margin: 8px 0 0 !important; color: var(--accent-cyan) !important; font-size: 11px; }
 .review-skill-map-panel { margin-top: 12px; }
+.review-course-map-panel { margin-top: 12px; }
 .review-skill-map-summary { margin: 0 0 11px; color: var(--text-secondary); font-size: 11px; font-weight: 700; line-height: 1.5; }
 .review-skill-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .review-skill-card { min-width: 0; padding: 11px; border: 1px solid var(--border-subtle); border-left: 3px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
@@ -1887,6 +1888,27 @@ body {
 .review-skill-variants { display: flex; flex-wrap: wrap; gap: 5px; }
 .review-skill-variants span { padding: 3px 6px; border: 1px solid var(--border-subtle); border-radius: 999px; color: var(--text-muted); font-size: 9px; }
 .review-skill-variants span.seen { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+.course-map-filters { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(180px, .6fr); gap: 9px; margin-bottom: 10px; }
+.course-map-filters label { display: grid; gap: 5px; color: var(--text-muted); font-size: 10px; font-weight: 700; }
+.course-map-filters input,
+.course-map-filters select { width: 100%; min-width: 0; padding: 8px 9px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-pane-editor); color: var(--text-primary); font: inherit; }
+.course-map-course { margin-bottom: 7px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
+.course-map-course > summary { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; color: var(--text-primary); cursor: pointer; list-style-position: inside; }
+.course-map-course > summary strong { font-size: 11px; }
+.course-map-course > summary span { color: var(--text-muted); font-size: 10px; }
+.course-map-lessons { display: grid; gap: 5px; padding: 0 7px 7px; }
+.course-map-lesson { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 9px; padding: 8px; border: 1px solid var(--border-subtle); border-left: 3px solid var(--border-color); border-radius: 6px; background: var(--bg-card); }
+.course-map-lesson.complete { border-left-color: var(--accent-green); }
+.course-map-lesson.in-progress { border-left-color: var(--accent-cyan); }
+.course-map-lesson.stale { border-left-color: var(--accent-yellow); }
+.course-map-lesson > div { min-width: 0; }
+.course-map-lesson > div > span { display: block; margin-bottom: 2px; color: var(--text-muted); font-size: 8px; }
+.course-map-lesson h5 { margin: 0; color: var(--text-primary); font-size: 10px; line-height: 1.4; }
+.course-map-lesson small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 8px; }
+.course-map-lesson > strong { color: var(--text-secondary); font-size: 9px; text-align: right; }
+.course-map-lesson.complete > strong { color: var(--accent-green); }
+.course-map-lesson.stale > strong { color: var(--accent-yellow); }
+.course-map-lesson .btn-cc { padding: 5px 8px; font-size: 9px; }
 
 @media (max-width: 760px) {
   .review-dashboard-columns { grid-template-columns: 1fr; }
@@ -1901,6 +1923,10 @@ body {
   .review-panel { padding: 11px; }
   .review-panel-heading { flex-direction: column; }
   .review-skill-map { grid-template-columns: 1fr; }
+  .course-map-filters { grid-template-columns: 1fr; }
+  .course-map-lesson { grid-template-columns: minmax(0, 1fr) auto; }
+  .course-map-lesson > strong { grid-column: 1; grid-row: 2; text-align: left; }
+  .course-map-lesson .btn-cc { grid-column: 2; grid-row: 1 / span 2; }
 }
 
 /* Behavior check feedback and course placement diagnostic. */
@@ -2009,12 +2035,27 @@ body {
 .diagnostic-recommendation p { margin: 0 0 8px; color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
 .diagnostic-recommendation .btn-cc { padding: 6px 9px; font-size: 10px; }
 .diagnostic-storage-note { margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
+.diagnostic-welcome > .btn-cc { margin: 4px 6px 0 0; }
+.diagnostic-coding { display: grid; gap: 12px; }
+.diagnostic-coding-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-card); }
+.diagnostic-coding-heading h3 { margin: 0; color: var(--text-primary); font-size: 15px; }
+.diagnostic-coding-heading p { margin: 5px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
+.diagnostic-coding-heading > strong { flex: 0 0 auto; color: var(--accent-cyan); font-size: 13px; }
+.diagnostic-code-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.diagnostic-code-card { min-width: 0; padding: 12px; border: 1px solid var(--border-subtle); border-left: 3px solid var(--accent-yellow); border-radius: var(--radius-sm); background: var(--bg-card); }
+.diagnostic-code-card.passed { border-left-color: var(--accent-green); }
+.diagnostic-code-card h4 { margin: 6px 0; color: var(--text-primary); font-size: 12px; }
+.diagnostic-code-card ul { margin: 7px 0; padding-left: 17px; color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
+.diagnostic-code-card p { margin: 7px 0 9px; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
+.diagnostic-code-card .btn-cc { padding: 6px 9px; font-size: 10px; }
 
 @media (max-width: 560px) {
   .diagnostic-modal-box { max-height: 94vh; padding: 16px; }
   .diagnostic-welcome,
   .diagnostic-question { padding: 10px; }
   .diagnostic-score { align-items: center; }
+  .diagnostic-coding-heading { flex-direction: column; }
+  .diagnostic-code-grid { grid-template-columns: 1fr; }
 }
 
 /* Capstone reflection rubric and saved design notes. */

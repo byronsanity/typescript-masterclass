@@ -2,7 +2,7 @@
 
 The project also includes a 45-topic cross-language Study Library for problem solving, tools, data structures and algorithms, programming styles, testing, debugging, networks, security, architecture, performance, and software delivery. Each topic has a plain-language explanation, key vocabulary, a worked example, a practice prompt, and a stretch challenge. Its algorithms path progresses from complexity and recursion through search, trees, graphs, and design strategies.
 
-An interactive, browser-based course for learning programming by reading, predicting, writing, running, and explaining code. All ten tracks start from zero and build through foundations, core skills, advanced practice, mastery projects, and dedicated mastery and professional-practice stages. The course includes 283 instructional lessons, 60 stage reviews, 1,016 guided exercise checks, 20 multi-skill capstones, and a 45-topic cross-language Study Library.
+An interactive, browser-based course for learning programming by reading, predicting, writing, running, and explaining code. All ten tracks start from zero and build through foundations, core skills, advanced practice, mastery projects, and dedicated mastery and professional-practice stages. The course includes 283 instructional lessons, 60 stage reviews, 1,016 guided exercise checks, 20 multi-skill capstones, a 45-topic cross-language Study Library, and 40 Socratic practice prompts across ten languages.
 
 - **TypeScript** — programming foundations, type modeling, narrowing, generics, type-level programming, project tooling, runtime validation, and API design.
 - **Python 3** — syntax, collections, functions, errors, files, modules, testing, iteration, typing, async I/O, performance, and secure coding.
@@ -19,6 +19,8 @@ The final project lessons combine several skills into one task. Projects include
 
 Each track includes specialist mastery lessons, a portfolio project, an independent stage review, and a language-specific debugging practicum that begins with a deliberately broken program. Portfolio lessons run three acceptance cases covering valid behavior, boundaries, and rejection/failure behavior when the toolchain is installed. The projects also include a 12-point self-review rubric for correctness, tests, reliability/security, and delivery. The projects are a TypeScript workflow engine, Python ingestion pipeline, SQL booking ledger, Rust job runtime, Go aggregation API, JavaScript offline search workspace, Java report service, PHP payment workflow, C++ event-processing library, and C# streaming importer.
 
+The **Practice** button opens a Socratic drill for every language. Each track has a beginner, intermediate, advanced, and mastery prompt spanning output prediction, debugging, and design choices. Learners write a short reason before checking an answer, receive feedback tied to the selected misconception, reveal hints one at a time, and jump to the related course lesson. Solved prompts and written reasoning are saved in that browser. After completing a portfolio capstone, learners can explain key decisions and failure evidence, assess all four dimensions of the existing 12-point rubric, and save a next-step reflection. The score only counts as meeting the target when it reaches 10 with nonzero correctness and testing evidence.
+
 ## How to study
 
 1. Start at **Start here: how programs work** in any track; no coding experience is assumed.
@@ -26,6 +28,7 @@ Each track includes specialist mastery lessons, a portfolio project, an independ
 3. Complete the starter exercise yourself. Open hints only when you need them.
 4. Run the lesson, examine the feedback, and explain the choices you made in your own words.
 5. Change an input or add a test case. Then try the same idea in a small project of your own.
+6. Use **Practice** to predict behavior and explain your reasoning before checking. Open the linked lesson if a question exposes a gap.
 
 Use an AI assistant as a tutor: ask it to explain an error, give one hint at a time, or ask you questions about your approach. Try not to accept a complete solution before you have made an attempt.
 
@@ -72,6 +75,7 @@ The course list, syllabus, lesson navigation, and completion progress are genera
 - `portfolio-verification.js` attaches runnable acceptance cases and a 12-point mastery rubric to each portfolio capstone.
 - `debugging-curriculum.js` adds an intentionally broken program and regression-focused debugging practicum to every language track.
 - `professional-practice-content.js` adds hands-on Git collaboration, CI, deployment, rollback, and incident-response topics to the Study Library.
+- `socratic-practice-content.js` contains the 40 language-specific prediction, debugging, and design prompts used by Practice.
 - `.github/workflows/quality.yml` checks JavaScript syntax and runs the TypeScript exercise typecheck on GitHub Actions.
 
 ## TypeScript reference files

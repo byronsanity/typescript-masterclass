@@ -18,6 +18,9 @@ class PolyglotApp {
     this.soundEnabled = localStorage.getItem("cc_sound") !== "false";
     this.theme = localStorage.getItem("cc_theme") || "dark";
     this.runtimeInventory = null;
+    this.socraticCurrentId = null;
+    this.socraticSelectedIndex = null;
+    this.socraticHintLevel = 0;
 
     // Audio setup
     this.audioCtx = null;
@@ -188,6 +191,7 @@ class PolyglotApp {
     this.domLogoHomeBtn = document.getElementById("logo-home-btn");
     this.domBtnOpenSyllabus = document.getElementById("btn-open-syllabus");
     this.domBtnOpenCheatsheet = document.getElementById("btn-open-cheatsheet");
+    this.domBtnOpenSocratic = document.getElementById("btn-open-socratic");
     this.domSoundToggleBtn = document.getElementById("sound-toggle-btn");
     this.domSoundIcon = document.getElementById("sound-icon");
     this.domThemeToggleBtn = document.getElementById("theme-toggle-btn");
@@ -253,6 +257,16 @@ class PolyglotApp {
     this.domTranscriptGpaDisplay = document.getElementById("transcript-gpa-display");
     this.domTranscriptHonorsDisplay = document.getElementById("transcript-honors-display");
     this.domTranscriptCoursesBody = document.getElementById("transcript-courses-body");
+
+    // Socratic practice
+    this.domModalSocratic = document.getElementById("modal-socratic");
+    this.domBtnCloseSocratic = document.getElementById("btn-close-socratic");
+    this.domSocraticLanguageFilter = document.getElementById("socratic-language-filter");
+    this.domSocraticLevelFilter = document.getElementById("socratic-level-filter");
+    this.domSocraticTypeFilter = document.getElementById("socratic-type-filter");
+    this.domSocraticQuestionCard = document.getElementById("socratic-question-card");
+    this.domSocraticProgressLabel = document.getElementById("socratic-progress-label");
+    this.domSocraticFilterCount = document.getElementById("socratic-filter-count");
   }
 
   bindEvents() {
@@ -261,6 +275,18 @@ class PolyglotApp {
     this.domLogoHomeBtn.addEventListener("click", () => this.openCoursesModal());
     this.domBtnOpenSyllabus.addEventListener("click", () => this.openSyllabusModal());
     this.domBtnOpenCheatsheet.addEventListener("click", () => this.openCheatsheetModal());
+    this.domBtnOpenSocratic.addEventListener("click", () => this.openSocraticModal());
+    this.domBtnCloseSocratic.addEventListener("click", () => this.closeModals());
+    this.domSocraticLanguageFilter.addEventListener("change", () => this.resetSocraticQuestion());
+    this.domSocraticLevelFilter.addEventListener("change", () => this.resetSocraticQuestion());
+    this.domSocraticTypeFilter.addEventListener("change", () => this.resetSocraticQuestion());
+    this.domModalSocratic.addEventListener("click", (event) => {
+      if (event.target === this.domModalSocratic) this.closeModals();
+    });
+    this.domSocraticQuestionCard.addEventListener("click", (event) => this.handleSocraticClick(event));
+    this.domSocraticQuestionCard.addEventListener("input", (event) => this.handleSocraticInput(event));
+    this.domLessonSuccessBanner.addEventListener("input", (event) => this.handleCapstoneReflectionInput(event));
+    this.domLessonSuccessBanner.addEventListener("change", (event) => this.handleCapstoneReflectionInput(event));
     if (this.domGpaHudPill) {
       this.domGpaHudPill.addEventListener("click", () => this.openTranscriptModal());
     }
@@ -430,6 +456,9 @@ class PolyglotApp {
     const bannerDescription = this.domLessonSuccessBanner.querySelector("div:nth-child(3)");
     if (bannerHeading) bannerHeading.textContent = "Exercise Complete!";
     if (bannerDescription) bannerDescription.textContent = "All tasks successfully validated. Ready for the next lesson!";
+    const isCompleted = this.completedLessons.includes(lesson.id);
+    this.renderCapstoneReflection(lesson, isCompleted);
+    if (isCompleted) this.domLessonSuccessBanner.classList.add("visible");
 
     // Editor tab & command
     this.domEditorFilename.textContent = lesson.filename || "main.ts";
@@ -452,7 +481,6 @@ class PolyglotApp {
     this.domBtnNavPrev.disabled = this.currentLessonIndex === 0;
     this.domBtnNavPrev.style.opacity = this.currentLessonIndex === 0 ? "0.4" : "1";
 
-    const isCompleted = this.completedLessons.includes(lesson.id);
     if (isCompleted) {
       this.domBtnNavNext.classList.add("ready");
     } else {
@@ -495,6 +523,266 @@ class PolyglotApp {
     return String(value).replace(/[&<>"']/g, char => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
     })[char]);
+  }
+
+  readLocalJSON(key, fallback) {
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? fallback : JSON.parse(value);
+    } catch {
+      return fallback;
+    }
+  }
+
+  getSocraticSolved() {
+    return this.readLocalJSON("cc_socratic_solved", {});
+  }
+
+  getSocraticNotes() {
+    return this.readLocalJSON("cc_socratic_notes", {});
+  }
+
+  openSocraticModal() {
+    this.domSocraticLanguageFilter.innerHTML = "";
+    const allLanguages = document.createElement("option");
+    allLanguages.value = "all";
+    allLanguages.textContent = "All languages";
+    this.domSocraticLanguageFilter.appendChild(allLanguages);
+    Object.values(this.courses).forEach((course) => {
+      const option = document.createElement("option");
+      option.value = course.id;
+      option.textContent = course.name;
+      this.domSocraticLanguageFilter.appendChild(option);
+    });
+    this.domSocraticLanguageFilter.value = this.currentCourseId;
+    this.domModalSocratic.classList.add("active");
+    this.domModalSocratic.setAttribute("aria-hidden", "false");
+    this.resetSocraticQuestion();
+  }
+
+  getFilteredSocraticQuestions() {
+    const language = this.domSocraticLanguageFilter.value;
+    const level = this.domSocraticLevelFilter.value;
+    const type = this.domSocraticTypeFilter.value;
+    const levelOrder = { Beginner: 0, Intermediate: 1, Advanced: 2, Mastery: 3 };
+    return SOCRATIC_PRACTICE.filter((question) =>
+      (language === "all" || question.course === language) &&
+      (level === "all" || question.level === level) &&
+      (type === "all" || question.type === type)
+    ).sort((left, right) => levelOrder[left.level] - levelOrder[right.level]);
+  }
+
+  resetSocraticQuestion() {
+    this.socraticCurrentId = null;
+    this.socraticSelectedIndex = null;
+    this.socraticHintLevel = 0;
+    this.renderSocraticPractice();
+  }
+
+  renderSocraticPractice() {
+    const questions = this.getFilteredSocraticQuestions();
+    const solved = this.getSocraticSolved();
+    const solvedCount = Object.keys(solved).filter((id) => solved[id]?.solved).length;
+    this.domSocraticProgressLabel.textContent = `${solvedCount} of ${SOCRATIC_PRACTICE.length} prompts solved`;
+    this.domSocraticFilterCount.textContent = `${questions.length} prompt${questions.length === 1 ? "" : "s"} in this view`;
+    if (!questions.length) {
+      this.domSocraticQuestionCard.innerHTML = `<div class="socratic-empty"><strong>No prompts match these filters.</strong><span>Try another level or practice type.</span></div>`;
+      return;
+    }
+
+    let question = questions.find((item) => item.id === this.socraticCurrentId);
+    if (!question) {
+      question = questions.find((item) => !solved[item.id]?.solved) || questions[0];
+      this.socraticCurrentId = question.id;
+      this.socraticSelectedIndex = null;
+      this.socraticHintLevel = 0;
+    }
+    const priorAnswer = solved[question.id]?.solved ? solved[question.id] : null;
+    const notes = this.getSocraticNotes();
+    const reasoning = notes[question.id] || "";
+    const typeLabel = { prediction: "Predict output", debugging: "Find the bug", design: "Choose a design" }[question.type] || "Practice";
+    const choices = question.choices.map((choice, index) => {
+      const isSelected = priorAnswer ? index === priorAnswer.answer : index === this.socraticSelectedIndex;
+      const isCorrect = priorAnswer && index === question.answer;
+      return `<button type="button" class="socratic-choice ${isSelected ? "selected" : ""} ${isCorrect ? "correct" : ""}" data-socratic-action="select" data-choice-index="${index}" aria-pressed="${Boolean(isSelected)}" ${priorAnswer ? "disabled" : ""}><span class="socratic-choice-letter">${String.fromCharCode(65 + index)}</span><span>${this.escapeHtml(choice)}</span></button>`;
+    }).join("");
+
+    let resultPanel = "";
+    if (priorAnswer) {
+      resultPanel = `<div class="socratic-feedback correct" role="status"><strong>Reason it through:</strong> ${this.escapeHtml(question.explanation)}<p>You solved this prompt earlier. Revisit the linked lesson to deepen the idea or choose another challenge.</p></div>
+        <div class="socratic-result-actions"><button type="button" class="btn-cc" data-socratic-action="lesson">Review related lesson</button><button type="button" class="btn-cc primary" data-socratic-action="next">Next prompt</button></div>`;
+    } else {
+      const visibleHint = question.hints.slice(0, this.socraticHintLevel);
+      const hintMarkup = visibleHint.length ? `<div class="socratic-hints" aria-live="polite">${visibleHint.map((hint, index) => `<p><strong>Hint ${index + 1}:</strong> ${this.escapeHtml(hint)}</p>`).join("")}</div>` : "";
+      resultPanel = `<div class="socratic-feedback" id="socratic-feedback" role="status">Choose the answer that best matches your reasoning. A wrong answer is a chance to inspect the idea, not a penalty.</div>
+        ${hintMarkup}
+        <div class="socratic-result-actions"><button type="button" class="btn-cc" data-socratic-action="hint" ${this.socraticHintLevel >= question.hints.length ? "disabled" : ""}>${this.socraticHintLevel ? "Show next hint" : "Give me a hint"}</button><button type="button" class="btn-cc primary" data-socratic-action="check" ${this.socraticSelectedIndex === null || reasoning.trim().length < 8 ? "disabled" : ""}>Check my reasoning</button></div>
+        <p class="socratic-input-note">Write a short reason (at least 8 characters) and select an answer before checking.</p>`;
+    }
+
+    this.domSocraticQuestionCard.innerHTML = `
+      <div class="socratic-question-meta"><span>${this.escapeHtml(this.courses[question.course]?.name || question.course)}</span><span>${this.escapeHtml(question.level)}</span><span>${this.escapeHtml(typeLabel)}</span></div>
+      <h3>${this.escapeHtml(question.title)}</h3>
+      <p class="socratic-topic">${this.escapeHtml(question.topic)}</p>
+      <p class="socratic-prompt">${this.escapeHtml(question.prompt)}</p>
+      ${question.code ? `<pre class="socratic-code"><code>${this.escapeHtml(question.code)}</code></pre>` : ""}
+      <label class="socratic-reason-label" for="socratic-reasoning">Your reasoning</label>
+      <textarea id="socratic-reasoning" class="socratic-reasoning" data-socratic-reasoning="true" rows="3" placeholder="I predict... because...">${this.escapeHtml(reasoning)}</textarea>
+      <div class="socratic-choices" role="group" aria-label="Choose an answer">${choices}</div>
+      ${resultPanel}`;
+  }
+
+  handleSocraticInput(event) {
+    if (!event.target.matches("[data-socratic-reasoning]")) return;
+    const notes = this.getSocraticNotes();
+    notes[this.socraticCurrentId] = event.target.value;
+    localStorage.setItem("cc_socratic_notes", JSON.stringify(notes));
+    const checkButton = this.domSocraticQuestionCard.querySelector('[data-socratic-action="check"]');
+    if (checkButton) checkButton.disabled = this.socraticSelectedIndex === null || event.target.value.trim().length < 8;
+  }
+
+  handleSocraticClick(event) {
+    const button = event.target.closest("[data-socratic-action]");
+    if (!button || button.disabled) return;
+    const action = button.dataset.socraticAction;
+    const questions = this.getFilteredSocraticQuestions();
+    const question = questions.find((item) => item.id === this.socraticCurrentId);
+    if (!question) return;
+
+    if (action === "select") {
+      this.socraticSelectedIndex = Number(button.dataset.choiceIndex);
+      this.domSocraticQuestionCard.querySelectorAll('[data-socratic-action="select"]').forEach((choice) => {
+        const selected = Number(choice.dataset.choiceIndex) === this.socraticSelectedIndex;
+        choice.classList.toggle("selected", selected);
+        choice.setAttribute("aria-pressed", String(selected));
+      });
+      const reasoning = this.domSocraticQuestionCard.querySelector("[data-socratic-reasoning]")?.value || "";
+      const checkButton = this.domSocraticQuestionCard.querySelector('[data-socratic-action="check"]');
+      if (checkButton) checkButton.disabled = reasoning.trim().length < 8;
+      return;
+    }
+
+    if (action === "hint") {
+      this.socraticHintLevel = Math.min(question.hints.length, this.socraticHintLevel + 1);
+      this.renderSocraticPractice();
+      return;
+    }
+
+    if (action === "check") {
+      if (this.socraticSelectedIndex === null) return;
+      const reasoning = this.domSocraticQuestionCard.querySelector("[data-socratic-reasoning]")?.value.trim() || "";
+      if (reasoning.length < 8) {
+        const feedback = document.getElementById("socratic-feedback");
+        if (feedback) feedback.textContent = "First, write one short sentence about what you expect and why.";
+        return;
+      }
+      const solved = this.getSocraticSolved();
+      if (this.socraticSelectedIndex === question.answer) {
+        solved[question.id] = { solved: true, answer: this.socraticSelectedIndex, completedAt: new Date().toISOString() };
+        localStorage.setItem("cc_socratic_solved", JSON.stringify(solved));
+        this.playSound("task_pass");
+        this.renderSocraticPractice();
+      } else {
+        const feedback = document.getElementById("socratic-feedback");
+        const why = question.whyWrong[this.socraticSelectedIndex] || "Check the code's behavior and compare it with the requirement.";
+        if (feedback) {
+          feedback.classList.add("incorrect");
+          feedback.innerHTML = `<strong>Not quite yet.</strong> ${this.escapeHtml(why)} <span>Adjust your reasoning and try again, or reveal a hint.</span>`;
+        }
+        const actions = this.domSocraticQuestionCard.querySelector(".socratic-result-actions");
+        if (actions && !actions.querySelector('[data-socratic-action="lesson"]')) {
+          const lessonButton = document.createElement("button");
+          lessonButton.type = "button";
+          lessonButton.className = "btn-cc";
+          lessonButton.dataset.socraticAction = "lesson";
+          lessonButton.textContent = "Review related lesson";
+          actions.prepend(lessonButton);
+        }
+      }
+      return;
+    }
+
+    if (action === "next") {
+      const currentIndex = questions.findIndex((item) => item.id === question.id);
+      const next = questions.slice(currentIndex + 1).concat(questions.slice(0, currentIndex + 1)).find((item) => !this.getSocraticSolved()[item.id]?.solved) || questions[(currentIndex + 1) % questions.length];
+      this.socraticCurrentId = next.id;
+      this.socraticSelectedIndex = null;
+      this.socraticHintLevel = 0;
+      this.renderSocraticPractice();
+      return;
+    }
+
+    if (action === "lesson") {
+      const course = this.courses[question.course];
+      const lessons = this.getFlattenedLessons(course);
+      const query = question.lessonQuery.toLowerCase();
+      let lessonIndex = lessons.findIndex((lesson) => lesson.title.toLowerCase().includes(query));
+      if (lessonIndex < 0) lessonIndex = lessons.findIndex((lesson) => (lesson.learningTopics || []).some((topic) => topic.toLowerCase().includes(query)));
+      if (lessonIndex < 0) lessonIndex = 0;
+      this.closeModals();
+      this.loadCourse(question.course, lessonIndex);
+    }
+  }
+
+  renderCapstoneReflection(lesson, isCompleted) {
+    const panel = document.getElementById("capstone-reflection");
+    if (!panel) return;
+    if (!lesson.capstone || !isCompleted) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+      return;
+    }
+
+    const saved = this.readLocalJSON(`cc_capstone_reflection_${lesson.id}`, {});
+    const dimensions = [
+      ["correctness", "Correctness and boundaries", "Core behavior, validation, authorization or type boundaries, and invalid inputs."],
+      ["tests", "Tests and diagnosis", "Success, boundary, and failure tests; explain how to reproduce a failure."],
+      ["reliability", "Reliability and security", "Resource limits, cancellation, persistence, privacy, and recovery."],
+      ["delivery", "Delivery and communication", "Setup, sample use, design trade-offs, CI, deployment, and recovery notes."]
+    ];
+    const reflectionPrompts = [
+      ["decision", "Which design decision mattered most? What alternatives did you consider?"],
+      ["failure", "Which boundary or failure case did you test, and what evidence shows it works?"],
+      ["next", "What limitation remains, and what would you improve before real users depend on it?"]
+    ];
+    panel.hidden = false;
+    panel.innerHTML = `<div class="capstone-reflection-heading"><strong>Explain and review your capstone</strong><span>Saved automatically in this browser</span></div>
+      <p class="capstone-reflection-intro">Use evidence from your project. Be specific about what you built and what you would improve next.</p>
+      <div class="capstone-score-grid">${dimensions.map(([key, title, description]) => `<label class="capstone-score-item"><span><strong>${title}</strong><small>${description}</small></span><select class="capstone-reflection-control" data-reflection-key="score_${key}" aria-label="Score ${title}"><option value="">Choose 0–3</option><option value="0">0 · Missing</option><option value="1">1 · Happy path</option><option value="2">2 · Edge cases</option><option value="3">3 · Tested and resilient</option></select></label>`).join("")}</div>
+      <div class="capstone-reflection-prompts">${reflectionPrompts.map(([key, prompt]) => `<label>${prompt}<textarea class="capstone-reflection-control" data-reflection-key="${key}" rows="3" placeholder="Write what you did, the evidence, and what you learned.">${this.escapeHtml(saved[key] || "")}</textarea></label>`).join("")}</div>
+      <div class="capstone-reflection-summary" id="capstone-reflection-summary" role="status"></div>`;
+    panel.querySelectorAll("[data-reflection-key]").forEach((control) => {
+      const key = control.dataset.reflectionKey;
+      if (key.startsWith("score_")) control.value = saved[key] ?? "";
+    });
+    this.updateCapstoneReflectionSummary(panel, saved);
+  }
+
+  handleCapstoneReflectionInput(event) {
+    const control = event.target.closest("[data-reflection-key]");
+    if (!control) return;
+    const lesson = this.getCurrentLesson();
+    if (!lesson.capstone) return;
+    const key = `cc_capstone_reflection_${lesson.id}`;
+    const saved = this.readLocalJSON(key, {});
+    saved[control.dataset.reflectionKey] = control.value;
+    localStorage.setItem(key, JSON.stringify(saved));
+    this.updateCapstoneReflectionSummary(document.getElementById("capstone-reflection"), saved);
+  }
+
+  updateCapstoneReflectionSummary(panel, saved) {
+    const summary = panel?.querySelector("#capstone-reflection-summary");
+    if (!summary) return;
+    const keys = ["score_correctness", "score_tests", "score_reliability", "score_delivery"];
+    const scored = keys.filter((key) => saved[key] !== undefined && saved[key] !== "");
+    const total = scored.reduce((sum, key) => sum + Number(saved[key]), 0);
+    const criticalEvidence = Number(saved.score_correctness) > 0 && Number(saved.score_tests) > 0;
+    const complete = scored.length === keys.length;
+    const targetMet = complete && total >= 10 && criticalEvidence;
+    summary.textContent = complete
+      ? `Self-review: ${total} / 12 points. ${targetMet ? "Mastery target met; keep your repository evidence and peer review with the project." : "Add evidence until you reach 10 points, with nonzero correctness and testing scores."}`
+      : `Self-review: ${total} / 12 points · ${scored.length} of 4 dimensions scored. Rate each dimension against evidence in your project.`;
+    summary.classList.toggle("meets-target", targetMet);
   }
 
   renderAssessment(lesson) {
@@ -771,6 +1059,7 @@ class PolyglotApp {
       if (heading) heading.textContent = "Knowledge Check Passed!";
       if (description) description.textContent = "You reviewed the key ideas for this stage. Continue when you are ready.";
     }
+    this.renderCapstoneReflection(lesson, true);
     this.domLessonSuccessBanner.classList.add("visible");
     this.domBtnNavNext.classList.add("ready");
     this.updateProgressBar();
@@ -1230,6 +1519,10 @@ class PolyglotApp {
     this.domModalCourses.classList.remove("active");
     this.domModalSyllabus.classList.remove("active");
     this.domModalCheatsheet.classList.remove("active");
+    if (this.domModalSocratic) {
+      this.domModalSocratic.classList.remove("active");
+      this.domModalSocratic.setAttribute("aria-hidden", "true");
+    }
     if (this.domModalTranscript) this.domModalTranscript.classList.remove("active");
   }
 }

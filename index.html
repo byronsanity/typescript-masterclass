@@ -58,6 +58,11 @@
         <span>Study Library</span>
       </button>
 
+      <button class="btn-cc" id="btn-open-socratic" title="Practice predicting, debugging, and explaining code">
+        <span>🧠</span>
+        <span>Practice</span>
+      </button>
+
       <button class="btn-cc" id="sound-toggle-btn" title="Toggle Sound FX">
         <span id="sound-icon">🔊</span>
       </button>
@@ -117,6 +122,7 @@
           <div style="font-size: 24px; margin-bottom: 6px;">🎉</div>
           <div style="font-weight: 800; font-size: 16px; color: var(--accent-green); margin-bottom: 4px;">Exercise Complete!</div>
           <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">All tasks successfully validated. Ready for the next lesson!</div>
+          <div class="capstone-reflection" id="capstone-reflection" hidden></div>
           <button class="btn-cc primary" id="btn-banner-next">Continue to Next Exercise ▶</button>
         </div>
       </div>
@@ -282,6 +288,29 @@
     </div>
   </div>
 
+  <!-- MODAL: SOCRATIC PRACTICE -->
+  <div class="cc-modal" id="modal-socratic" aria-labelledby="socratic-title" aria-hidden="true">
+    <div class="cc-modal-box socratic-modal-box" role="dialog" aria-modal="true">
+      <div class="modal-header-row">
+        <div>
+          <h2 id="socratic-title"><span>🧠</span> Think Through the Code</h2>
+          <p class="study-library-subtitle">Predict first, write down why, then check your reasoning. Hints arrive one step at a time.</p>
+        </div>
+        <button class="btn-close-modal" id="btn-close-socratic" aria-label="Close practice">✕</button>
+      </div>
+      <div class="socratic-progress-row">
+        <strong id="socratic-progress-label">0 of 40 prompts solved</strong>
+        <span id="socratic-filter-count">40 prompts in this view</span>
+      </div>
+      <div class="socratic-filters">
+        <label>Language<select id="socratic-language-filter"></select></label>
+        <label>Level<select id="socratic-level-filter"><option value="all">All levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Mastery</option></select></label>
+        <label>Practice<select id="socratic-type-filter"><option value="all">All practice</option><option value="prediction">Predict output</option><option value="debugging">Find the bug</option><option value="design">Choose a design</option></select></label>
+      </div>
+      <div id="socratic-question-card" class="socratic-question-card" aria-live="polite"></div>
+    </div>
+  </div>
+
   <!-- MODAL: PERSONAL LEARNING RECORD -->
   <div class="cc-modal" id="modal-transcript">
     <div class="cc-modal-box">
@@ -352,5 +381,6 @@
   <script src="study-library-content.js"></script>
   <script src="professional-practice-content.js"></script>
   <script src="study-library.js"></script>
+  <script src="socratic-practice-content.js"></script>
 </body>
 </html>

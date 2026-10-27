@@ -19,7 +19,11 @@ The final project lessons combine several skills into one task. Projects include
 
 Each track includes specialist mastery lessons, a portfolio project, an independent stage review, and a language-specific debugging practicum that begins with a deliberately broken program. Portfolio lessons run three acceptance cases covering valid behavior, boundaries, and rejection/failure behavior when the toolchain is installed. The projects also include a 12-point self-review rubric for correctness, tests, reliability/security, and delivery. The projects are a TypeScript workflow engine, Python ingestion pipeline, SQL booking ledger, Rust job runtime, Go aggregation API, JavaScript offline search workspace, Java report service, PHP payment workflow, C++ event-processing library, and C# streaming importer.
 
-The **Practice** button opens a Socratic drill for every language. Each track has a beginner, intermediate, advanced, and mastery prompt spanning output prediction, debugging, and design choices. Learners write a short reason before checking an answer, receive feedback tied to the selected misconception, reveal hints one at a time, and jump to the related course lesson. After attempting a prediction, they can run its complete example with the local language toolchain and compare their answer with the expected and actual output. Solved prompts and written reasoning are saved in that browser. After completing a portfolio capstone, learners can explain key decisions and failure evidence, assess all four dimensions of the existing 12-point rubric, and save a next-step reflection. The score only counts as meeting the target when it reaches 10 with nonzero correctness and testing evidence.
+The **Practice** button opens a Socratic drill for every language. Each track has a beginner, intermediate, advanced, and mastery prompt spanning output prediction, debugging, and design choices. Learners write a short reason before checking an answer, receive feedback tied to the selected misconception, reveal hints one at a time, and jump to the related course lesson. After attempting a prediction, they can run its complete example with the local language toolchain and compare their answer with the expected and actual output. Solved prompts and written reasoning are saved in that browser.
+
+The **Review** button adds a spaced-recall schedule to those prompts. A first correct answer comes back after one day; later successful recalls extend the interval through 3, 7, 14, 30, 60, 90, 180, and 365 days. A missed answer resets the concept and schedules another try the next day. The dashboard shows due prompts, upcoming reviews, a per-language retention view, lesson links, and a one-day snooze. Mastery means reaching a 14-day interval. Previously solved prompts receive an initial one-day review when the schedule is first opened. The due count stays on the header button, and the schedule is saved in local browser storage; no account or notification permission is needed.
+
+After completing a portfolio capstone, learners can explain key decisions and failure evidence, assess all four dimensions of the existing 12-point rubric, and save a next-step reflection. The score only counts as meeting the target when it reaches 10 with nonzero correctness and testing evidence.
 
 ## How to study
 
@@ -29,6 +33,7 @@ The **Practice** button opens a Socratic drill for every language. Each track ha
 4. Run the lesson, examine the feedback, and explain the choices you made in your own words.
 5. Change an input or add a test case. Then try the same idea in a small project of your own.
 6. Use **Practice** to predict behavior and explain your reasoning before checking. Open the linked lesson if a question exposes a gap.
+7. Use **Review** when the header shows a due count. Try recalling the idea before opening the lesson; correct answers earn longer gaps, while missed ideas return sooner.
 
 Use an AI assistant as a tutor: ask it to explain an error, give one hint at a time, or ask you questions about your approach. Try not to accept a complete solution before you have made an attempt.
 

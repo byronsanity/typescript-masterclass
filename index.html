@@ -63,6 +63,12 @@
         <span>Practice</span>
       </button>
 
+      <button class="btn-cc learning-review-launch" id="btn-open-review" title="Review due prompts and track long-term recall" aria-label="Review due prompts">
+        <span>↻</span>
+        <span>Review</span>
+        <span class="review-count-badge" id="review-due-count" hidden>0</span>
+      </button>
+
       <button class="btn-cc" id="sound-toggle-btn" title="Toggle Sound FX">
         <span id="sound-icon">🔊</span>
       </button>
@@ -308,6 +314,40 @@
         <label>Practice<select id="socratic-type-filter"><option value="all">All practice</option><option value="prediction">Predict output</option><option value="debugging">Find the bug</option><option value="design">Choose a design</option></select></label>
       </div>
       <div id="socratic-question-card" class="socratic-question-card" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: SPACED REVIEW DASHBOARD -->
+  <div class="cc-modal" id="modal-review" aria-labelledby="review-title" aria-hidden="true">
+    <div class="cc-modal-box review-modal-box" role="dialog" aria-modal="true">
+      <div class="modal-header-row">
+        <div>
+          <h2 id="review-title"><span>↻</span> Spaced Review</h2>
+          <p class="study-library-subtitle">Recall ideas again just as they are getting harder to remember. Successful reviews extend the gap; a miss brings the idea back sooner.</p>
+        </div>
+        <button class="btn-close-modal" id="btn-close-review" aria-label="Close spaced review">✕</button>
+      </div>
+      <div class="review-stats-grid" id="review-stats" aria-live="polite"></div>
+      <label class="review-language-filter" for="review-language-filter">Show language
+        <select id="review-language-filter"><option value="all">All languages</option></select>
+      </label>
+      <div class="review-dashboard-columns">
+        <section class="review-panel" aria-labelledby="review-due-heading">
+          <div class="review-panel-heading">
+            <div><h3 id="review-due-heading">Due for review</h3><p>Each card is a fresh recall attempt tied to its course lesson.</p></div>
+            <span id="review-due-summary" class="review-panel-count">0 due</span>
+          </div>
+          <div id="review-due-list" class="review-due-list" aria-live="polite"></div>
+          <div class="review-upcoming" id="review-upcoming-summary"></div>
+        </section>
+        <section class="review-panel review-mastery-panel" aria-labelledby="review-mastery-heading">
+          <div class="review-panel-heading">
+            <div><h3 id="review-mastery-heading">Retention by language</h3><p>Mastery means reaching a 14-day or longer recall interval.</p></div>
+          </div>
+          <div id="review-language-mastery" class="review-language-mastery"></div>
+        </section>
+      </div>
+      <p class="review-storage-note">Your schedule and recall history are saved in this browser. The Review button shows how many prompts are due.</p>
     </div>
   </div>
 

@@ -21,6 +21,7 @@ class PolyglotApp {
     this.socraticCurrentId = null;
     this.socraticSelectedIndex = null;
     this.socraticHintLevel = 0;
+    this.socraticReviewMode = false;
 
     // Audio setup
     this.audioCtx = null;
@@ -192,6 +193,8 @@ class PolyglotApp {
     this.domBtnOpenSyllabus = document.getElementById("btn-open-syllabus");
     this.domBtnOpenCheatsheet = document.getElementById("btn-open-cheatsheet");
     this.domBtnOpenSocratic = document.getElementById("btn-open-socratic");
+    this.domBtnOpenReview = document.getElementById("btn-open-review");
+    this.domReviewDueCount = document.getElementById("review-due-count");
     this.domSoundToggleBtn = document.getElementById("sound-toggle-btn");
     this.domSoundIcon = document.getElementById("sound-icon");
     this.domThemeToggleBtn = document.getElementById("theme-toggle-btn");
@@ -267,6 +270,16 @@ class PolyglotApp {
     this.domSocraticQuestionCard = document.getElementById("socratic-question-card");
     this.domSocraticProgressLabel = document.getElementById("socratic-progress-label");
     this.domSocraticFilterCount = document.getElementById("socratic-filter-count");
+
+    // Spaced review dashboard
+    this.domModalReview = document.getElementById("modal-review");
+    this.domBtnCloseReview = document.getElementById("btn-close-review");
+    this.domReviewLanguageFilter = document.getElementById("review-language-filter");
+    this.domReviewStats = document.getElementById("review-stats");
+    this.domReviewDueSummary = document.getElementById("review-due-summary");
+    this.domReviewDueList = document.getElementById("review-due-list");
+    this.domReviewUpcomingSummary = document.getElementById("review-upcoming-summary");
+    this.domReviewLanguageMastery = document.getElementById("review-language-mastery");
   }
 
   bindEvents() {
@@ -276,6 +289,13 @@ class PolyglotApp {
     this.domBtnOpenSyllabus.addEventListener("click", () => this.openSyllabusModal());
     this.domBtnOpenCheatsheet.addEventListener("click", () => this.openCheatsheetModal());
     this.domBtnOpenSocratic.addEventListener("click", () => this.openSocraticModal());
+    this.domBtnOpenReview.addEventListener("click", () => this.openReviewModal());
+    this.domBtnCloseReview.addEventListener("click", () => this.closeModals());
+    this.domReviewLanguageFilter.addEventListener("change", () => this.renderReviewDashboard());
+    this.domReviewDueList.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
+    this.domModalReview.addEventListener("click", (event) => {
+      if (event.target === this.domModalReview) this.closeModals();
+    });
     this.domBtnCloseSocratic.addEventListener("click", () => this.closeModals());
     this.domSocraticLanguageFilter.addEventListener("change", () => this.resetSocraticQuestion());
     this.domSocraticLevelFilter.addEventListener("change", () => this.resetSocraticQuestion());
@@ -376,6 +396,12 @@ class PolyglotApp {
     this.domCheatsheetSearchInput.addEventListener("input", (e) => {
       this.renderCheatsheet(e.target.value.trim().toLowerCase());
     });
+
+    window.addEventListener("focus", () => this.updateReviewReminder());
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) this.updateReviewReminder();
+    });
+    window.setInterval(() => this.updateReviewReminder(), 60000);
   }
 
   updateThemeButton() {
@@ -534,6 +560,217 @@ class PolyglotApp {
     }
   }
 
+  getSpacedReviews() {
+    const savedReviews = this.readLocalJSON("cc_spaced_reviews", {});
+    const reviews = savedReviews && typeof savedReviews === "object" && !Array.isArray(savedReviews) ? savedReviews : {};
+    const solved = this.getSocraticSolved();
+    let migrated = false;
+    SOCRATIC_PRACTICE.forEach((question) => {
+      if (reviews[question.id] || !solved[question.id]?.solved) return;
+      const completedAt = Date.parse(solved[question.id].completedAt) || Date.now();
+      reviews[question.id] = {
+        intervalDays: 1,
+        repetitions: 1,
+        correctStreak: 1,
+        totalAttempts: 1,
+        correctAttempts: 1,
+        lastResult: "correct",
+        lastReviewedAt: new Date(completedAt).toISOString(),
+        dueAt: new Date(completedAt + 86400000).toISOString()
+      };
+      migrated = true;
+    });
+    if (migrated) localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+    return reviews;
+  }
+
+  getDueReviewQuestions(reviews = this.getSpacedReviews(), language = "all") {
+    const now = Date.now();
+    return SOCRATIC_PRACTICE
+      .filter((question) => language === "all" || question.course === language)
+      .filter((question) => {
+        const dueAt = Date.parse(reviews[question.id]?.dueAt);
+        return Number.isFinite(dueAt) && dueAt <= now;
+      })
+      .sort((left, right) => Date.parse(reviews[left.id].dueAt) - Date.parse(reviews[right.id].dueAt));
+  }
+
+  getReviewIntervalLabel(days) {
+    if (days >= 365) return `${Math.round(days / 365)} year${Math.round(days / 365) === 1 ? "" : "s"}`;
+    if (days >= 30) return `${Math.round(days / 30)} month${Math.round(days / 30) === 1 ? "" : "s"}`;
+    return `${days} day${days === 1 ? "" : "s"}`;
+  }
+
+  formatReviewDate(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "Not scheduled";
+    return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
+  }
+
+  formatReviewDue(value) {
+    const dueAt = Date.parse(value);
+    if (!Number.isFinite(dueAt)) return "Due now";
+    const gap = dueAt - Date.now();
+    if (gap <= 0) {
+      const overdueMinutes = Math.floor(Math.abs(gap) / 60000);
+      if (overdueMinutes < 60) return "Due now";
+      const overdueHours = Math.floor(overdueMinutes / 60);
+      if (overdueHours < 24) return `${overdueHours}h overdue`;
+      const overdueDays = Math.floor(overdueHours / 24);
+      return `${overdueDays}d overdue`;
+    }
+    if (gap < 86400000) return `Due in ${Math.max(1, Math.ceil(gap / 3600000))}h`;
+    if (gap < 172800000) return "Due tomorrow";
+    return `Due ${this.formatReviewDate(value)}`;
+  }
+
+  getReviewLesson(question) {
+    const course = this.courses[question.course];
+    const lessons = this.getFlattenedLessons(course);
+    const query = question.lessonQuery.toLowerCase();
+    let lessonIndex = lessons.findIndex((lesson) => lesson.title.toLowerCase().includes(query));
+    if (lessonIndex < 0) lessonIndex = lessons.findIndex((lesson) => (lesson.learningTopics || []).some((topic) => topic.toLowerCase().includes(query)));
+    return { course, lessonIndex: lessonIndex < 0 ? 0 : lessonIndex };
+  }
+
+  openSocraticLesson(question) {
+    const { lessonIndex } = this.getReviewLesson(question);
+    this.closeModals();
+    this.loadCourse(question.course, lessonIndex);
+  }
+
+  updateReviewReminder() {
+    if (!this.domBtnOpenReview || !this.domReviewDueCount) return;
+    const dueCount = this.getDueReviewQuestions().length;
+    this.domReviewDueCount.textContent = String(dueCount);
+    this.domReviewDueCount.hidden = dueCount === 0;
+    this.domBtnOpenReview.setAttribute("aria-label", dueCount ? `Review due prompts (${dueCount} due)` : "Review spaced practice and mastery");
+    this.domBtnOpenReview.title = dueCount ? `${dueCount} prompt${dueCount === 1 ? "" : "s"} due for review` : "Review your schedule and long-term recall";
+  }
+
+  openReviewModal() {
+    const selected = this.domReviewLanguageFilter.value || "all";
+    this.domReviewLanguageFilter.innerHTML = '<option value="all">All languages</option>';
+    Object.values(this.courses).forEach((course) => {
+      const option = document.createElement("option");
+      option.value = course.id;
+      option.textContent = course.name;
+      this.domReviewLanguageFilter.appendChild(option);
+    });
+    this.domReviewLanguageFilter.value = selected === "all" || this.courses[selected] ? selected : "all";
+    this.domModalReview.classList.add("active");
+    this.domModalReview.setAttribute("aria-hidden", "false");
+    this.renderReviewDashboard();
+  }
+
+  renderReviewDashboard() {
+    if (!this.domReviewDueList) return;
+    const reviews = this.getSpacedReviews();
+    const language = this.domReviewLanguageFilter.value || "all";
+    const visibleQuestions = SOCRATIC_PRACTICE.filter((question) => language === "all" || question.course === language);
+    const dueQuestions = this.getDueReviewQuestions(reviews, language);
+    const trackedQuestions = visibleQuestions.filter((question) => reviews[question.id]?.totalAttempts > 0);
+    const masteredQuestions = visibleQuestions.filter((question) => reviews[question.id]?.lastResult === "correct" && reviews[question.id]?.intervalDays >= 14);
+    const upcomingQuestions = visibleQuestions.filter((question) => {
+      const dueAt = Date.parse(reviews[question.id]?.dueAt);
+      return Number.isFinite(dueAt) && dueAt > Date.now();
+    }).sort((left, right) => Date.parse(reviews[left.id].dueAt) - Date.parse(reviews[right.id].dueAt));
+    const upcomingThisWeek = upcomingQuestions.filter((question) => Date.parse(reviews[question.id].dueAt) <= Date.now() + 7 * 86400000).length;
+
+    this.domReviewStats.innerHTML = `
+      <div class="review-stat-card due"><span>Due now</span><strong>${dueQuestions.length}</strong><small>Short recall checks ready</small></div>
+      <div class="review-stat-card mastered"><span>Mastered</span><strong>${masteredQuestions.length} / ${visibleQuestions.length}</strong><small>Reached a 14-day interval</small></div>
+      <div class="review-stat-card"><span>In progress</span><strong>${trackedQuestions.length}</strong><small>Prompts with saved attempts</small></div>
+      <div class="review-stat-card"><span>Next 7 days</span><strong>${upcomingThisWeek}</strong><small>Scheduled follow-up reviews</small></div>`;
+
+    this.domReviewDueSummary.textContent = `${dueQuestions.length} due`;
+    if (!dueQuestions.length) {
+      const nextQuestion = upcomingQuestions[0];
+      this.domReviewDueList.innerHTML = `<div class="review-dashboard-empty"><strong>${trackedQuestions.length ? "You are caught up." : "Your review schedule starts with Practice."}</strong>${trackedQuestions.length ? "There are no overdue prompts in this language filter." : "Answer a Practice prompt to begin a personalized recall schedule."}<div class="review-due-actions"><button type="button" class="btn-cc primary" data-review-action="practice">Open Practice</button></div></div>`;
+      this.domReviewUpcomingSummary.innerHTML = nextQuestion
+        ? `<strong>Next scheduled:</strong> ${this.escapeHtml(nextQuestion.title)} · ${this.escapeHtml(this.formatReviewDate(reviews[nextQuestion.id].dueAt))}`
+        : "Upcoming reviews will appear here after you solve or miss a practice prompt.";
+    } else {
+      this.domReviewDueList.innerHTML = dueQuestions.map((question) => {
+        const record = reviews[question.id];
+        const courseName = this.courses[question.course]?.name || question.course;
+        const resultText = record.lastResult === "again" ? "Needs another recall" : `Previous interval: ${this.getReviewIntervalLabel(Math.max(1, record.intervalDays || 1))}`;
+        return `<article class="review-due-card ${record.lastResult === "again" ? "review-relearn" : ""}">
+          <h4>${this.escapeHtml(question.title)}</h4>
+          <div class="review-due-meta"><span>${this.escapeHtml(courseName)}</span><span>${this.escapeHtml(question.level)}</span><span>${this.escapeHtml(this.formatReviewDue(record.dueAt))}</span></div>
+          <p>${this.escapeHtml(question.topic)} · ${this.escapeHtml(resultText)} · ${Number(record.correctStreak || 0)} successful recall${Number(record.correctStreak || 0) === 1 ? "" : "s"} in a row</p>
+          <div class="review-due-actions"><button type="button" class="btn-cc primary" data-review-action="start" data-question-id="${this.escapeHtml(question.id)}">Review now</button><button type="button" class="btn-cc" data-review-action="lesson" data-question-id="${this.escapeHtml(question.id)}">Open lesson</button><button type="button" class="btn-cc" data-review-action="snooze" data-question-id="${this.escapeHtml(question.id)}">Tomorrow</button></div>
+        </article>`;
+      }).join("");
+      const soon = upcomingQuestions[0];
+      this.domReviewUpcomingSummary.innerHTML = soon
+        ? `<strong>Also coming up:</strong> ${upcomingQuestions.length} prompt${upcomingQuestions.length === 1 ? "" : "s"} scheduled. Next is ${this.escapeHtml(soon.title)} on ${this.escapeHtml(this.formatReviewDate(reviews[soon.id].dueAt))}.`
+        : "No other follow-up reviews are scheduled yet.";
+    }
+
+    const courses = language === "all" ? Object.values(this.courses) : [this.courses[language]].filter(Boolean);
+    this.domReviewLanguageMastery.innerHTML = courses.map((course) => {
+      const questions = SOCRATIC_PRACTICE.filter((question) => question.course === course.id);
+      const mastered = questions.filter((question) => reviews[question.id]?.lastResult === "correct" && reviews[question.id]?.intervalDays >= 14).length;
+      const started = questions.filter((question) => reviews[question.id]?.totalAttempts > 0).length;
+      const due = this.getDueReviewQuestions(reviews, course.id).length;
+      const percentage = Math.round((mastered / Math.max(1, questions.length)) * 100);
+      return `<div class="review-language-row"><div class="review-language-row-top"><strong>${this.escapeHtml(course.name)}</strong><span>${mastered} / ${questions.length} mastered${due ? ` · ${due} due` : ""}</span></div><div class="review-language-bar" role="progressbar" aria-label="${this.escapeHtml(course.name)} mastery" aria-valuemin="0" aria-valuemax="${questions.length}" aria-valuenow="${mastered}"><span style="width:${percentage}%"></span></div><small>${started} started · ${questions.length - started} not attempted</small></div>`;
+    }).join("") || '<div class="review-dashboard-empty">No language track is available for this filter.</div>';
+    this.updateReviewReminder();
+  }
+
+  handleReviewDashboardClick(event) {
+    const button = event.target.closest("[data-review-action]");
+    if (!button) return;
+    const action = button.dataset.reviewAction;
+    const question = SOCRATIC_PRACTICE.find((item) => item.id === button.dataset.questionId);
+    if (action === "practice") {
+      this.closeModals();
+      this.openSocraticModal();
+      return;
+    }
+    if (!question) return;
+    if (action === "start") {
+      this.startSpacedReview(question);
+    } else if (action === "lesson") {
+      this.openSocraticLesson(question);
+    } else if (action === "snooze") {
+      const reviews = this.getSpacedReviews();
+      if (reviews[question.id]) {
+        reviews[question.id].dueAt = new Date(Date.now() + 86400000).toISOString();
+        localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+        this.renderReviewDashboard();
+      }
+    }
+  }
+
+  recordSpacedReview(question, correct, isReview) {
+    const reviews = this.getSpacedReviews();
+    const previous = reviews[question.id] || {};
+    const intervals = [1, 3, 7, 14, 30, 60, 90, 180, 365];
+    const intervalDays = correct
+      ? isReview && previous.lastResult === "correct"
+        ? intervals[Math.min(intervals.findIndex((days) => days >= Math.max(1, Number(previous.intervalDays) || 1)) + 1, intervals.length - 1)]
+        : 1
+      : 0;
+    const nextDueDays = correct ? intervalDays : 1;
+    const now = Date.now();
+    reviews[question.id] = {
+      intervalDays,
+      repetitions: correct ? Number(previous.repetitions || 0) + 1 : 0,
+      correctStreak: correct ? Number(previous.correctStreak || 0) + 1 : 0,
+      totalAttempts: Number(previous.totalAttempts || 0) + 1,
+      correctAttempts: Number(previous.correctAttempts || 0) + (correct ? 1 : 0),
+      lastResult: correct ? "correct" : "again",
+      lastReviewedAt: new Date(now).toISOString(),
+      dueAt: new Date(now + nextDueDays * 86400000).toISOString()
+    };
+    localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+    this.updateReviewReminder();
+    return reviews[question.id];
+  }
+
   getSocraticSolved() {
     return this.readLocalJSON("cc_socratic_solved", {});
   }
@@ -543,6 +780,14 @@ class PolyglotApp {
   }
 
   openSocraticModal() {
+    this.populateSocraticLanguageFilter(this.currentCourseId);
+    this.domSocraticLanguageFilter.value = this.currentCourseId;
+    this.domModalSocratic.classList.add("active");
+    this.domModalSocratic.setAttribute("aria-hidden", "false");
+    this.resetSocraticQuestion();
+  }
+
+  populateSocraticLanguageFilter(selectedLanguage = this.currentCourseId) {
     this.domSocraticLanguageFilter.innerHTML = "";
     const allLanguages = document.createElement("option");
     allLanguages.value = "all";
@@ -554,10 +799,21 @@ class PolyglotApp {
       option.textContent = course.name;
       this.domSocraticLanguageFilter.appendChild(option);
     });
-    this.domSocraticLanguageFilter.value = this.currentCourseId;
+    this.domSocraticLanguageFilter.value = selectedLanguage;
+  }
+
+  startSpacedReview(question) {
+    this.closeModals();
+    this.populateSocraticLanguageFilter(question.course);
+    this.domSocraticLevelFilter.value = "all";
+    this.domSocraticTypeFilter.value = "all";
+    this.socraticCurrentId = question.id;
+    this.socraticSelectedIndex = null;
+    this.socraticHintLevel = 0;
+    this.socraticReviewMode = true;
     this.domModalSocratic.classList.add("active");
     this.domModalSocratic.setAttribute("aria-hidden", "false");
-    this.resetSocraticQuestion();
+    this.renderSocraticPractice();
   }
 
   getFilteredSocraticQuestions() {
@@ -576,6 +832,7 @@ class PolyglotApp {
     this.socraticCurrentId = null;
     this.socraticSelectedIndex = null;
     this.socraticHintLevel = 0;
+    this.socraticReviewMode = false;
     this.renderSocraticPractice();
   }
 
@@ -597,7 +854,7 @@ class PolyglotApp {
       this.socraticSelectedIndex = null;
       this.socraticHintLevel = 0;
     }
-    const priorAnswer = solved[question.id]?.solved ? solved[question.id] : null;
+    const priorAnswer = solved[question.id]?.solved && !this.socraticReviewMode ? solved[question.id] : null;
     const notes = this.getSocraticNotes();
     const reasoning = notes[question.id] || "";
     const typeLabel = { prediction: "Predict output", debugging: "Find the bug", design: "Choose a design" }[question.type] || "Practice";
@@ -609,7 +866,9 @@ class PolyglotApp {
 
     let resultPanel = "";
     if (priorAnswer) {
-      resultPanel = `<div class="socratic-feedback correct" role="status"><strong>Reason it through:</strong> ${this.escapeHtml(question.explanation)}<p>You solved this prompt earlier. Revisit the linked lesson to deepen the idea or choose another challenge.</p></div>
+      const reviewRecord = this.getSpacedReviews()[question.id];
+      const scheduleNote = reviewRecord?.dueAt ? `<p class="review-schedule-note">Next review: ${this.escapeHtml(this.formatReviewDate(reviewRecord.dueAt))} (in ${this.escapeHtml(this.getReviewIntervalLabel(Math.max(1, reviewRecord.intervalDays || 1)))})</p>` : "";
+      resultPanel = `<div class="socratic-feedback correct" role="status"><strong>Reason it through:</strong> ${this.escapeHtml(question.explanation)}<p>You solved this prompt earlier. Revisit the linked lesson to deepen the idea or choose another challenge.</p>${scheduleNote}</div>
         ${question.runCode ? `<div id="socratic-run-result"></div>` : ""}
         <div class="socratic-result-actions">${question.runCode ? `<button type="button" class="btn-cc" data-socratic-action="run">Run sample and compare</button>` : ""}<button type="button" class="btn-cc" data-socratic-action="lesson">Review related lesson</button><button type="button" class="btn-cc primary" data-socratic-action="next">Next prompt</button></div>`;
     } else {
@@ -681,14 +940,17 @@ class PolyglotApp {
       if (this.socraticSelectedIndex === question.answer) {
         solved[question.id] = { solved: true, answer: this.socraticSelectedIndex, completedAt: new Date().toISOString() };
         localStorage.setItem("cc_socratic_solved", JSON.stringify(solved));
+        this.recordSpacedReview(question, true, this.socraticReviewMode);
+        this.socraticReviewMode = false;
         this.playSound("task_pass");
         this.renderSocraticPractice();
       } else {
+        this.recordSpacedReview(question, false, this.socraticReviewMode);
         const feedback = document.getElementById("socratic-feedback");
         const why = question.whyWrong[this.socraticSelectedIndex] || "Check the code's behavior and compare it with the requirement.";
         if (feedback) {
           feedback.classList.add("incorrect");
-          feedback.innerHTML = `<strong>Not quite yet.</strong> ${this.escapeHtml(why)} <span>Adjust your reasoning and try again, or reveal a hint.</span>`;
+          feedback.innerHTML = `<strong>Not quite yet.</strong> ${this.escapeHtml(why)} <span>Adjust your reasoning and try again, or reveal a hint. This idea will return for review tomorrow.</span>`;
         }
         const actions = this.domSocraticQuestionCard.querySelector(".socratic-result-actions");
         if (actions && !actions.querySelector('[data-socratic-action="lesson"]')) {
@@ -720,24 +982,28 @@ class PolyglotApp {
     }
 
     if (action === "next") {
+      const nextDue = this.getDueReviewQuestions().find((item) => item.id !== question.id);
+      if (nextDue) {
+        this.populateSocraticLanguageFilter(nextDue.course);
+        this.socraticCurrentId = nextDue.id;
+        this.socraticSelectedIndex = null;
+        this.socraticHintLevel = 0;
+        this.socraticReviewMode = true;
+        this.renderSocraticPractice();
+        return;
+      }
       const currentIndex = questions.findIndex((item) => item.id === question.id);
       const next = questions.slice(currentIndex + 1).concat(questions.slice(0, currentIndex + 1)).find((item) => !this.getSocraticSolved()[item.id]?.solved) || questions[(currentIndex + 1) % questions.length];
       this.socraticCurrentId = next.id;
       this.socraticSelectedIndex = null;
       this.socraticHintLevel = 0;
+      this.socraticReviewMode = false;
       this.renderSocraticPractice();
       return;
     }
 
     if (action === "lesson") {
-      const course = this.courses[question.course];
-      const lessons = this.getFlattenedLessons(course);
-      const query = question.lessonQuery.toLowerCase();
-      let lessonIndex = lessons.findIndex((lesson) => lesson.title.toLowerCase().includes(query));
-      if (lessonIndex < 0) lessonIndex = lessons.findIndex((lesson) => (lesson.learningTopics || []).some((topic) => topic.toLowerCase().includes(query)));
-      if (lessonIndex < 0) lessonIndex = 0;
-      this.closeModals();
-      this.loadCourse(question.course, lessonIndex);
+      this.openSocraticLesson(question);
     }
   }
 
@@ -1579,6 +1845,10 @@ class PolyglotApp {
       this.domModalSocratic.setAttribute("aria-hidden", "true");
     }
     if (this.domModalTranscript) this.domModalTranscript.classList.remove("active");
+    if (this.domModalReview) {
+      this.domModalReview.classList.remove("active");
+      this.domModalReview.setAttribute("aria-hidden", "true");
+    }
   }
 }
 

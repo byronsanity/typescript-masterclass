@@ -1,5 +1,5 @@
 /**
- * Codecademy Polyglot Masterclass — The Complete Encyclopedia of Programming Languages
+ * Polyglot Programming School — The Complete Encyclopedia of Programming Languages
  * Exhaustive coverage of core mental models, terms, syntax blueprints, memory architectures,
  * and hands-on coding exercises from start to finish.
  */
@@ -139,6 +139,116 @@ const UNIVERSAL_GLOSSARY = [
     term: "Write-Ahead Logging (WAL)",
     def: "A fundamental persistence technique where database modifications must be recorded in an append-only sequential log on non-volatile storage BEFORE dirty data pages in memory are written to disk. Guarantees durability and crash recovery via the ARIES recovery algorithm.",
     usedIn: "SQL, Database Internals"
+  },
+  {
+    term: "Algorithm",
+    def: "A finite set of steps for turning inputs into an answer. Describe the steps in plain language, try a small example by hand, then translate them into code.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Argument and Parameter",
+    def: "A parameter is a named input in a function definition. An argument is the actual value supplied when calling that function.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Array and List",
+    def: "An ordered collection of values. Many languages use arrays or lists to store multiple items and access them by position; indexes commonly start at zero.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Boolean",
+    def: "A value with one of two states, usually true or false. Booleans are used in conditions, tests, and decision-making code.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Bug and Defect",
+    def: "A bug is behavior that does not meet the program's intended rules. Reproduce it with a small input, locate the cause, fix the rule, then add a check that would catch it again.",
+    usedIn: "Software development"
+  },
+  {
+    term: "Compiler, Interpreter, and Runtime",
+    def: "A compiler translates or checks source code before execution. An interpreter executes instructions at runtime. The runtime is the environment and libraries a program needs while it runs; real tools may combine these approaches.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Condition",
+    def: "An expression that decides which path a program follows. Conditions often compare values or combine boolean results with AND, OR, and NOT.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Data Structure",
+    def: "A way to organize data so a program can use it. Arrays preserve order, sets represent unique values, maps connect keys to values, and queues process items in sequence.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Debugging",
+    def: "The process of understanding and fixing a problem. Reproduce it, inspect inputs and state, form a likely cause, change one thing, and verify the fix with a repeatable case.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Expression and Statement",
+    def: "An expression computes a value, such as 3 + 4. A statement performs an action or controls execution, such as declaring a variable or starting a loop.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Function",
+    def: "A named or otherwise reusable operation. A function can receive inputs, perform steps, and return an output; small functions make programs easier to test and explain.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Input and Output",
+    def: "Input is information a program receives, such as a typed value, file, database row, or web request. Output is the result it displays, returns, stores, or sends elsewhere.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Loop and Iteration",
+    def: "A control structure that repeats work. A loop needs a clear stopping condition; test empty inputs and boundary values to catch infinite loops and off-by-one errors.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Module and Package",
+    def: "A module groups related code that can be reused. A package combines modules and often records dependencies, build steps, and public entry points.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Operator",
+    def: "A symbol or keyword that performs an operation on values, such as addition, comparison, assignment, or logical combination.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Return Value",
+    def: "The result a function gives back to its caller. Returning a value is different from printing it; returned values can be saved, tested, combined, or passed to another function.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Scope",
+    def: "The part of a program where a name can be accessed. Local scope keeps implementation details inside a function or block and prevents accidental name conflicts.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Source Code",
+    def: "The human-readable instructions written in a programming language. Source code is saved in files, then checked or run by the tools for that language.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Test Case",
+    def: "A specific input and expected behavior used to check a program. Useful suites include typical cases, boundaries, empty values, and invalid input.",
+    usedIn: "Software testing"
+  },
+  {
+    term: "Type",
+    def: "A category of values and the operations allowed on them, such as text, integers, booleans, or a user-defined record. Types help describe how data should be used.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Variable",
+    def: "A name that lets a program refer to a value. Some languages allow the name to be reassigned; others encourage immutable bindings unless change is needed.",
+    usedIn: "All programming languages"
+  },
+  {
+    term: "Version Control (Git)",
+    def: "A system for recording changes to source code over time. Git helps developers review a change, compare versions, work in branches, and recover earlier states.",
+    usedIn: "Software development"
   }
 ];
 
@@ -362,7 +472,7 @@ console.log(charCount, appConfig.theme);`,
             narrative: `
               <p>In TypeScript, typed arrays ensure every member belongs to an identical type using either <code>T[]</code> or <code>Array&lt;T&gt;</code> syntax:</p>
               <pre><code>const testScores: number[] = [98, 85, 92];
-const tags: Array<string> = ["typescript", "codecademy"];</code></pre>
+const tags: Array<string> = ["typescript", "polyglot-school"];</code></pre>
               <p><strong>Immutable Collections:</strong> The <code>ReadonlyArray&lt;T&gt;</code> type (or <code>readonly T[]</code>) removes all mutating methods (like <code>.push()</code>, <code>.pop()</code>, <code>.splice()</code>) at compile time, guaranteeing data immutability:</p>
               <pre><code>const immutableList: readonly string[] = ["alpha", "beta"];
 // immutableList.push("gamma"); // ❌ Compile Error: Property 'push' does not exist!</code></pre>
@@ -869,7 +979,7 @@ is_active = True</code></pre>
               <p>To print output, use the built-in <code>print()</code> function with <strong>f-strings</strong> (formatted string literals):</p>
               <pre><code>print(f"Mastering {language} v{version}!")</code></pre>
             `,
-            starterCode: `# 1. Declare variable 'course_name' set to "Codecademy Python"
+            starterCode: `# 1. Declare variable 'course_name' set to "Polyglot Python"
 
 
 # 2. Calculate 2 ** 10 and assign to 'kb_bytes'
@@ -877,15 +987,15 @@ is_active = True</code></pre>
 
 # 3. Use an f-string to print: f"Track: {course_name}, Bytes: {kb_bytes}"
 `,
-            solutionCode: `course_name = "Codecademy Python"
+            solutionCode: `course_name = "Polyglot Python"
 kb_bytes = 2 ** 10
 print(f"Track: {course_name}, Bytes: {kb_bytes}")`,
             tasks: [
               {
                 id: "t1",
-                text: "Assign <code>\"Codecademy Python\"</code> to variable <code>course_name</code>.",
-                hint: "<code>course_name = \"Codecademy Python\"</code>",
-                test: (code) => /course_name\s*=\s*['"]Codecademy Python['"]/.test(code)
+                text: "Assign <code>\"Polyglot Python\"</code> to variable <code>course_name</code>.",
+                hint: "<code>course_name = \"Polyglot Python\"</code>",
+                test: (code) => /course_name\s*=\s*['"]Polyglot Python['"]/.test(code)
               },
               {
                 id: "t2",
@@ -897,7 +1007,7 @@ print(f"Track: {course_name}, Bytes: {kb_bytes}")`,
                 id: "t3",
                 text: "Print output using an f-string including both variables.",
                 hint: "<code>print(f\"Track: {course_name}, Bytes: {kb_bytes}\")</code>",
-                test: (code, stdout, logs) => /print\s*\(\s*f?['"].*\{?course_name\}?.*['"]\s*\)/.test(code) || logs.some(l => String(l).includes("Codecademy Python"))
+                test: (code, stdout, logs) => /print\s*\(\s*f?['"].*\{?course_name\}?.*['"]\s*\)/.test(code) || logs.some(l => String(l).includes("Polyglot Python"))
               }
             ]
           },
@@ -1274,7 +1384,7 @@ print(str(s))`,
                 id: "t1",
                 text: "Select <code>major, COUNT(*), AVG(gpa) FROM students</code>.",
                 hint: "<code>SELECT major, COUNT(*), AVG(gpa) FROM students</code>",
-                test: (code) => /SELECT\s+major\s*,[\s\S]*COUNT[\s\S]*AVG\s*\(\s*gpa\s*\)\s+FROM\s+students/i.test(code)
+                test: (code) => /SELECT\s+major\s*,[\s\S]*COUNT\s*\(\s*\*\s*\)[\s\S]*AVG\s*\(\s*gpa\s*\)[\s\S]*FROM\s+students/i.test(code)
               },
               {
                 id: "t2",
@@ -1482,7 +1592,7 @@ fmt.Println(len(scores))</code></pre>
 import "fmt"
 
 func main() {
-    // 1. Declare 'course' using ':=' with "Codecademy Go"
+    // 1. Declare 'course' using ':=' with "Polyglot Go"
     // 2. Declare 'stars' using ':=' with 5
 
 
@@ -1495,16 +1605,16 @@ func main() {
 import "fmt"
 
 func main() {
-    course := "Codecademy Go"
+    course := "Polyglot Go"
     stars := 5
     fmt.Println(course, stars)
 }`,
             tasks: [
               {
                 id: "t1",
-                text: "Declare <code>course := \"Codecademy Go\"</code>.",
-                hint: "<code>course := \"Codecademy Go\"</code>",
-                test: (code) => /course\s*:=\s*['"]Codecademy Go['"]/.test(code)
+                text: "Declare <code>course := \"Polyglot Go\"</code>.",
+                hint: "<code>course := \"Polyglot Go\"</code>",
+                test: (code) => /course\s*:=\s*['"]Polyglot Go['"]/.test(code)
               },
               {
                 id: "t2",
@@ -1516,7 +1626,7 @@ func main() {
                 id: "t3",
                 text: "Print using <code>fmt.Println(course, stars)</code>.",
                 hint: "<code>fmt.Println(course, stars)</code>",
-                test: (code, stdout, logs) => /fmt\.Println\s*\(\s*course\s*,\s*stars\s*\)/.test(code) || logs.some(l => String(l).includes("Codecademy Go"))
+                test: (code, stdout, logs) => /fmt\.Println\s*\(\s*course\s*,\s*stars\s*\)/.test(code) || logs.some(l => String(l).includes("Polyglot Go"))
               }
             ]
           },

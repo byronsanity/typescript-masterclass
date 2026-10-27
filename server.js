@@ -1,0 +1,305 @@
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const { spawn, spawnSync } = require("node:child_process");
+
+const ROOT = __dirname;
+const PORT = Number(process.env.PORT || 4173);
+const MAX_SOURCE_BYTES = 64 * 1024;
+const MAX_REQUEST_BYTES = MAX_SOURCE_BYTES + 20 * 1024;
+const MAX_OUTPUT_BYTES = 48 * 1024;
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8", ".svg": "image/svg+xml"
+};
+
+function probe(command, args, pattern) {
+  try {
+    const result = spawnSync(command, args, { encoding: "utf8", timeout: 1800, windowsHide: true });
+    return result.status === 0 && pattern.test(`${result.stdout || ""}\n${result.stderr || ""}`);
+  } catch { return false; }
+}
+
+function runtimeInventory() {
+  let sqlite = false;
+  try { sqlite = typeof require("node:sqlite").DatabaseSync === "function"; } catch { /* Older Node release. */ }
+  const tsCompiler = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
+  return {
+    javascript: { available: true, label: `Node.js ${process.versions.node}`, detail: "JavaScript runs with Node.js." },
+    typescript: { available: fs.existsSync(tsCompiler), label: "TypeScript compiler", detail: fs.existsSync(tsCompiler) ? "TypeScript is compiled and type-checked locally." : "Run npm install to add the project's TypeScript compiler." },
+    sql: { available: sqlite, label: "SQLite engine", detail: sqlite ? "Queries run against a fresh in-memory SQLite database for each run." : "Use SQLite 3 or a Node.js version that includes node:sqlite." },
+    python: { available: probe("py", ["-3", "--version"], /Python 3\./i) || probe("python", ["--version"], /Python 3\./i) || probe("python3", ["--version"], /Python 3\./i), label: "Python 3", detail: "Install Python 3 and make python or py available on PATH." },
+    rust: { available: probe("rustc", ["--version"], /rustc\s/i), label: "Rust compiler", detail: "Install Rust with rustup; the rustc command must be on PATH." },
+    go: { available: probe("go", ["version"], /go version/i), label: "Go toolchain", detail: "Install Go and make the go command available on PATH." },
+    java: { available: probe("javac", ["-version"], /javac\s/i) && probe("java", ["-version"], /version/i), label: "Java JDK", detail: "Install JDK 17 or newer (both java and javac), then restart npm start." },
+    php: { available: probe("php", ["-v"], /PHP\s+\d/i), label: "PHP", detail: "Install PHP CLI, add php to PATH, and enable PDO SQLite for the database capstone." },
+    cpp: { available: probe("g++", ["--version"], /g\+\+/i) || probe("clang++", ["--version"], /clang version/i), label: "C++ compiler", detail: "Install a C++20 g++ or clang++ compiler, then restart npm start." },
+    csharp: { available: (() => { try { return spawnSync("dotnet", ["--list-sdks"], { encoding: "utf8", timeout: 1800, windowsHide: true }).stdout.trim().length > 0; } catch { return false; } })(), label: ".NET SDK", detail: "Install the .NET SDK (8 or newer). A runtime alone cannot compile C# lessons; restart npm start after installation." }
+  };
+}
+
+const RUNTIMES = runtimeInventory();
+
+function sendJson(response, status, value) {
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(value));
+}
+
+function readJson(request) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    request.on("data", chunk => {
+      body += chunk;
+      if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) {
+        reject(Object.assign(new Error("Request is too large."), { status: 413 }));
+        request.destroy();
+      }
+    });
+    request.on("end", () => {
+      try { resolve(JSON.parse(body || "{}")); }
+      catch { reject(Object.assign(new Error("Send a valid JSON request."), { status: 400 })); }
+    });
+    request.on("error", reject);
+  });
+}
+
+function runProcess(command, args, options = {}) {
+  return new Promise(resolve => {
+    let stdout = "";
+    let stderr = "";
+    let outputTooLarge = false;
+    let timedOut = false;
+    let finished = false;
+    let child;
+    try {
+      child = spawn(command, args, {
+        cwd: options.cwd,
+        windowsHide: true,
+        shell: false,
+        env: options.env || process.env,
+        stdio: ["pipe", "pipe", "pipe"]
+      });
+    } catch (error) {
+      resolve({ ok: false, stdout, stderr: error.message, exitCode: -1 });
+      return;
+    }
+    const stop = (reason) => {
+      if (finished) return;
+      if (reason === "timeout") timedOut = true;
+      if (reason === "output") outputTooLarge = true;
+      try { child.kill(); } catch { /* Process may have exited. */ }
+    };
+    const collect = (target, chunk) => {
+      const next = target + chunk.toString("utf8");
+      if (Buffer.byteLength(stdout) + Buffer.byteLength(stderr) > MAX_OUTPUT_BYTES || Buffer.byteLength(next) > MAX_OUTPUT_BYTES) {
+        stop("output");
+        return target;
+      }
+      return next;
+    };
+    child.stdout.on("data", chunk => { stdout = collect(stdout, chunk); });
+    child.stderr.on("data", chunk => { stderr = collect(stderr, chunk); });
+    child.on("error", error => { stderr += `${error.message}\n`; });
+    const timer = setTimeout(() => stop("timeout"), options.timeout || 5000);
+    child.on("close", exitCode => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (timedOut) stderr += "\nStopped after the lesson runner time limit.";
+      if (outputTooLarge) stderr += "\nStopped because output exceeded the lesson runner limit.";
+      resolve({ ok: exitCode === 0 && !timedOut && !outputTooLarge, stdout, stderr, exitCode });
+    });
+    child.stdin.end(options.stdin || "");
+  });
+}
+
+function safeEnv(directory) {
+  const env = { PATH: process.env.PATH || "", TEMP: directory, TMP: directory, TMPDIR: directory, DOTNET_CLI_HOME: directory, NUGET_PACKAGES: path.join(directory, ".nuget") };
+  ["SystemRoot", "WINDIR", "DOTNET_ROOT", "JAVA_HOME", "GOROOT", "GOPATH", "RUSTUP_HOME", "CARGO_HOME", "VCToolsInstallDir", "INCLUDE", "LIB"].forEach(key => {
+    if (process.env[key]) env[key] = process.env[key];
+  });
+  return env;
+}
+
+async function runSql(code) {
+  let DatabaseSync;
+  try { ({ DatabaseSync } = require("node:sqlite")); }
+  catch { return { ok: false, stdout: "", stderr: "SQLite support is unavailable in this Node.js version. Install SQLite 3 or use Node.js 22.13+.", exitCode: -1 }; }
+  let db;
+  try {
+    const codeWithoutComments = code.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    const creates = name => new RegExp(`\\bCREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${name}\\b`, "i").test(codeWithoutComments);
+    if (!creates("learners")) {
+      db.exec("CREATE TABLE learners (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL, gpa REAL NOT NULL);");
+      db.exec("INSERT INTO learners (name, city, gpa) VALUES ('Ada Lovelace', 'London', 3.9), ('Grace Hopper', 'New York', 4.0), ('Alan Turing', 'Manchester', 3.7);");
+    }
+    if (!creates("students")) {
+      db.exec("CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT NOT NULL, major TEXT, gpa REAL, year INTEGER);");
+      db.exec("INSERT INTO students VALUES (101, 'Ada Lovelace', 'Computer Science', 3.95, 2024), (102, 'Alan Turing', 'Mathematics', 3.98, 2024), (103, 'Grace Hopper', 'Systems Engineering', 3.88, 2023), (104, 'Claude Shannon', 'Information Theory', 3.65, 2025), (105, 'Katherine Johnson', 'Mathematics', 3.92, 2023);");
+    }
+    if (!creates("enrollments")) {
+      db.exec("CREATE TABLE enrollments (id INTEGER PRIMARY KEY, student_id INTEGER, course_name TEXT, grade TEXT);");
+      db.exec("INSERT INTO enrollments (student_id, course_name, grade) VALUES (101, 'CS101', 'A+'), (102, 'MATH301', 'A+'), (103, 'SYS201', 'A'), (104, 'INFO400', 'A'), (105, 'MATH301', 'A+');");
+    }
+    if (!creates("results")) {
+      db.exec("CREATE TABLE results (id INTEGER PRIMARY KEY, name TEXT, score INTEGER, email TEXT);");
+      db.exec("INSERT INTO results (name, score, email) VALUES ('Ada Lovelace', 95, 'ada@example.test'), ('Grace Hopper', 82, 'grace@example.test'), ('Alan Turing', 58, NULL);");
+    }
+    if (!creates("customers")) {
+      db.exec("CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);");
+      db.exec("INSERT INTO customers VALUES (1, 'Ada Lovelace'), (2, 'Grace Hopper'), (3, 'Alan Turing');");
+    }
+    if (!creates("orders")) {
+      db.exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, order_date TEXT, total REAL);");
+      db.exec("INSERT INTO orders VALUES (1, 1, '2025-01-10', 40.0), (2, 1, '2025-02-15', 25.0), (3, 2, '2025-03-01', 80.0);");
+    }
+    if (!creates("employees")) {
+      db.exec("CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT, department TEXT, salary REAL, manager_id INTEGER);");
+      db.exec("INSERT INTO employees VALUES (1, 'Ada', 'Engineering', 120000, NULL), (2, 'Grace', 'Engineering', 110000, 1), (3, 'Alan', 'Research', 105000, NULL), (4, 'Katherine', 'Research', 98000, 3);");
+    }
+    const trimmed = codeWithoutComments.trim();
+    if (!trimmed) return { ok: false, stdout: "", stderr: "Write a SQL statement first.", exitCode: 1 };
+    const statements = trimmed.split(/;\s*/).map(statement => statement.trim()).filter(Boolean);
+    let lastRows = [];
+    let returnedRows = false;
+    statements.forEach(statement => {
+      if (/^(?:SELECT|WITH|PRAGMA|EXPLAIN)\b/i.test(statement) || /\bRETURNING\b/i.test(statement)) {
+        lastRows = db.prepare(statement).all();
+        returnedRows = true;
+      } else {
+        db.exec(statement);
+        returnedRows = false;
+      }
+    });
+    return { ok: true, stdout: returnedRows ? JSON.stringify(lastRows, null, 2) : "Statement executed successfully.", stderr: "", exitCode: 0 };
+  } catch (error) {
+    return { ok: false, stdout: "", stderr: `${error.message}\n\nSQL was run in a temporary in-memory database; changes are discarded when this run ends.`, exitCode: 1 };
+  } finally { if (db) db.close(); }
+}
+
+function getExtension(language, filename) {
+  const extensions = { javascript: ".js", typescript: ".ts", python: ".py", sql: ".sql", rust: ".rs", go: ".go", java: ".java", php: ".php", cpp: ".cpp", csharp: ".cs" };
+  const ext = path.extname(String(filename || ""));
+  return ext === extensions[language] ? ext : extensions[language];
+}
+
+async function executeLesson(language, source, filename, stdin, harness = "", prefix = "") {
+  const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "polyglot-lesson-"));
+  const env = safeEnv(directory);
+  const extension = getExtension(language, filename);
+  const file = path.join(directory, `Main${extension}`);
+  const write = (name, contents) => fs.promises.writeFile(path.join(directory, name), contents, "utf8");
+  const execute = (command, args, options = {}) => runProcess(command, args, { cwd: directory, env, stdin, timeout: options.timeout || 5000 });
+  try {
+    await write(path.basename(file), `${prefix}${source}${harness ? `\n\n${harness}` : ""}`);
+    if (language === "javascript") return await execute(process.execPath, [file]);
+    if (language === "typescript") {
+      if (!RUNTIMES.typescript.available) return { ok: false, stdout: "", stderr: RUNTIMES.typescript.detail, exitCode: -1 };
+      const tsc = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
+      const compiled = await execute(process.execPath, [tsc, "--pretty", "false", "--target", "ES2022", "--module", "commonjs", "--skipLibCheck", "--outDir", directory, file]);
+      if (!compiled.ok) return compiled;
+      return await execute(process.execPath, [path.join(directory, `Main.js`) ]);
+    }
+    if (language === "python") {
+      const pythonCommand = probe("py", ["-3", "--version"], /Python 3\./i) ? "py" : (probe("python", ["--version"], /Python 3\./i) ? "python" : "python3");
+      return await execute(pythonCommand, pythonCommand === "py" ? ["-3", "-I", file] : ["-I", file]);
+    }
+    if (language === "php") return await execute("php", [file]);
+    if (language === "java") {
+      const compiled = await execute("javac", ["-encoding", "UTF-8", "-d", directory, file]);
+      if (!compiled.ok) return compiled;
+      const mainClass = /\bpublic\s+class\s+([A-Za-z_$][\w$]*)/.exec(source)?.[1] || path.basename(file, ".java");
+      return await execute("java", ["-cp", directory, mainClass]);
+    }
+    if (language === "cpp") {
+      const compiler = probe("g++", ["--version"], /g\+\+/i) ? "g++" : "clang++";
+      const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
+      const compiled = await execute(compiler, ["-std=c++20", "-Wall", "-Wextra", "-pedantic", file, "-o", outputFile], { timeout: 10000 });
+      if (!compiled.ok) return compiled;
+      return await execute(outputFile, []);
+    }
+    if (language === "rust") {
+      const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
+      const compiled = await execute("rustc", ["--edition=2021", file, "-o", outputFile], { timeout: 10000 });
+      if (!compiled.ok) return compiled;
+      return await execute(outputFile, []);
+    }
+    if (language === "go") return await execute("go", ["run", file], { timeout: 10000 });
+    if (language === "csharp") {
+      const sdkOutput = spawnSync("dotnet", ["--list-sdks"], { encoding: "utf8", timeout: 1800, windowsHide: true }).stdout || "";
+      const sdkVersion = sdkOutput.trim().split(/\s+/)[0];
+      const major = Number((sdkVersion.match(/^\d+/) || ["8"])[0]);
+      const framework = `net${major}.0`;
+      await write("Lesson.csproj", `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>${framework}</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup></Project>`);
+      await fs.promises.rename(file, path.join(directory, "Program.cs"));
+      return await execute("dotnet", ["run", "--project", path.join(directory, "Lesson.csproj"), "--verbosity", "quiet"], { timeout: 20000 });
+    }
+    return { ok: false, stdout: "", stderr: "This language is not supported by the local runner.", exitCode: -1 };
+  } catch (error) {
+    return { ok: false, stdout: "", stderr: error.message, exitCode: -1 };
+  } finally {
+    const resolvedTempRoot = path.resolve(os.tmpdir());
+    const resolvedDirectory = path.resolve(directory);
+    if (path.dirname(resolvedDirectory) === resolvedTempRoot && path.basename(resolvedDirectory).startsWith("polyglot-lesson-")) {
+      await fs.promises.rm(resolvedDirectory, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+}
+
+function staticFile(request, response) {
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(request.url, `http://${request.headers.host || "localhost"}`).pathname); }
+  catch { response.writeHead(400).end("Bad request"); return; }
+  if (pathname === "/") pathname = "/index.html";
+  const absolute = path.resolve(ROOT, `.${pathname}`);
+  if (!absolute.startsWith(`${ROOT}${path.sep}`) || !fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
+    response.writeHead(404).end("Not found"); return;
+  }
+  response.writeHead(200, { "Content-Type": MIME_TYPES[path.extname(absolute)] || "application/octet-stream", "X-Content-Type-Options": "nosniff" });
+  fs.createReadStream(absolute).pipe(response);
+}
+
+const server = http.createServer(async (request, response) => {
+  const host = String(request.headers.host || "").split(":")[0].toLowerCase();
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(host)) {
+    response.writeHead(403).end("This learning runner only accepts local requests."); return;
+  }
+  if (request.url === "/api/runtimes" && request.method === "GET") {
+    sendJson(response, 200, { runtimes: RUNTIMES, note: "Programs run as your current Windows user. Only run code you trust." }); return;
+  }
+  if (request.url === "/api/run" && request.method === "POST") {
+    const origin = request.headers.origin;
+    if (origin && !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin)) { sendJson(response, 403, { error: "Requests must come from the local course page." }); return; }
+    try {
+      const payload = await readJson(request);
+      const { language, code, filename, stdin, harness, prefix } = payload;
+      if (!Object.hasOwn(RUNTIMES, language)) { sendJson(response, 400, { error: "Unknown language." }); return; }
+      if (typeof code !== "string" || Buffer.byteLength(code) > MAX_SOURCE_BYTES) { sendJson(response, 413, { error: "Code must be text under 64 KB." }); return; }
+      if (typeof stdin === "string" && Buffer.byteLength(stdin) > 8 * 1024) { sendJson(response, 413, { error: "Input must be under 8 KB." }); return; }
+      if (typeof harness === "string" && Buffer.byteLength(harness) > 8 * 1024) { sendJson(response, 413, { error: "Behavioral check is too large." }); return; }
+      if (typeof prefix === "string" && Buffer.byteLength(prefix) > 8 * 1024) { sendJson(response, 413, { error: "Runner setup is too large." }); return; }
+      if (!RUNTIMES[language].available) { sendJson(response, 200, { ok: false, unavailable: true, error: `${RUNTIMES[language].label} is unavailable. ${RUNTIMES[language].detail}` }); return; }
+      const result = language === "sql" ? await runSql(code) : await executeLesson(language, code, filename, stdin, harness, prefix);
+      sendJson(response, 200, result);
+    } catch (error) { sendJson(response, error.status || 500, { error: error.message || "Runner error." }); }
+    return;
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") { response.writeHead(405).end("Method not allowed"); return; }
+  staticFile(request, response);
+});
+
+server.listen(PORT, "127.0.0.1", () => {
+  const courseUrl = `http://127.0.0.1:${PORT}`;
+  console.log(`Polyglot Programming School: ${courseUrl}`);
+  console.log("Local code runner started. Programs execute with your Windows user permissions.");
+  if (process.argv.includes("--open")) {
+    const opener = process.platform === "win32" ? "cmd.exe" : (process.platform === "darwin" ? "open" : "xdg-open");
+    const args = process.platform === "win32" ? ["/c", "start", "", courseUrl] : [courseUrl];
+    const child = spawn(opener, args, { windowsHide: true, stdio: "ignore", shell: false });
+    child.unref();
+  }
+});

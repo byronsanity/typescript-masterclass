@@ -1,10 +1,13 @@
 {
-  "name": "typescript-masterclass",
+  "name": "polyglot-programming-school",
   "version": "1.0.0",
-  "description": "Complete Beginner to Expert TypeScript Course, Reviewer, and Examination Suite",
+  "description": "Interactive beginner-to-advanced courses across ten programming languages",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
-    "start": "start index.html",
-    "open": "start index.html",
+    "start": "node server.js",
+    "open": "node server.js --open",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit"

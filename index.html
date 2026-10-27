@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Codecademy - Interactive Coding Academy</title>
+  <title>Polyglot Programming School — From First Program to Advanced Practice</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,19 +14,19 @@
   <!-- Confetti Canvas for Celebrations -->
   <canvas id="confetti-canvas"></canvas>
 
-  <!-- Codecademy Header Navigation -->
+  <!-- Polyglot Programming School Header Navigation -->
   <header class="cc-header">
     <div class="cc-brand">
-      <div class="cc-logo" id="logo-home-btn" title="Codecademy Polyglot Masterclass">
-        <span class="cc-badge">[C]</span>
-        <span>codecademy</span>
-        <span style="font-size: 11px; opacity: 0.6; font-weight: 500; margin-left: 2px;">• Complete Encyclopedia</span>
+      <div class="cc-logo" id="logo-home-btn" title="Polyglot Programming School">
+        <span class="cc-badge">[P]</span>
+        <span>polyglot school</span>
+        <span style="font-size: 11px; opacity: 0.6; font-weight: 500; margin-left: 2px;">• Learn by doing</span>
       </div>
 
       <!-- Course Track Switcher Pill -->
       <button class="course-selector-pill" id="course-selector-btn" title="Switch Language Track">
         <span id="header-lang-icon">📘</span>
-        <span id="header-lang-title">TypeScript: Complete Guide (Start to Finish)</span>
+        <span id="header-lang-title">TypeScript: Beginner to Mastery</span>
         <span style="font-size: 11px; opacity: 0.7;">▾</span>
       </button>
     </div>
@@ -34,23 +34,28 @@
     <!-- Center Progress Pill & Syllabus -->
     <div class="cc-header-center">
       <div class="progress-pill">
-        <span id="progress-percent-label">0% Mastered</span>
+        <span id="progress-percent-label">0% Complete</span>
         <div class="progress-track">
           <div class="progress-bar-fill" id="progress-bar-fill" style="width: 0%;"></div>
         </div>
       </div>
 
-      <button class="btn-cc" id="btn-open-syllabus" title="View Complete Curriculum from Start to Finish">
+      <button class="btn-cc" id="btn-open-syllabus" title="View this language path from beginner to mastery">
         <span>☰</span>
-        <span>Curriculum (A-Z)</span>
+        <span>Learning Path</span>
       </button>
     </div>
 
     <!-- Actions: Cheatsheet, Sound, Theme -->
     <div class="cc-header-actions">
-      <button class="btn-cc" id="btn-open-cheatsheet" title="Universal Encyclopedia of Terms, Syntax & Memory Models">
+      <button class="btn-cc" id="btn-open-cheatsheet" title="Browse the shared programming glossary">
         <span>📖</span>
         <span>Encyclopedia</span>
+      </button>
+
+      <button class="btn-cc study-library-launch" id="btn-open-study-library" title="Study programming concepts beyond language syntax">
+        <span>🧭</span>
+        <span>Study Library</span>
       </button>
 
       <button class="btn-cc" id="sound-toggle-btn" title="Toggle Sound FX">
@@ -63,7 +68,7 @@
     </div>
   </header>
 
-  <!-- Codecademy 3-Pane Split Workspace -->
+  <!-- Three-pane learning workspace -->
   <main class="cc-workspace">
 
     <!-- LEFT PANE: LESSON NARRATIVE & INSTRUCTIONS (~35%) -->
@@ -81,8 +86,9 @@
         <div class="lesson-narrative" id="lesson-narrative-content">
           <!-- Populated dynamically by app.js -->
         </div>
+        <div id="lesson-assessment" class="lesson-assessment" hidden></div>
 
-        <!-- Task Checklist Card (Core Codecademy mechanism) -->
+        <!-- Guided practice task checklist -->
         <div class="instructions-card" id="instructions-container">
           <div class="instructions-title">
             <span>📋</span>
@@ -159,6 +165,11 @@
         ></textarea>
       </div>
 
+      <details class="program-input-panel">
+        <summary>Program input (stdin)</summary>
+        <textarea id="program-stdin" rows="3" spellcheck="false" placeholder="Optional input read by your program"></textarea>
+      </details>
+
       <!-- Editor Action Bar -->
       <footer class="editor-footer">
         <button class="btn-cc primary" id="btn-run-code" title="Run and validate code (Ctrl + Enter)">
@@ -179,12 +190,13 @@
           <span class="dot yellow"></span>
           <span class="dot green"></span>
         </div>
-        <div class="terminal-title" id="terminal-window-title">bash - output</div>
+        <div class="terminal-title" id="terminal-window-title">Practice output &amp; checks</div>
         <button class="btn-cc" id="btn-clear-term" style="padding: 2px 8px; font-size: 11px;">Clear</button>
       </div>
 
       <div class="terminal-body" id="terminal-body">
         <div class="terminal-prompt" id="terminal-initial-prompt">$ ts-node main.ts</div>
+        <div class="runner-method-note" id="runner-method-note">Starting the local runtime checker…</div>
         <div id="terminal-output-area"></div>
       </div>
     </section>
@@ -195,12 +207,13 @@
   <div class="cc-modal" id="modal-courses">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>🌐</span> Choose a Programming Language (Complete Path)</h2>
+        <h2><span>🌐</span> Choose a Programming Language</h2>
         <button class="btn-close-modal" id="btn-close-courses">✕</button>
       </div>
       <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-        Select any language to learn everything encircling it from start to finish — core mental models, terms, syntax blueprints, standard library methods, memory mechanics, and real-world architectures:
+        Start with your first program, then follow the stages in order: foundations, core skills, advanced practice, and mastery projects. Try each task yourself before opening its hint; use the worked examples to understand the ideas behind the code.
       </p>
+      <p class="course-runner-note">Start the course with <code>npm start</code> to enable the local compiler and test runner. JavaScript, TypeScript, and SQL use the included Node.js tools. Other tracks run through local language toolchains when installed; source checks stay available when one is missing.</p>
       <div class="lang-switcher-grid" id="course-list-grid">
         <!-- Rendered dynamically -->
       </div>
@@ -211,11 +224,11 @@
   <div class="cc-modal" id="modal-syllabus">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>☰</span> <span id="syllabus-modal-title">Complete Curriculum Syllabus</span></h2>
+        <h2><span>☰</span> <span id="syllabus-modal-title">Learning Path and Syllabus</span></h2>
         <button class="btn-close-modal" id="btn-close-syllabus">✕</button>
       </div>
       <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-        Exhaustive multi-stage syllabus from absolute beginner basics to advanced production mastery. Click any exercise to practice:
+        Follow the stages in order or jump to a topic. Each path includes review checkpoints, practical work, and projects; progress is saved in this browser:
       </p>
       <div id="syllabus-units-container">
         <!-- Rendered dynamically -->
@@ -242,32 +255,59 @@
     </div>
   </div>
 
-  <!-- MODAL: OFFICIAL ACADEMIC TRANSCRIPT & GPA -->
+  <!-- MODAL: CROSS-LANGUAGE STUDY LIBRARY -->
+  <div class="cc-modal" id="modal-study-library" aria-labelledby="study-library-title" aria-hidden="true">
+    <div class="cc-modal-box study-library-modal-box" role="dialog" aria-modal="true">
+      <div class="modal-header-row">
+        <div>
+          <h2 id="study-library-title"><span>🧭</span> Study Library</h2>
+          <p class="study-library-subtitle">Build the ideas and habits that help you move from copying examples to solving unfamiliar problems.</p>
+        </div>
+        <button class="btn-close-modal" id="btn-close-study-library" aria-label="Close study library">✕</button>
+      </div>
+      <div class="study-library-progress-row">
+        <div>
+          <strong id="study-library-progress-label">0 of 40 topics studied</strong>
+          <span id="study-library-course-context">For every programming language</span>
+        </div>
+        <div class="study-library-progress-track" role="progressbar" aria-label="Study library progress" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0">
+          <div id="study-library-progress-fill"></div>
+        </div>
+      </div>
+      <label class="study-library-search-label" for="study-library-search">Find a topic</label>
+      <input class="cheatsheet-search" id="study-library-search" type="search" placeholder="Try: debugging, Git, security, database, complexity..." autocomplete="off">
+      <div class="study-library-filters" id="study-library-filters" aria-label="Filter topics by level"></div>
+      <p class="study-library-study-tip"><strong>Study actively:</strong> read a section, hide the explanation, say the idea in your own words, then try the challenge in your selected language.</p>
+      <div class="study-library-grid" id="study-library-grid" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: PERSONAL LEARNING RECORD -->
   <div class="cc-modal" id="modal-transcript">
     <div class="cc-modal-box">
       <div class="modal-header-row">
-        <h2><span>🎓</span> Official Academic Transcript & Degree Audit</h2>
+        <h2><span>🎓</span> Learning Record</h2>
         <button class="btn-close-modal" id="btn-close-transcript">✕</button>
       </div>
 
       <div class="transcript-header-card">
         <div>
           <div style="font-size: 18px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px;">
-            Candidate: <span style="color: var(--accent-cyan);">Polyglot Computer Science Scholar</span>
+            Learner: <span style="color: var(--accent-cyan);">Your programming journey</span>
           </div>
           <div style="font-size: 13px; color: var(--text-secondary);">
-            Department of Computer Science & Systems Engineering • Accreditation Board
+            Personal course progress for this browser. This record is not an academic transcript or professional credential.
           </div>
         </div>
         <div style="text-align: right;">
-          <div style="font-size: 24px; font-weight: 900; color: var(--accent-green);" id="transcript-gpa-display">4.00</div>
-          <div class="badge-honors" id="transcript-honors-display">Summa Cum Laude</div>
+          <div style="font-size: 24px; font-weight: 900; color: var(--accent-green);" id="transcript-gpa-display">0%</div>
+          <div class="badge-honors" id="transcript-honors-display">Course progress</div>
         </div>
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;">
         <div style="background: var(--bg-pane-editor); border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-sm); text-align: center;">
-          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">ECTS Credits Earned</div>
+          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Lessons Completed</div>
           <div style="font-size: 20px; font-weight: 800; color: var(--accent-cyan);" id="transcript-credits-val">0</div>
         </div>
         <div style="background: var(--bg-pane-editor); border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-sm); text-align: center;">
@@ -275,21 +315,21 @@
           <div style="font-size: 20px; font-weight: 800; color: var(--accent-green);" id="transcript-labs-val">0</div>
         </div>
         <div style="background: var(--bg-pane-editor); border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-sm); text-align: center;">
-          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Degree Standing</div>
-          <div style="font-size: 16px; font-weight: 800; color: var(--accent-yellow); margin-top: 2px;" id="transcript-standing-val">Dean's List</div>
+          <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Learning Streak</div>
+          <div style="font-size: 16px; font-weight: 800; color: var(--accent-yellow); margin-top: 2px;" id="transcript-standing-val">Keep learning</div>
         </div>
       </div>
 
       <h3 style="font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-primary); margin-bottom: 8px;">
-        Course Enrollment & Laboratory Verification Log
+        Course progress
       </h3>
       <table class="transcript-table">
         <thead>
           <tr>
             <th>Course Code & Title</th>
-            <th>ECTS</th>
-            <th>Verification Status</th>
-            <th>Academic Grade</th>
+            <th>Lessons</th>
+            <th>Progress</th>
+            <th>Completed</th>
           </tr>
         </thead>
         <tbody id="transcript-courses-body">
@@ -301,6 +341,13 @@
 
   <!-- Scripts -->
   <script src="content.js"></script>
+  <script src="expanded-curriculum.js"></script>
+  <script src="comprehensive-curriculum.js"></script>
+  <script src="track-labs.js"></script>
+  <script src="mastery-curriculum.js"></script>
+  <script src="portfolio-curriculum.js"></script>
   <script src="app.js"></script>
+  <script src="study-library-content.js"></script>
+  <script src="study-library.js"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 /**
- * Codecademy Polyglot Engine - Application Controller
- * High-fidelity Codecademy experience: 3-pane split workspace, synchronized line-number gutter,
+ * Polyglot Programming School - Application Controller
+ * Guided learning workspace: 3-pane split workspace, synchronized line-number gutter,
  * live terminal test-runner, interactive task validation, and course switcher.
  */
 
-class CodecademyApp {
+class PolyglotApp {
   constructor() {
     this.courses = CODECADEMY_COURSES;
     this.glossary = UNIVERSAL_GLOSSARY;
@@ -17,6 +17,7 @@ class CodecademyApp {
     this.completedLessons = JSON.parse(localStorage.getItem("cc_completed_lessons") || "[]");
     this.soundEnabled = localStorage.getItem("cc_sound") !== "false";
     this.theme = localStorage.getItem("cc_theme") || "dark";
+    this.runtimeInventory = null;
 
     // Audio setup
     this.audioCtx = null;
@@ -40,6 +41,7 @@ class CodecademyApp {
     // Initial render
     this.loadCourse(this.currentCourseId, this.currentLessonIndex);
     this.updateAcademicHUD();
+    this.refreshRuntimeStatus();
   }
 
   /* ---------------- AUDIO ENGINE (Web Audio API) ---------------- */
@@ -194,8 +196,12 @@ class CodecademyApp {
     // Left Pane
     this.domBreadcrumbUnit = document.getElementById("breadcrumb-unit-title");
     this.domBreadcrumbStep = document.getElementById("breadcrumb-step-badge");
+    this.domLessonTypeBadge = document.getElementById("lesson-type-badge");
     this.domLessonHeadline = document.getElementById("lesson-headline");
     this.domLessonNarrative = document.getElementById("lesson-narrative-content");
+    this.domLessonAssessment = document.getElementById("lesson-assessment");
+    this.domInstructions = document.getElementById("instructions-container");
+    this.domWorkspace = document.querySelector(".cc-workspace");
     this.domTaskChecklist = document.getElementById("task-checklist");
     this.domHintToggleBtn = document.getElementById("hint-toggle-btn");
     this.domHintContentBox = document.getElementById("hint-content-box");
@@ -210,6 +216,7 @@ class CodecademyApp {
     this.domEditorFileIcon = document.getElementById("editor-file-icon");
     this.domEditorGutter = document.getElementById("editor-gutter");
     this.domCodeEditor = document.getElementById("code-editor");
+    this.domProgramStdin = document.getElementById("program-stdin");
     this.domBtnRunCode = document.getElementById("btn-run-code");
     this.domBtnResetCode = document.getElementById("btn-reset-code");
     this.domBtnCopyCode = document.getElementById("btn-copy-code");
@@ -219,6 +226,7 @@ class CodecademyApp {
     this.domTerminalOutputArea = document.getElementById("terminal-output-area");
     this.domBtnClearTerm = document.getElementById("btn-clear-term");
     this.domTerminalBody = document.getElementById("terminal-body");
+    this.domRunnerMethodNote = document.getElementById("runner-method-note");
 
     // Modals
     this.domModalCourses = document.getElementById("modal-courses");
@@ -278,6 +286,10 @@ class CodecademyApp {
     this.domCodeEditor.addEventListener("input", () => {
       this.updateGutter();
       this.saveEditorDraft();
+    });
+    this.domProgramStdin.addEventListener("input", () => {
+      const lesson = this.getCurrentLesson();
+      localStorage.setItem(`cc_stdin_${lesson.id}`, this.domProgramStdin.value);
     });
     this.domCodeEditor.addEventListener("scroll", () => {
       this.domEditorGutter.scrollTop = this.domCodeEditor.scrollTop;
@@ -392,8 +404,15 @@ class CodecademyApp {
     // Left pane metadata
     this.domBreadcrumbUnit.textContent = lesson.unitTitle.toUpperCase();
     this.domBreadcrumbStep.textContent = `${currentNum} / ${totalLessons}`;
+    this.domLessonTypeBadge.textContent = lesson.badge || "PRACTICE";
     this.domLessonHeadline.textContent = lesson.title;
     this.domLessonNarrative.innerHTML = lesson.narrative;
+    const isAssessment = Boolean(lesson.assessmentOnly);
+    this.domWorkspace.classList.toggle("assessment-mode", isAssessment);
+    this.domInstructions.hidden = isAssessment;
+    this.domLessonAssessment.hidden = !isAssessment;
+    if (isAssessment) this.renderAssessment(lesson);
+    else this.domLessonAssessment.innerHTML = "";
     this.domFooterStepCounter.textContent = `Exercise ${currentNum} of ${totalLessons}`;
 
     // Render tasks
@@ -407,18 +426,27 @@ class CodecademyApp {
 
     // Hide success banner initially
     this.domLessonSuccessBanner.classList.remove("visible");
+    const bannerHeading = this.domLessonSuccessBanner.querySelector("div:nth-child(2)");
+    const bannerDescription = this.domLessonSuccessBanner.querySelector("div:nth-child(3)");
+    if (bannerHeading) bannerHeading.textContent = "Exercise Complete!";
+    if (bannerDescription) bannerDescription.textContent = "All tasks successfully validated. Ready for the next lesson!";
 
     // Editor tab & command
     this.domEditorFilename.textContent = lesson.filename || "main.ts";
-    this.domTerminalPrompt.textContent = `$ ${lesson.command || "ts-node main.ts"}`;
+    this.domTerminalPrompt.textContent = `$ ${lesson.runnerMode === "native" ? `local ${this.currentCourseId} runner` : (lesson.command || "guided source check")}`;
+    this.domCodeEditor.placeholder = lesson.filename && lesson.filename.endsWith(".py")
+      ? "# Write your Python code here..."
+      : (lesson.filename && lesson.filename.endsWith(".sql") ? "-- Write your SQL query here..." : "// Write your code here...");
 
     // Load saved editor draft or starter code
     const draft = localStorage.getItem(`cc_code_${lesson.id}`);
     this.domCodeEditor.value = draft !== null ? draft : lesson.starterCode;
+    this.domProgramStdin.value = localStorage.getItem(`cc_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
     this.updateGutter();
 
     // Clear terminal
     this.clearTerminal();
+    this.updateRunnerMethodNote();
 
     // Update navigation buttons
     this.domBtnNavPrev.disabled = this.currentLessonIndex === 0;
@@ -436,7 +464,15 @@ class CodecademyApp {
     this.domTaskChecklist.innerHTML = "";
     const passedTasks = this.getPassedTasks(lesson.id);
 
+    let previousPhase = "";
     lesson.tasks.forEach((task, idx) => {
+      if (task.phase && task.phase !== previousPhase) {
+        const phase = document.createElement("div");
+        phase.className = "capstone-task-phase";
+        phase.textContent = task.phase;
+        this.domTaskChecklist.appendChild(phase);
+        previousPhase = task.phase;
+      }
       const isPassed = passedTasks.includes(task.id);
       const item = document.createElement("div");
       item.className = `task-item ${isPassed ? "passed" : ""}`;
@@ -453,6 +489,89 @@ class CodecademyApp {
       `;
       this.domTaskChecklist.appendChild(item);
     });
+  }
+
+  escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+    })[char]);
+  }
+
+  renderAssessment(lesson) {
+    const questions = lesson.assessment || [];
+    const questionMarkup = questions.map((question, questionIndex) => `
+      <div class="assessment-question" id="assessment-question-${questionIndex}">
+        <div class="assessment-question-title">${questionIndex + 1}. ${this.escapeHtml(question.prompt)}</div>
+        ${question.choices.map((choice, choiceIndex) => `
+          <label class="assessment-choice">
+            <input type="radio" name="assessment-${questionIndex}" value="${choiceIndex}">
+            <span>${this.escapeHtml(choice)}</span>
+          </label>
+        `).join("")}
+        <div class="assessment-feedback">${this.escapeHtml(question.explanation)}</div>
+      </div>
+    `).join("");
+
+    this.domLessonAssessment.innerHTML = `
+      <div class="assessment-intro">Answer from memory, then review the explanation for each item. You need at least 75% to pass this checkpoint.</div>
+      ${questionMarkup}
+      <button class="btn-cc primary" id="btn-submit-assessment">Check answers</button>
+      <div class="assessment-result" id="assessment-result" aria-live="polite"></div>
+    `;
+    document.getElementById("btn-submit-assessment").addEventListener("click", () => this.submitAssessment(lesson));
+  }
+
+  submitAssessment(lesson) {
+    let score = 0;
+    lesson.assessment.forEach((question, questionIndex) => {
+      const selected = document.querySelector(`input[name="assessment-${questionIndex}"]:checked`);
+      const correct = selected && Number(selected.value) === question.answer;
+      const questionNode = document.getElementById(`assessment-question-${questionIndex}`);
+      questionNode.classList.toggle("correct", Boolean(correct));
+      questionNode.classList.toggle("incorrect", !correct);
+      if (correct) score += 1;
+    });
+    const percent = Math.round((score / lesson.assessment.length) * 100);
+    const passed = percent >= 75;
+    const result = document.getElementById("assessment-result");
+    result.textContent = passed
+      ? `Checkpoint passed: ${score} of ${lesson.assessment.length} correct (${percent}%). Review the explanations, then continue.`
+      : `You got ${score} of ${lesson.assessment.length} correct (${percent}%). Read the explanations and try again; 75% is required.`;
+    result.style.color = passed ? "var(--accent-green)" : "var(--accent-yellow)";
+    if (passed) this.completeLesson(lesson, "Knowledge check passed.");
+  }
+
+  async refreshRuntimeStatus() {
+    try {
+      const response = await fetch("/api/runtimes", { cache: "no-store" });
+      if (!response.ok) throw new Error("Local runner unavailable");
+      const data = await response.json();
+      this.runtimeInventory = data.runtimes;
+      this.updateRunnerMethodNote();
+    } catch {
+      this.runtimeInventory = null;
+      this.updateRunnerMethodNote();
+    }
+  }
+
+  updateRunnerMethodNote() {
+    if (!this.domRunnerMethodNote) return;
+    if (!this.runtimeInventory) {
+      this.domRunnerMethodNote.textContent = "Start this course with npm start to enable real compilers and behavioral checks. Code runs locally with your user permissions; only run code you trust.";
+      return;
+    }
+    const runtime = this.runtimeInventory[this.currentCourseId];
+    if (!runtime) return;
+    const lesson = this.getCurrentLesson();
+    if (lesson.assessmentOnly) {
+      this.domRunnerMethodNote.textContent = "Knowledge checkpoint. Answer from memory and review the feedback after submitting.";
+    } else if (runtime.available && lesson.runnerMode === "native") {
+      this.domRunnerMethodNote.textContent = `${runtime.label} is ready for this runnable lesson. Programs run locally with your user permissions; only run code you trust.`;
+    } else if (runtime.available) {
+      this.domRunnerMethodNote.textContent = `${runtime.label} is installed. This lesson is a guided code excerpt checked against its learning goals; runnable lessons use the real toolchain.`;
+    } else {
+      this.domRunnerMethodNote.textContent = `${runtime.label} is not installed. Guided source checks are available; ${runtime.detail}`;
+    }
   }
 
   renderHint(lesson) {
@@ -510,119 +629,148 @@ class CodecademyApp {
 
   /* ---------------- RUN & VALIDATION ENGINE ---------------- */
   runCode() {
+    return this.runCourseCode();
+  }
+
+  async runCourseCode() {
     const lesson = this.getCurrentLesson();
+    if (lesson.assessmentOnly) return;
     const code = this.domCodeEditor.value;
-
-    this.clearTerminal();
-    this.appendTerminalLine("prompt", `$ ${lesson.command || "ts-node main.ts"}`);
-
     const logs = [];
     let stdoutText = "";
-
-    // Execution Sandbox
+    let runResult = null;
+    this.clearTerminal();
+    this.appendTerminalLine("prompt", `$ ${lesson.command || "run"}`);
+    this.domBtnRunCode.disabled = true;
     try {
-      if (this.currentCourseId === "sql") {
-        stdoutText = this.simulateSQL(code);
-        this.appendTerminalHTML(stdoutText);
+      if (lesson.runnerMode === "native") {
+        const cases = lesson.behavioralTests?.length ? lesson.behavioralTests : [{}];
+        const behaviorResults = [];
+        for (let index = 0; index < cases.length; index += 1) {
+          const test = cases[index];
+          const result = await this.runLocalProgram(lesson, code, test);
+          if (index === 0) {
+            runResult = result;
+            stdoutText = result.stdout || "";
+          }
+          const output = String(result.stdout || "").trim();
+          const exactMatch = test.expectedOutput === undefined || output === test.expectedOutput.trim();
+          const includesMatch = (test.expectedIncludes || []).every(value => output.includes(value));
+          const passed = Boolean(result.ok && exactMatch && includesMatch);
+          behaviorResults.push({ passed, result });
+          if (result.stderr) this.appendTerminalLine(result.ok ? "system" : "error", result.stderr.trim());
+          if (result.stdout) this.appendTerminalLine(result.ok ? "log" : "error", result.stdout.trimEnd());
+          this.appendTerminalLine(passed ? "success" : "error", passed ? `Behavior check ${index + 1} passed.` : `Behavior check ${index + 1} failed. Compare output with the expected result.`);
+        }
+        runResult = { ...(runResult || {}), behaviorResults };
+      } else if (lesson.sourceCheckOnly) {
+        this.appendTerminalLine("system", "Guided source checks are enabled for this lesson. Runnable exercises use your installed language compiler and runtime.");
       } else {
-        // Intercept console.log for JS / TS / simulated execution
         const originalLog = console.log;
         const originalError = console.error;
-
         console.log = (...args) => {
           logs.push(args.join(" "));
-          this.appendTerminalLine("log", args.map(a => typeof a === "object" ? JSON.stringify(a) : String(a)).join(" "));
+          this.appendTerminalLine("log", args.map(value => typeof value === "object" ? JSON.stringify(value) : String(value)).join(" "));
         };
-        console.error = (...args) => {
-          this.appendTerminalLine("error", args.join(" "));
-        };
-
+        console.error = (...args) => this.appendTerminalLine("error", args.join(" "));
         try {
-          if (this.currentCourseId === "python" || this.currentCourseId === "rust" || this.currentCourseId === "go") {
+          if (["python", "rust", "go"].includes(this.currentCourseId)) {
             stdoutText = this.simulateOtherLanguages(this.currentCourseId, code, logs);
           } else {
-            // JavaScript / TypeScript execution
-            // Transpile TS annotations simply to runnable JS via regex
             const jsCode = this.stripTypeScriptTypes(code);
-            const fn = new Function(jsCode);
-            fn();
+            new Function(jsCode)();
           }
         } finally {
           console.log = originalLog;
           console.error = originalError;
         }
-
         stdoutText = logs.join("\n");
       }
-    } catch (err) {
-      this.appendTerminalLine("error", `Runtime Error: ${err.message}`);
+    } catch (error) {
+      this.appendTerminalLine("error", `Runner error: ${error.message}`);
+    } finally {
+      this.domBtnRunCode.disabled = false;
     }
 
-    // Now evaluate tasks against tests
     let allPassed = true;
     const passedTaskIds = [];
-
-    lesson.tasks.forEach((task, idx) => {
+    lesson.tasks.forEach((task, index) => {
       const taskNode = document.getElementById(`task-node-${task.id}`);
       const checkNode = document.getElementById(`task-check-${task.id}`);
       const feedbackNode = document.getElementById(`task-feedback-${task.id}`);
-
       let pass = false;
-      let errorMsg = "";
-
-      try {
-        pass = task.test(code, stdoutText, logs);
-      } catch (e) {
-        pass = false;
-        errorMsg = e.message;
-      }
-
+      let errorMessage = "";
+      try { pass = task.test(code, stdoutText, logs, runResult); }
+      catch (error) { errorMessage = error.message; }
       if (pass) {
         passedTaskIds.push(task.id);
-        if (taskNode) {
-          taskNode.classList.add("passed");
-          taskNode.classList.remove("failed");
-        }
+        taskNode?.classList.add("passed");
+        taskNode?.classList.remove("failed");
         if (checkNode) checkNode.textContent = "✓";
         if (feedbackNode) feedbackNode.style.display = "none";
-        this.appendTerminalLine("success", `✓ Task ${idx + 1} passed!`);
+        this.appendTerminalLine("success", `Task ${index + 1} passed.`);
       } else {
         allPassed = false;
-        if (taskNode) {
-          taskNode.classList.add("failed");
-          taskNode.classList.remove("passed");
-        }
-        if (checkNode) checkNode.textContent = "✕";
+        taskNode?.classList.add("failed");
+        taskNode?.classList.remove("passed");
+        if (checkNode) checkNode.textContent = "×";
         if (feedbackNode) {
-          feedbackNode.textContent = errorMsg || `Task not completed yet. Click "Get a hint" if you need guidance.`;
+          feedbackNode.textContent = errorMessage || "Task not completed yet. Try again, or open a hint.";
           feedbackNode.style.display = "block";
         }
-        this.appendTerminalLine("error", `✕ Task ${idx + 1} not met yet.`);
+        this.appendTerminalLine("error", `Task ${index + 1} is not met yet.`);
       }
     });
-
     this.setPassedTasks(lesson.id, passedTaskIds);
-
     if (allPassed) {
-      if (!this.completedLessons.includes(lesson.id)) {
-        this.completedLessons.push(lesson.id);
-        localStorage.setItem("cc_completed_lessons", JSON.stringify(this.completedLessons));
-      }
-
-      this.playSound("lesson_complete");
-      this.triggerConfetti();
-
-      this.appendTerminalLine("success", `\n★ Congratulations! All tasks completed successfully.`);
-      this.domLessonSuccessBanner.classList.add("visible");
-      this.domBtnNavNext.classList.add("ready");
-      this.updateProgressBar();
-      this.updateAcademicHUD();
+      this.completeLesson(lesson);
+      this.appendTerminalLine("success", "All tasks and required behavior checks passed.");
     } else {
       this.playSound("task_fail");
     }
-
-    // Scroll terminal to bottom
     this.domTerminalBody.scrollTop = this.domTerminalBody.scrollHeight;
+  }
+
+  async runLocalProgram(lesson, code, test = {}) {
+    try {
+      const response = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: this.currentCourseId,
+          code,
+          filename: lesson.filename,
+          stdin: test.stdin ?? this.domProgramStdin.value,
+          harness: test.harness || "",
+          prefix: test.prefix || ""
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) return { ok: false, stdout: "", stderr: result.error || "Local runner error.", exitCode: -1 };
+      if (result.unavailable) this.appendTerminalLine("system", result.error);
+      return result;
+    } catch {
+      return { ok: false, stdout: "", stderr: "Could not reach the local runner. Start the project with npm start, then open http://127.0.0.1:4173.", exitCode: -1 };
+    }
+  }
+
+  completeLesson(lesson) {
+    if (!this.completedLessons.includes(lesson.id)) {
+      this.completedLessons.push(lesson.id);
+      localStorage.setItem("cc_completed_lessons", JSON.stringify(this.completedLessons));
+    }
+    this.playSound("lesson_complete");
+    this.triggerConfetti();
+    if (lesson.assessmentOnly) {
+      const heading = this.domLessonSuccessBanner.querySelector("div:nth-child(2)");
+      const description = this.domLessonSuccessBanner.querySelector("div:nth-child(3)");
+      if (heading) heading.textContent = "Knowledge Check Passed!";
+      if (description) description.textContent = "You reviewed the key ideas for this stage. Continue when you are ready.";
+    }
+    this.domLessonSuccessBanner.classList.add("visible");
+    this.domBtnNavNext.classList.add("ready");
+    this.updateProgressBar();
+    this.updateAcademicHUD();
   }
 
   stripTypeScriptTypes(code) {
@@ -635,21 +783,29 @@ class CodecademyApp {
   }
 
   simulateSQL(query) {
-    const q = query.trim().toUpperCase();
+    const q = query
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .trim()
+      .toUpperCase();
 
-    if (q.startsWith("CREATE TABLE")) {
+    if (q.startsWith("CREATE TABLE") || q.startsWith("CREATE INDEX")) {
       return `
         <div style="color: var(--accent-green); font-weight: 600; margin-bottom: 6px;">
-          ✓ Query OK, 0 rows affected (0.01 sec)
+          ✓ Schema statement recognized in preview
         </div>
         <div style="color: var(--text-secondary); font-size: 12px;">
-          Schema updated: Table structure and primary key constraints validated.
+          This browser preview does not change a real database. Run the statement in SQLite or your chosen database to validate it fully.
         </div>
       `;
     }
 
+    if (/^(INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK)\b/.test(q)) {
+      return `<div style="color: var(--accent-cyan); margin-top: 8px;">Statement recognized for practice. The preview does not modify stored data; use a database engine to run it.</div>`;
+    }
+
     if (!q.startsWith("SELECT") && !q.startsWith("WITH")) {
-      return `<div style="color: var(--accent-red); margin-top: 8px;">Error: Only SELECT, WITH and CREATE TABLE queries are evaluated in this sandbox.</div>`;
+      return `<div style="color: var(--accent-red); margin-top: 8px;">This preview supports SELECT and WITH output plus source checks for other lessons. Use a database engine for complete SQL execution.</div>`;
     }
 
     // Mock Database Tables
@@ -668,6 +824,20 @@ class CodecademyApp {
       { student_id: 104, course_name: "INFO400: Cryptography & Signals", grade: "A" },
       { student_id: 105, course_name: "MATH301: Discrete Probability", grade: "A+" }
     ];
+
+    if (/\b(FROM|JOIN)\s+LEARNERS\b/.test(q)) {
+      return `
+        <div style="color: var(--accent-cyan); font-weight: 600; margin-bottom: 6px;">Preview data for learners (3 sample rows)</div>
+        <table class="terminal-table">
+          <thead><tr><th>name</th><th>city</th></tr></thead>
+          <tbody><tr><td>Ada</td><td>London</td></tr><tr><td>Grace</td><td>New York</td></tr><tr><td>Alan</td><td>Manchester</td></tr></tbody>
+        </table>
+      `;
+    }
+
+    if (!/\b(FROM|JOIN)\s+(STUDENTS|ENROLLMENTS)\b/.test(q) && !q.startsWith("WITH")) {
+      return `<div style="color: var(--accent-cyan); margin-top: 8px;">SQL syntax preview only. This course sandbox does not contain that table's data; run the query in a database with the matching schema.</div>`;
+    }
 
     if (q.includes("INNER JOIN")) {
       let rows = "";
@@ -763,8 +933,10 @@ class CodecademyApp {
       let match;
       while ((match = printRegex.exec(code)) !== null) {
         let content = match[1].trim();
-        if (content.includes("course_name") || content.includes("kb_bytes")) {
-          content = "Track: Codecademy Python, Bytes: 1024";
+        if (content.includes("greeting") && content.includes("lessons")) {
+          content = "Hello, world! 1";
+        } else if (content.includes("course_name") || content.includes("kb_bytes")) {
+          content = "Track: Polyglot Python, Bytes: 1024";
         } else if (content.includes("frameworks[0:2]") || content.includes("frameworks[:2]")) {
           content = "['FastAPI', 'Django']";
         } else if (content.includes("profile")) {
@@ -787,16 +959,22 @@ class CodecademyApp {
         } else if (code.includes("user.is_active")) {
           logs.push("Active: true");
           this.appendTerminalLine("log", "Active: true");
+        } else if (code.includes("greeting")) {
+          logs.push("Hello, world!");
+          this.appendTerminalLine("log", "Hello, world!");
         }
       }
     } else if (lang === "go") {
       if (code.includes("fmt.Println")) {
         if (code.includes("course") && code.includes("stars")) {
-          logs.push("Codecademy Go 5");
-          this.appendTerminalLine("log", "Codecademy Go 5");
+          logs.push("Polyglot Go 5");
+          this.appendTerminalLine("log", "Polyglot Go 5");
         } else if (code.includes("msg")) {
           logs.push("Ping!");
           this.appendTerminalLine("log", "Ping!");
+        } else if (code.includes("greeting")) {
+          logs.push("Hello, world!");
+          this.appendTerminalLine("log", "Hello, world!");
         }
       }
     }
@@ -883,7 +1061,7 @@ class CodecademyApp {
         </div>
         <div class="lang-card-desc">${c.tagline}</div>
         <div style="font-size: 11.5px; color: var(--accent-cyan); font-weight: 700; margin-top: 4px;">
-          ${c.units.length} Units • ${flat.length} Interactive Lessons
+          ${c.units.length} Stages • ${flat.filter(l => !l.assessmentOnly).length} Lessons • Beginner to mastery
         </div>
       `;
       card.addEventListener("click", () => {
@@ -928,7 +1106,7 @@ class CodecademyApp {
           <div class="syllabus-status-icon">${isCompleted ? "✓" : (thisIdx + 1)}</div>
           <div class="syllabus-lesson-info">
             <div class="syllabus-lesson-title">${l.title}</div>
-            <div class="syllabus-lesson-tasks">${l.tasks.length} Step-by-Step Tasks</div>
+            <div class="syllabus-lesson-tasks">${l.assessmentOnly ? `${l.assessment.length} Review Questions` : `${l.tasks.length} Step-by-Step Tasks`}</div>
           </div>
         `;
         item.addEventListener("click", () => {
@@ -993,16 +1171,13 @@ class CodecademyApp {
       const completedCount = lessons.filter(l => this.completedLessons.includes(l.id)).length;
       const ratio = lessons.length > 0 ? (completedCount / lessons.length) : 0;
 
-      let grade = "Enrolled";
+      let status = "Not started";
       let statusColor = "var(--text-muted)";
       if (ratio === 1.0) {
-        grade = "A+ (Honors)";
+        status = "Complete";
         statusColor = "var(--accent-green)";
-      } else if (ratio >= 0.5) {
-        grade = "A";
-        statusColor = "var(--accent-cyan)";
       } else if (completedCount > 0) {
-        grade = "In Progress";
+        status = "In progress";
         statusColor = "var(--accent-yellow)";
       }
 
@@ -1012,12 +1187,12 @@ class CodecademyApp {
           <span style="font-weight: 700; color: var(--text-primary);">${c.name}</span>
           <div style="font-size: 11px; color: var(--text-muted);">${c.tagline}</div>
         </td>
-        <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">${c.credits || 10} ECTS</td>
+        <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">${lessons.length}</td>
         <td style="color: ${statusColor}; font-weight: 600;">
-          ${completedCount} / ${lessons.length} Labs Verified (${Math.round(ratio * 100)}%)
+          ${completedCount} / ${lessons.length} lessons (${Math.round(ratio * 100)}%)
         </td>
         <td style="font-family: var(--font-mono); font-weight: 800; color: ${ratio === 1 ? 'var(--accent-green)' : 'var(--text-primary)'};">
-          ${grade}
+          ${status}
         </td>
       `;
       this.domTranscriptCoursesBody.appendChild(tr);
@@ -1029,32 +1204,22 @@ class CodecademyApp {
   }
 
   updateAcademicHUD() {
-    const totalCreditsPossible = 60;
     const allCourses = Object.values(this.courses);
     const totalLessonsAll = allCourses.reduce((acc, c) => acc + this.getFlattenedLessons(c).length, 0);
-    const totalCompleted = this.completedLessons.length;
+    const availableLessonIds = new Set(allCourses.flatMap(course => this.getFlattenedLessons(course).map(lesson => lesson.id)));
+    const totalCompleted = this.completedLessons.filter(id => availableLessonIds.has(id)).length;
+    const percent = Math.round((totalCompleted / Math.max(1, totalLessonsAll)) * 100);
+    const progressLabel = totalCompleted === totalLessonsAll ? "All course lessons complete" : "Course progress";
 
-    const creditsEarned = Math.round((totalCompleted / Math.max(1, totalLessonsAll)) * totalCreditsPossible);
-    const gpa = totalCompleted > 0 ? (4.00).toFixed(2) : "4.00";
-    let honors = "Dean's List";
+    if (this.domHudCreditsCount) this.domHudCreditsCount.textContent = `${totalCompleted} lessons`;
+    if (this.domHudGpaVal) this.domHudGpaVal.textContent = `${percent}% complete`;
+    if (this.domHudHonorsBadge) this.domHudHonorsBadge.textContent = progressLabel;
 
-    if (totalCompleted >= totalLessonsAll) {
-      honors = "Summa Cum Laude";
-    } else if (totalCompleted >= totalLessonsAll * 0.6) {
-      honors = "Magna Cum Laude";
-    } else if (totalCompleted >= totalLessonsAll * 0.3) {
-      honors = "Cum Laude";
-    }
-
-    if (this.domHudCreditsCount) this.domHudCreditsCount.textContent = `${creditsEarned} / ${totalCreditsPossible} ECTS`;
-    if (this.domHudGpaVal) this.domHudGpaVal.textContent = `GPA ${gpa}`;
-    if (this.domHudHonorsBadge) this.domHudHonorsBadge.textContent = honors;
-
-    if (this.domTranscriptCreditsVal) this.domTranscriptCreditsVal.textContent = `${creditsEarned} ECTS`;
+    if (this.domTranscriptCreditsVal) this.domTranscriptCreditsVal.textContent = String(totalCompleted);
     if (this.domTranscriptLabsVal) this.domTranscriptLabsVal.textContent = `${totalCompleted} / ${totalLessonsAll}`;
-    if (this.domTranscriptStandingVal) this.domTranscriptStandingVal.textContent = honors;
-    if (this.domTranscriptGpaDisplay) this.domTranscriptGpaDisplay.textContent = gpa;
-    if (this.domTranscriptHonorsDisplay) this.domTranscriptHonorsDisplay.textContent = honors;
+    if (this.domTranscriptStandingVal) this.domTranscriptStandingVal.textContent = totalCompleted ? `${percent}% complete` : "Keep learning";
+    if (this.domTranscriptGpaDisplay) this.domTranscriptGpaDisplay.textContent = `${percent}%`;
+    if (this.domTranscriptHonorsDisplay) this.domTranscriptHonorsDisplay.textContent = progressLabel;
   }
 
   closeModals() {
@@ -1065,7 +1230,7 @@ class CodecademyApp {
   }
 }
 
-// Instantiate Codecademy App on DOM ready
+// Start the learning workspace on DOM ready
 document.addEventListener("DOMContentLoaded", () => {
-  window.app = new CodecademyApp();
+  window.app = new PolyglotApp();
 });

@@ -275,6 +275,8 @@
   const courseContext = document.getElementById("study-library-course-context");
   const testingPathButton = document.getElementById("study-library-testing-path-toggle");
   const testingPathProgress = document.getElementById("testing-path-progress");
+  const aiTutorPathButton = document.getElementById("study-library-ai-tutor-path-toggle");
+  const aiTutorPathProgress = document.getElementById("ai-tutor-path-progress");
   if (!levelFilter || !grid || !search || !modal || !openButton || !closeButton) return;
 
   const storageKey = "cc_study_topics";
@@ -304,6 +306,8 @@
     const count = studied.size;
     const testingPath = topics.filter((topic) => topic.learningPath === "testing-verification");
     const testingPathStudied = testingPath.filter((topic) => studied.has(topic.id)).length;
+    const aiTutorPath = topics.filter((topic) => topic.learningPath === "ai-programming-practice");
+    const aiTutorPathStudied = aiTutorPath.filter((topic) => studied.has(topic.id)).length;
     if (progressLabel) progressLabel.textContent = `${count} of ${topics.length} topics studied`;
     if (progressFill) progressFill.style.width = `${(count / topics.length) * 100}%`;
     if (progressTrack) {
@@ -321,6 +325,11 @@
     if (testingPathButton) {
       testingPathButton.textContent = activePath === "testing-verification" ? "Show all topics" : "Explore the path";
       testingPathButton.setAttribute("aria-pressed", String(activePath === "testing-verification"));
+    }
+    if (aiTutorPathProgress) aiTutorPathProgress.textContent = `${aiTutorPathStudied} of ${aiTutorPath.length} path topics studied`;
+    if (aiTutorPathButton) {
+      aiTutorPathButton.textContent = activePath === "ai-programming-practice" ? "Show all topics" : "Explore the path";
+      aiTutorPathButton.setAttribute("aria-pressed", String(activePath === "ai-programming-practice"));
     }
   }
 
@@ -409,6 +418,12 @@
   search.addEventListener("input", renderList);
   testingPathButton?.addEventListener("click", () => {
     activePath = activePath === "testing-verification" ? null : "testing-verification";
+    activeLevel = "All levels";
+    search.value = "";
+    render();
+  });
+  aiTutorPathButton?.addEventListener("click", () => {
+    activePath = activePath === "ai-programming-practice" ? null : "ai-programming-practice";
     activeLevel = "All levels";
     search.value = "";
     render();

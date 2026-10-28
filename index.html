@@ -295,18 +295,22 @@
       </div>
       <div class="study-library-progress-row">
         <div>
-          <strong id="study-library-progress-label">0 of 53 topics studied</strong>
+          <strong id="study-library-progress-label">0 of 61 topics studied</strong>
           <span id="study-library-course-context">For every programming language</span>
         </div>
-        <div class="study-library-progress-track" role="progressbar" aria-label="Study library progress" aria-valuemin="0" aria-valuemax="53" aria-valuenow="0">
+        <div class="study-library-progress-track" role="progressbar" aria-label="Study library progress" aria-valuemin="0" aria-valuemax="61" aria-valuenow="0">
           <div id="study-library-progress-fill"></div>
         </div>
       </div>
       <label class="study-library-search-label" for="study-library-search">Find a topic</label>
-      <input class="cheatsheet-search" id="study-library-search" type="search" placeholder="Try: test design, TDD, debugging, Git, security..." autocomplete="off">
+      <input class="cheatsheet-search" id="study-library-search" type="search" placeholder="Try: test design, debugging, AI tutor, Git, security..." autocomplete="off">
       <section class="study-path-callout" aria-labelledby="testing-path-title">
         <div><strong id="testing-path-title">Testing &amp; Verification Mastery Path</strong><p>Eight ordered topics, from your first assertion to reliable expert-level test strategy, for every language track.</p><small id="testing-path-progress" aria-live="polite">0 of 8 path topics studied</small></div>
         <button class="btn-cc" id="study-library-testing-path-toggle" type="button" aria-pressed="false">Explore the path</button>
+      </section>
+      <section class="study-path-callout ai-tutor-path-callout" aria-labelledby="ai-tutor-path-title">
+        <div><strong id="ai-tutor-path-title">AI as a Programming Tutor Path</strong><p>Eight ordered topics teach you to plan, ask for hints, verify code, review risk, and explain your own solution.</p><small id="ai-tutor-path-progress" aria-live="polite">0 of 8 path topics studied</small></div>
+        <button class="btn-cc" id="study-library-ai-tutor-path-toggle" type="button" aria-pressed="false">Explore the path</button>
       </section>
       <div class="study-library-filters" id="study-library-filters" aria-label="Filter topics by level"></div>
       <p class="study-library-study-tip"><strong>Study actively:</strong> read a section, hide the explanation, say the idea in your own words, then try the challenge in your selected language.</p>
@@ -523,6 +527,7 @@
   <script src="study-library-content.js"></script>
   <script src="testing-mastery-content.js"></script>
   <script src="professional-practice-content.js"></script>
+  <script src="ai-programming-practice-content.js"></script>
   <script src="study-library.js"></script>
   <script src="socratic-practice-content.js"></script>
   <script src="skill-runtime-checks.js"></script>

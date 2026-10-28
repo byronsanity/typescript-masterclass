@@ -136,7 +136,7 @@ window.POLYGLOT_STUDY_LIBRARY_EXTRA = [
     answer: "Assistive technology needs a reliable name for the field, and visible labels help users understand what to enter."
   },
   {
-    id: "privacy-data", level: "Advanced", area: "Networks and security", title: "Protect privacy and manage sensitive data",
+    id: "privacy-data", learningPath: "secure-software", pathStep: 8, level: "Advanced", area: "Networks and security", title: "Protect privacy and manage sensitive data",
     summary: "Collect only what a feature needs, control how long it is kept, and avoid exposing personal information through logs.",
     why: "Software handles names, location, messages, payments, and identifiers. Careless collection or retention can harm people even without an attacker.",
     terms: [["Personal data", "Information that identifies a person directly or with other information."], ["Data minimization", "Collecting and retaining only information needed for a clear purpose."], ["Retention", "How long stored data is kept before deletion or anonymization."], ["Redaction", "Removing or obscuring sensitive details before sharing output."]],
@@ -148,7 +148,8 @@ window.POLYGLOT_STUDY_LIBRARY_EXTRA = [
     practice: "A failed sign-in log includes the user's password. Which field should be removed, and what safe context would still help?",
     challenge: "Review one project data flow from input to storage to logs. Remove unnecessary fields and document retention behavior.",
     question: "What is data minimization?",
-    answer: "Collect and retain only the information needed for a stated purpose, reducing exposure and cleanup burden."
+    answer: "Collect and retain only the information needed for a stated purpose, reducing exposure and cleanup burden.",
+    references: [["NIST Privacy Framework", "https://www.nist.gov/privacy-framework"], ["OWASP Logging Cheat Sheet", "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html"]]
   },
   {
     id: "container-delivery", level: "Advanced", area: "Delivery and operations", title: "Package applications and configure environments",

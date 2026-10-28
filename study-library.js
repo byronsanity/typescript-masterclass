@@ -279,6 +279,8 @@
   const aiTutorPathProgress = document.getElementById("ai-tutor-path-progress");
   const gitMasteryPathButton = document.getElementById("study-library-git-mastery-path-toggle");
   const gitMasteryPathProgress = document.getElementById("git-mastery-path-progress");
+  const secureSoftwarePathButton = document.getElementById("study-library-secure-software-path-toggle");
+  const secureSoftwarePathProgress = document.getElementById("secure-software-path-progress");
   if (!levelFilter || !grid || !search || !modal || !openButton || !closeButton) return;
 
   const storageKey = "cc_study_topics";
@@ -286,6 +288,15 @@
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
   })[char]);
+  const safeReferenceUrl = (value) => {
+    try {
+      const url = new URL(value);
+      const trustedHosts = ["cheatsheetseries.owasp.org", "owasp.org", "asvs.owasp.org", "wstg.owasp.org", "www.nist.gov"];
+      return url.protocol === "https:" && trustedHosts.includes(url.hostname) ? url.href : "";
+    } catch (_error) {
+      return "";
+    }
+  };
   const readStudied = () => {
     try {
       let raw = localStorage.getItem(storageKey);
@@ -312,6 +323,8 @@
     const aiTutorPathStudied = aiTutorPath.filter((topic) => studied.has(topic.id)).length;
     const gitMasteryPath = topics.filter((topic) => topic.learningPath === "git-mastery");
     const gitMasteryPathStudied = gitMasteryPath.filter((topic) => studied.has(topic.id)).length;
+    const secureSoftwarePath = topics.filter((topic) => topic.learningPath === "secure-software");
+    const secureSoftwarePathStudied = secureSoftwarePath.filter((topic) => studied.has(topic.id)).length;
     if (progressLabel) progressLabel.textContent = `${count} of ${topics.length} topics studied`;
     if (progressFill) progressFill.style.width = `${(count / topics.length) * 100}%`;
     if (progressTrack) {
@@ -340,6 +353,11 @@
       gitMasteryPathButton.textContent = activePath === "git-mastery" ? "Show all topics" : "Explore the path";
       gitMasteryPathButton.setAttribute("aria-pressed", String(activePath === "git-mastery"));
     }
+    if (secureSoftwarePathProgress) secureSoftwarePathProgress.textContent = `${secureSoftwarePathStudied} of ${secureSoftwarePath.length} path topics studied`;
+    if (secureSoftwarePathButton) {
+      secureSoftwarePathButton.textContent = activePath === "secure-software" ? "Show all topics" : "Explore the path";
+      secureSoftwarePathButton.setAttribute("aria-pressed", String(activePath === "secure-software"));
+    }
   }
 
   function renderFilters() {
@@ -353,7 +371,8 @@
     const visibleTopics = topics.filter((topic) => {
       const matchesLevel = activeLevel === "All levels" || topic.level === activeLevel;
       const matchesPath = !activePath || topic.learningPath === activePath;
-      const searchable = [topic.title, topic.summary, topic.area, topic.why, topic.practice, topic.challenge, ...topic.terms.flat()].join(" ").toLowerCase();
+      const references = (topic.references || []).map(([label]) => label);
+      const searchable = [topic.title, topic.summary, topic.area, topic.why, topic.practice, topic.challenge, ...topic.terms.flat(), ...references].join(" ").toLowerCase();
       return matchesLevel && matchesPath && (!query || searchable.includes(query));
     }).sort((left, right) => {
       if (activePath) return (left.pathStep || 0) - (right.pathStep || 0);
@@ -371,6 +390,11 @@
       const steps = topic.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("");
       const pathLength = topic.learningPath ? topics.filter((entry) => entry.learningPath === topic.learningPath).length : 0;
       const pathStep = topic.learningPath ? `<span class="study-path-step">Path ${topic.pathStep} of ${pathLength}</span>` : "";
+      const referenceRows = (topic.references || []).map(([label, href]) => {
+        const safeHref = safeReferenceUrl(href);
+        return safeHref ? `<li><a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a></li>` : "";
+      }).join("");
+      const referenceSection = referenceRows ? `<section class="study-topic-references"><h4>Trusted references</h4><ul>${referenceRows}</ul></section>` : "";
       return `<article class="study-topic-card ${isStudied ? "is-studied" : ""}">
         <div class="study-topic-heading">
           <div><span class="study-level-badge level-${topic.level.toLowerCase()}">${escapeHtml(topic.level)}</span><span class="study-topic-area">${escapeHtml(topic.area)}</span>${pathStep}</div>
@@ -388,6 +412,7 @@
             <aside class="study-misconception"><strong>Watch for:</strong> ${escapeHtml(topic.watchFor)}</aside>
             <section class="study-practice"><h4>Practice from memory</h4><p>${escapeHtml(topic.practice)}</p><details class="study-answer"><summary>Show a self-check question</summary><div><strong>${escapeHtml(topic.question)}</strong><p>${escapeHtml(topic.answer)}</p></div></details></section>
             <section class="study-challenge"><h4>Stretch challenge</h4><p>${escapeHtml(topic.challenge)}</p><p class="study-translate">Try it in your current language track, then explain your design without reading the example.</p></section>
+            ${referenceSection}
             <button class="btn-cc study-mark-button" type="button" data-mark-studied="${escapeHtml(topic.id)}" aria-pressed="${isStudied}">${isStudied ? "Mark for another review" : "Mark as studied"}</button>
           </div>
         </details>
@@ -439,6 +464,12 @@
   });
   gitMasteryPathButton?.addEventListener("click", () => {
     activePath = activePath === "git-mastery" ? null : "git-mastery";
+    activeLevel = "All levels";
+    search.value = "";
+    render();
+  });
+  secureSoftwarePathButton?.addEventListener("click", () => {
+    activePath = activePath === "secure-software" ? null : "secure-software";
     activeLevel = "All levels";
     search.value = "";
     render();

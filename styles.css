@@ -1498,6 +1498,11 @@ body {
   color: var(--text-primary);
 }
 
+.study-topic-references a {
+  color: var(--accent-cyan);
+  text-underline-offset: 2px;
+}
+
 .study-topic-body pre {
   overflow-x: auto;
   padding: 11px 13px;

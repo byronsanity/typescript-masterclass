@@ -288,6 +288,8 @@ class PolyglotApp {
     this.domReviewLanguageMastery = document.getElementById("review-language-mastery");
     this.domReviewSkillMapSummary = document.getElementById("review-skill-map-summary");
     this.domReviewSkillMap = document.getElementById("review-skill-map");
+    this.domReviewCoverageSummary = document.getElementById("review-coverage-summary");
+    this.domReviewCoverageMap = document.getElementById("review-coverage-map");
     this.domReviewCourseMapSearch = document.getElementById("review-course-map-search");
     this.domReviewCourseMapStatus = document.getElementById("review-course-map-status");
     this.domReviewCourseMapSummary = document.getElementById("review-course-map-summary");
@@ -329,6 +331,7 @@ class PolyglotApp {
     this.domReviewLanguageFilter.addEventListener("change", () => this.renderReviewDashboard());
     this.domReviewDueList.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domReviewSkillMap.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
+    this.domReviewCoverageMap?.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domReviewCourseMap?.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domReviewLearningPath?.addEventListener("click", (event) => this.handleReviewDashboardClick(event));
     this.domReviewCourseMapSearch?.addEventListener("input", () => this.renderCourseMap());
@@ -1213,6 +1216,14 @@ class PolyglotApp {
       : this.completedLessons.includes(lesson.id);
     const hasRuntimeChecks = lesson.runnerMode === "native" && Array.isArray(lesson.behavioralTests) && lesson.behavioralTests.length > 0;
     const tested = !hasRuntimeChecks || (current && Boolean(record?.tested?.passed));
+    const passedTestCount = hasRuntimeChecks && current ? Math.min(lesson.behavioralTests.length, Math.max(0, Number(record?.tested?.passedCases) || 0)) : 0;
+    const testedLabel = !hasRuntimeChecks
+      ? "Not configured"
+      : !current
+        ? record ? "Saved code changed; rerun checks" : "Not run"
+        : record?.tested
+          ? `${passedTestCount}/${lesson.behavioralTests.length} runtime checks passed`
+          : "Not run";
     return {
       current,
       attempted: Boolean(record),
@@ -1222,7 +1233,9 @@ class PolyglotApp {
       complete: implemented && tested,
       passedTaskCount,
       taskCount: tasks.length,
-      testCount: hasRuntimeChecks ? lesson.behavioralTests.length : 0
+      testCount: hasRuntimeChecks ? lesson.behavioralTests.length : 0,
+      passedTestCount,
+      testedLabel
     };
   }
 
@@ -1637,9 +1650,87 @@ class PolyglotApp {
     this.domReviewSkillMapSummary.textContent = `${masteredSkills.length} retained by recall · ${implementedCount} of ${mappedExercises.length} exercises implemented · ${testedCount} of ${runnableEvidence.length} runnable checks passed · ${revisitCount} to revisit`;
     this.domReviewSkillMap.innerHTML = skillStatuses || '<div class="review-dashboard-empty">No tagged skills are available for this filter.</div>';
     this.renderLearningPath(language);
+    this.renderCurriculumCoverage(language);
     this.renderCourseMap(language);
     this.renderPortfolioBuilder();
     this.updateReviewReminder();
+  }
+
+  renderCurriculumCoverage(language = this.domReviewLanguageFilter?.value || "all") {
+    if (!this.domReviewCoverageMap || !this.domReviewCoverageSummary) return;
+    const courses = language === "all" ? Object.values(this.courses) : [this.courses[language]].filter(Boolean);
+    const projects = this.getPortfolioProjects();
+    const savedEvidence = this.readLocalJSON("cc_coding_evidence", {});
+    const totals = { outcomes: 0, lessonsWithOutcomes: 0, mappedOutcomes: 0, skills: 0, mappedSkills: 0, reviewCandidates: 0, outcomesWithoutChecks: 0 };
+    const cards = courses.map((course) => {
+      const lessons = this.getFlattenedLessons(course);
+      const outcomes = lessons.reduce((sum, lesson) => sum + (Array.isArray(lesson.learningTopics) ? lesson.learningTopics.length : 0), 0);
+      const lessonsWithOutcomes = lessons.filter((lesson) => Array.isArray(lesson.learningTopics) && lesson.learningTopics.length > 0);
+      const mappedOutcomes = lessonsWithOutcomes.reduce((sum, lesson) => sum + (lesson.tasks?.length ? lesson.learningTopics.length : 0), 0);
+      const reviewCandidates = lessons.filter((lesson) => !lesson.assessmentOnly && !lesson.learningTopics?.length && !lesson.tasks?.length).length;
+      const outcomesWithoutChecks = lessonsWithOutcomes.reduce((sum, lesson) => sum + (lesson.tasks?.length ? 0 : lesson.learningTopics.length), 0);
+      const skills = this.getReviewSkillGroups(course.id).map((skill) => ({ skill, evidence: this.getSkillCodingEvidence(skill) }));
+      const mappedSkills = skills.filter(({ evidence }) => evidence.lesson && evidence.taskCount > 0).length;
+      totals.outcomes += outcomes;
+      totals.lessonsWithOutcomes += lessonsWithOutcomes.length;
+      totals.mappedOutcomes += mappedOutcomes;
+      totals.skills += skills.length;
+      totals.mappedSkills += mappedSkills;
+      totals.reviewCandidates += reviewCandidates;
+      totals.outcomesWithoutChecks += outcomesWithoutChecks;
+
+      const project = projects.find((item) => item.course.id === course.id);
+      const projectState = !project ? "No capstone mapped" : project.completed ? "Ready" : project.evidence.stale ? "Recheck needed" : "In progress";
+      const projectChecks = project
+        ? `${project.passedSourceTaskCount}/${project.sourceTaskCount} project checks passed | ${project.evidence.testCount ? this.escapeHtml(project.evidence.testedLabel) : "no runtime checks configured"}`
+        : "No integrated project evidence is linked to this track.";
+
+      const lessonRows = lessons.map((lesson, lessonIndex) => {
+        const lessonTopics = Array.isArray(lesson.learningTopics) ? lesson.learningTopics : [];
+        const evidence = lesson.assessmentOnly ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
+        const taskCount = lesson.tasks?.length || 0;
+        const runtimeCount = evidence?.testCount || 0;
+        const evidenceLabel = lesson.assessmentOnly
+          ? "Knowledge review; no coding checks configured"
+          : taskCount
+            ? `${evidence?.passedTaskCount || 0}/${taskCount} guided checks passed${evidence?.stale ? " | saved code needs recheck" : ""}`
+            : "No guided code checks configured";
+        const runtimeLabel = runtimeCount
+          ? `${runtimeCount} runtime cases | ${this.escapeHtml(evidence.testedLabel)}`
+          : "No runtime cases configured";
+        const topicMarkup = lessonTopics.length
+          ? `<ul>${lessonTopics.map((topic) => `<li>${this.escapeHtml(topic)}</li>`).join("")}</ul>`
+          : lesson.assessmentOnly
+            ? `<p class="coverage-no-outcomes">Assessment lesson; outcomes are in its questions.</p>`
+            : taskCount
+              ? `<p class="coverage-no-outcomes">Lesson outcomes are expressed through the guided task requirements.</p>`
+              : `<p class="coverage-no-outcomes">No named learning outcome or guided code check is recorded; review this lesson mapping.</p>`;
+        return `<article class="coverage-lesson">
+          <div class="coverage-lesson-main"><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5>${topicMarkup}</div>
+          <div class="coverage-lesson-evidence"><strong>${lessonTopics.length} outcome${lessonTopics.length === 1 ? "" : "s"} | ${taskCount} guided check${taskCount === 1 ? "" : "s"}</strong><span>${this.escapeHtml(evidenceLabel)}</span><span>${runtimeLabel}</span><button type="button" class="btn-cc" data-review-action="coverage-open-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">Open lesson</button></div>
+        </article>`;
+      }).join("");
+
+      const skillRows = skills.map(({ skill, evidence }) => {
+        const mapping = evidence.lesson
+          ? `${this.escapeHtml(evidence.lesson.title)} | ${evidence.taskCount} guided checks${evidence.hasRuntimeChecks ? ` | ${evidence.testCount} runtime cases` : " | no runtime cases"}`
+          : "No matching coding exercise is mapped yet.";
+        return `<article class="coverage-skill"><div><strong>${this.escapeHtml(skill.skillName)}</strong><span>${mapping}</span></div>${evidence.lesson ? `<button type="button" class="btn-cc" data-review-action="coverage-open-skill" data-question-id="${this.escapeHtml(skill.questions[0]?.id || "")}">${this.escapeHtml(evidence.implementation)} | Open exercise</button><span class="coverage-skill-runtime">${this.escapeHtml(evidence.tested)}</span>` : "<span class=\"coverage-gap\">Mapping gap</span>"}</article>`;
+      }).join("");
+      const detailsOpen = courses.length === 1 ? "open" : "";
+      return `<details class="coverage-course" ${detailsOpen}>
+        <summary><strong>${this.escapeHtml(course.icon || "")} ${this.escapeHtml(course.name)}</strong><span>${outcomes} outcomes | ${lessonsWithOutcomes.length} lessons | ${mappedSkills}/${skills.length} Practice skills mapped | Capstone: ${projectState}</span></summary>
+        <div class="coverage-course-body">
+          <div class="coverage-metrics"><div><span>Named outcomes</span><strong>${outcomes}</strong><small>Recorded on ${lessonsWithOutcomes.length} lessons</small></div><div><span>Outcomes with guided checks</span><strong>${mappedOutcomes}/${outcomes}</strong><small>Checks are attached at lesson level</small></div><div><span>Practice skills mapped</span><strong>${mappedSkills}/${skills.length}</strong><small>Each link opens its matched exercise</small></div></div>
+          <div class="coverage-audit-flags"><span>${reviewCandidates} non-review lesson${reviewCandidates === 1 ? "" : "s"} need a named-outcome/check mapping review</span><span>${outcomesWithoutChecks} named outcome${outcomesWithoutChecks === 1 ? "" : "s"} have no guided code check</span></div>
+          <section class="coverage-detail"><h4>Practice skill to exercise links</h4><div class="coverage-skill-list">${skillRows || '<p class="review-dashboard-empty">No tagged Practice skills are available for this language.</p>'}</div></section>
+          <details class="coverage-detail coverage-lessons"><summary>Documented outcomes and lesson checks (${lessons.length} lessons)</summary><div class="coverage-lesson-list">${lessonRows}</div></details>
+          <section class="coverage-capstone"><div><span>Integrated project evidence</span><strong>${this.escapeHtml(project?.lesson.title || "No capstone mapped")}</strong><small>${projectChecks}</small></div>${project ? `<span class="coverage-capstone-status ${project.completed ? "complete" : project.evidence.stale ? "stale" : ""}">${projectState}</span><button type="button" class="btn-cc" data-review-action="coverage-open-project" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${project.lessonIndex}">Open capstone</button>` : ""}</section>
+        </div>
+      </details>`;
+    }).join("");
+    this.domReviewCoverageSummary.textContent = `${totals.outcomes} named outcomes across ${totals.lessonsWithOutcomes} lessons | ${totals.mappedOutcomes}/${totals.outcomes} outcomes sit in lessons with guided checks | ${totals.mappedSkills}/${totals.skills} tagged Practice skills link to coding exercises | ${totals.reviewCandidates} lessons need mapping review | ${totals.outcomesWithoutChecks} outcomes have no guided checks`;
+    this.domReviewCoverageMap.innerHTML = cards || '<div class="review-dashboard-empty">No curriculum coverage data is available for this filter.</div>';
   }
 
   getPortfolioProjects() {
@@ -2132,7 +2223,7 @@ class PolyglotApp {
     const button = event.target.closest("[data-review-action]");
     if (!button) return;
     const action = button.dataset.reviewAction;
-    if (action === "map-lesson") {
+    if (action === "map-lesson" || action === "coverage-open-lesson" || action === "coverage-open-project") {
       this.independentChallenge = null;
       this.closeModals();
       this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
@@ -2149,6 +2240,10 @@ class PolyglotApp {
       return;
     }
     const question = SOCRATIC_PRACTICE.find((item) => item.id === button.dataset.questionId);
+    if (action === "coverage-open-skill") {
+      if (question) this.openSocraticLesson(question);
+      return;
+    }
     if (action === "path-practice") {
       if (question) this.startSpacedReview(question);
       return;

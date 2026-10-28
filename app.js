@@ -1691,7 +1691,9 @@ class PolyglotApp {
         const evidence = lesson.assessmentOnly || lesson.knowledgeTopic ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
         const taskCount = lesson.tasks?.length || 0;
         const runtimeCount = evidence?.testCount || 0;
-        const evidenceLabel = lesson.knowledgeTopic
+        const evidenceLabel = lesson.foundationsTopic
+          ? "Concept recall check; exercise can be done on paper"
+          : lesson.knowledgeTopic
           ? "Recall check; optional language scratchpad has no coding grade"
           : lesson.assessmentOnly
           ? "Knowledge review; no coding checks configured"
@@ -2191,7 +2193,9 @@ class PolyglotApp {
         const challengeDraft = localStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
         const challengeStdin = localStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
         const challengePassed = Boolean(challengeEvidence.passed && challengeEvidence.codeFingerprint === this.independentChallengeFingerprint(challengeDraft, challengeStdin));
-        const challengeLabel = Number(challengeEvidence.attempts) > 0
+        const challengeLabel = lesson.foundationsTopic
+          ? "Paper-based concept practice"
+          : Number(challengeEvidence.attempts) > 0
           ? `Independent challenge: ${challengePassed ? "passed" : challengeEvidence.passed ? "recheck changed code" : `${challengeEvidence.attempts} attempt${challengeEvidence.attempts === 1 ? "" : "s"}`}`
           : "Independent challenge: not attempted";
         const statusLabel = status === "complete" ? (lesson.knowledgeTopic ? "Recall check passed" : lesson.assessmentOnly ? "Completed" : "Checks passed")
@@ -2207,7 +2211,7 @@ class PolyglotApp {
           ? `<button type="button" class="btn-cc" data-review-action="map-challenge" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">${Number(challengeEvidence.attempts) > 0 ? (challengePassed ? "Review challenge" : "Resume challenge") : "Try independently"}</button>`
           : "";
         return `<article class="course-map-lesson ${className}">
-          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.knowledgeTopic ? "1 recall check · optional language scratchpad" : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`} · ${hasNotebook ? "Reflection saved" : "No reflection yet"}</small><small>${this.escapeHtml(challengeLabel)}</small>${detailMarkup}</div>
+          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.foundationsTopic ? "1 recall check · paper exercise" : lesson.knowledgeTopic ? "1 recall check · optional language scratchpad" : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`} · ${hasNotebook ? "Reflection saved" : "No reflection yet"}</small><small>${this.escapeHtml(challengeLabel)}</small>${detailMarkup}</div>
           <strong>${this.escapeHtml(statusLabel)}</strong>
           <div class="course-map-actions">${challengeButton}<button type="button" class="btn-cc" data-review-action="map-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">Open</button></div>
         </article>`;
@@ -2666,7 +2670,7 @@ class PolyglotApp {
     `).join("");
 
     this.domLessonAssessment.innerHTML = `
-      <div class="assessment-intro">${lesson.knowledgeTopic ? "Answer from memory, then review the explanation. Pass this recall check to record the topic; the language scratchpad is optional and ungraded." : "Answer from memory, then review the explanation for each item. You need at least 75% to pass this checkpoint."}</div>
+      <div class="assessment-intro">${lesson.foundationsTopic ? "No coding experience is required. Try the short exercise before answering from memory; passing records this lesson." : lesson.knowledgeTopic ? "Answer from memory, then review the explanation. Pass this recall check to record the topic; the language scratchpad is optional and ungraded." : "Answer from memory, then review the explanation for each item. You need at least 75% to pass this checkpoint."}</div>
       ${questionMarkup}
       <button class="btn-cc primary" id="btn-submit-assessment">${lesson.knowledgeTopic ? "Check topic answer" : "Check answers"}</button>
       <div class="assessment-result" id="assessment-result" aria-live="polite"></div>
@@ -2710,6 +2714,10 @@ class PolyglotApp {
   updateRunnerMethodNote() {
     if (!this.domRunnerMethodNote) return;
     const lesson = this.getCurrentLesson();
+    if (lesson?.foundationsTopic) {
+      this.domRunnerMethodNote.textContent = "No prior coding knowledge is needed. Complete the short practice and recall check before moving into the language lessons.";
+      return;
+    }
     if (lesson?.knowledgeTopic) {
       const runtime = this.runtimeInventory?.[this.currentCourseId];
       this.domRunnerMethodNote.textContent = runtime?.available
@@ -3028,9 +3036,11 @@ class PolyglotApp {
       const heading = this.domLessonSuccessBanner.querySelector("div:nth-child(2)");
       const description = this.domLessonSuccessBanner.querySelector("div:nth-child(3)");
       if (heading) heading.textContent = "Knowledge Check Passed!";
-      if (description) description.textContent = lesson.knowledgeTopic
-        ? "You recalled this topic correctly. Try its language challenge when you are ready."
-        : "You reviewed the key ideas for this stage. Continue when you are ready.";
+      if (description) description.textContent = lesson.foundationsTopic
+        ? "You recalled a core programming idea. Continue to your first language lesson when you are ready."
+        : lesson.knowledgeTopic
+          ? "You recalled this topic correctly. Try its language challenge when you are ready."
+          : "You reviewed the key ideas for this stage. Continue when you are ready.";
     }
     this.renderCapstoneReflection(lesson, true);
     this.domLessonSuccessBanner.classList.add("visible");
@@ -3327,7 +3337,7 @@ class PolyglotApp {
         </div>
         <div class="lang-card-desc">${c.tagline}</div>
         <div style="font-size: 11.5px; color: var(--accent-cyan); font-weight: 700; margin-top: 4px;">
-          ${c.units.length} Stages • ${flat.filter(l => !l.assessmentOnly).length} Lessons • Beginner to mastery
+          ${c.units.length} Stages • ${flat.filter(l => !l.assessmentOnly || l.knowledgeTopic).length} Lessons • Beginner to mastery
         </div>
       `;
       card.addEventListener("click", () => {
@@ -3372,7 +3382,7 @@ class PolyglotApp {
           <div class="syllabus-status-icon">${isCompleted ? "✓" : (thisIdx + 1)}</div>
           <div class="syllabus-lesson-info">
             <div class="syllabus-lesson-title">${l.title}</div>
-            <div class="syllabus-lesson-tasks">${l.knowledgeTopic ? "1 Recall Check · Optional Language Challenge" : l.assessmentOnly ? `${l.assessment.length} Review Questions` : `${l.tasks.length} Step-by-Step Tasks`}</div>
+            <div class="syllabus-lesson-tasks">${l.foundationsTopic ? "1 Recall Check · Paper Exercise" : l.knowledgeTopic ? "1 Recall Check · Optional Language Challenge" : l.assessmentOnly ? `${l.assessment.length} Review Questions` : `${l.tasks.length} Step-by-Step Tasks`}</div>
           </div>
         `;
         item.addEventListener("click", () => {

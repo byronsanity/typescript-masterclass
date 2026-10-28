@@ -36,7 +36,9 @@ function runtimeInventory() {
     java: { available: probe("javac", ["-version"], /javac\s/i) && probe("java", ["-version"], /version/i), label: "Java JDK", detail: "Install JDK 17 or newer (both java and javac), then restart npm start." },
     php: { available: probe("php", ["-v"], /PHP\s+\d/i), label: "PHP", detail: "Install PHP CLI, add php to PATH, and enable PDO SQLite for the database capstone." },
     cpp: { available: probe("g++", ["--version"], /g\+\+/i) || probe("clang++", ["--version"], /clang version/i), label: "C++ compiler", detail: "Install a C++20 g++ or clang++ compiler, then restart npm start." },
-    csharp: { available: (() => { try { return spawnSync("dotnet", ["--list-sdks"], { encoding: "utf8", timeout: 1800, windowsHide: true }).stdout.trim().length > 0; } catch { return false; } })(), label: ".NET SDK", detail: "Install the .NET SDK (8 or newer). A runtime alone cannot compile C# lessons; restart npm start after installation." }
+    csharp: { available: (() => { try { return spawnSync("dotnet", ["--list-sdks"], { encoding: "utf8", timeout: 1800, windowsHide: true }).stdout.trim().length > 0; } catch { return false; } })(), label: ".NET SDK", detail: "Install the .NET SDK (8 or newer). A runtime alone cannot compile C# lessons; restart npm start after installation." },
+    ruby: { available: probe("ruby", ["--version"], /ruby\s/i), label: "Ruby", detail: "Install Ruby and make the ruby command available on PATH, then restart npm start." },
+    c: { available: probe("gcc", ["--version"], /gcc/i) || probe("clang", ["--version"], /clang version/i), label: "C compiler", detail: "Install GCC or Clang and make gcc or clang available on PATH, then restart npm start." }
   };
 }
 
@@ -210,7 +212,7 @@ async function runSql(code, harness = "", prefix = "", suppliedBindings) {
 }
 
 function getExtension(language, filename) {
-  const extensions = { javascript: ".js", typescript: ".ts", python: ".py", sql: ".sql", rust: ".rs", go: ".go", java: ".java", php: ".php", cpp: ".cpp", csharp: ".cs" };
+  const extensions = { javascript: ".js", typescript: ".ts", python: ".py", sql: ".sql", rust: ".rs", go: ".go", java: ".java", php: ".php", cpp: ".cpp", csharp: ".cs", ruby: ".rb", c: ".c" };
   const ext = path.extname(String(filename || ""));
   return ext === extensions[language] ? ext : extensions[language];
 }
@@ -226,6 +228,7 @@ async function executeLesson(language, source, filename, stdin, harness = "", pr
     const phpPrefix = language === "php" && /\?>\s*$/.test(prefix) && !/^\s*<\?php/i.test(source) ? `${prefix}\n<?php\n` : prefix;
     await write(path.basename(file), `${phpPrefix}${source}${harness ? `\n\n${harness}` : ""}`);
     if (language === "javascript") return await execute(process.execPath, [file]);
+    if (language === "ruby") return await execute("ruby", [file]);
     if (language === "typescript") {
       if (!RUNTIMES.typescript.available) return { ok: false, stdout: "", stderr: RUNTIMES.typescript.detail, exitCode: -1 };
       const tsc = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
@@ -243,6 +246,13 @@ async function executeLesson(language, source, filename, stdin, harness = "", pr
       if (!compiled.ok) return compiled;
       const mainClass = /\bpublic\s+class\s+([A-Za-z_$][\w$]*)/.exec(source)?.[1] || path.basename(file, ".java");
       return await execute("java", ["-cp", directory, mainClass]);
+    }
+    if (language === "c") {
+      const compiler = probe("gcc", ["--version"], /gcc/i) ? "gcc" : "clang";
+      const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
+      const compiled = await execute(compiler, ["-std=c17", "-Wall", "-Wextra", "-Wpedantic", file, "-o", outputFile], { timeout: 10000 });
+      if (!compiled.ok) return compiled;
+      return await execute(outputFile, []);
     }
     if (language === "cpp") {
       const compiler = probe("g++", ["--version"], /g\+\+/i) ? "g++" : "clang++";

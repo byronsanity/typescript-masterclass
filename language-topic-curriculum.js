@@ -15,6 +15,10 @@
     cpp: { name: "C++", extension: "cpp", command: "c++ main.cpp", starter: `#include <iostream>\n\nint main() {\n    std::cout << "Scratch program ready.\\n";\n}\n` },
     csharp: { name: "C#", extension: "cs", command: "dotnet run", starter: `using System;\n\npublic class Program {\n    public static void Main() {\n        Console.WriteLine("Scratch program ready.");\n    }\n}\n` }
   };
+  Object.assign(languages, {
+    ruby: { name: 'Ruby', extension: 'rb', command: 'ruby Main.rb', starter: 'puts "Scratch program ready."\n' },
+    c: { name: 'C', extension: 'c', command: 'Run the C program', starter: '#include <stdio.h>\n\nint main(void) {\n    puts("Scratch program ready.");\n    return 0;\n}\n' }
+  });
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
   })[character]);

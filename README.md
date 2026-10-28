@@ -1,25 +1,25 @@
 # Polyglot Programming School
 
-The project also includes a 76-topic cross-language Study Library for problem solving, tools, data structures and algorithms, programming styles, testing, debugging, networks, security, architecture, performance, software delivery, and effective use of AI as a programming tutor. Each topic has a plain-language explanation, key vocabulary, a worked example, a practice prompt, and a stretch challenge. Security lessons also link to primary OWASP and NIST references. Its algorithms path progresses from complexity and recursion through search, trees, graphs, and design strategies.
+The project also includes a 176-topic cross-language Study Library for programming foundations, tools, data structures and algorithms, programming styles, testing, debugging, networks, security, architecture, performance, software delivery, and effective use of AI as a programming tutor. One hundred added topics span beginner through expert levels, including zero-start coding concepts, language and service design, concurrency, distributed systems, reliability, privacy, and technical leadership. Every topic has a plain-language explanation, vocabulary, a worked example, practice, and a stretch challenge. Security lessons also link to primary OWASP and NIST references. Its algorithms path progresses from complexity and recursion through search, trees, graphs, and design strategies.
 
-An interactive, browser-based course for learning programming by reading, predicting, writing, running, and explaining code. All twelve tracks start from zero and build through foundations, core skills, advanced practice, and mastery projects. The course includes 1,395 instructional lessons, 118 stage reviews, 1,548 guided exercise checks, 12 portfolio capstones, a 76-topic cross-language Study Library, and 96 Socratic practice prompts across twelve languages.
+An interactive, browser-based course for learning programming by reading, predicting, writing, running, and explaining code. All twelve tracks start from zero and build through foundations, core skills, advanced practice, and mastery projects. The course includes 2,595 instructional lessons, 118 stage reviews, 1,548 guided exercise checks, 12 portfolio capstones, a 176-topic cross-language Study Library, and 96 Socratic practice prompts across twelve languages.
 
-Every track begins with **Coding Foundations: Start from Zero**, an eight-lesson path for learners with no programming experience. It teaches what programs do, how to plan a solution, save and run code, trace values, distinguish error types, test boundaries, debug from evidence, and use help or AI as a tutor. Each language track also includes all 76 guided Study Library lessons in its beginner, intermediate, advanced, or expert stage. Every Study Library lesson has a learning goal, vocabulary, explanation, worked example, trace, common pitfall, practice prompt, stretch challenge, and recall check. The language editor is an optional scratchpad; its output is not graded, and only the recall check records progress. Lesson counts below include the eight Coding Foundations topics and exclude stage review checkpoints.
+Every track begins with **Coding Foundations: Start from Zero**, an eight-lesson path for learners with no programming experience. It teaches what programs do, how to plan a solution, save and run code, trace values, distinguish error types, test boundaries, debug from evidence, and use help or AI as a tutor. Each language track also includes all 176 guided Study Library lessons in its beginner, intermediate, advanced, or expert stage. Every Study Library lesson has a learning goal, vocabulary, explanation, worked example, trace, common pitfall, practice prompt, stretch challenge, and recall check. The language editor is an optional scratchpad; its output is not graded, and only the recall check records progress. Lesson counts below include the eight Coding Foundations topics and exclude stage review checkpoints.
 
 | Language track | Instructional topics |
 | --- | ---: |
-| TypeScript | 122 |
-| Python 3 | 116 |
-| SQL | 114 |
-| Rust | 117 |
-| Go | 117 |
-| JavaScript | 117 |
-| Java | 118 |
-| PHP | 118 |
-| C++ | 118 |
-| C# | 116 |
-| Ruby | 111 |
-| C | 111 |
+| TypeScript | 222 |
+| Python 3 | 216 |
+| SQL | 214 |
+| Rust | 217 |
+| Go | 217 |
+| JavaScript | 217 |
+| Java | 218 |
+| PHP | 218 |
+| C++ | 218 |
+| C# | 216 |
+| Ruby | 211 |
+| C | 211 |
 
 - **TypeScript** — programming foundations, type modeling, narrowing, generics, type-level programming, project tooling, runtime validation, and API design.
 - **Python 3** — syntax, collections, functions, errors, files, modules, testing, iteration, typing, async I/O, performance, and secure coding.
@@ -63,7 +63,7 @@ The Review dashboard also includes a **Portfolio builder** for the twelve langua
 
 Use an AI assistant as a tutor: ask it to explain an error, give one hint at a time, or ask you questions about your approach. Try not to accept a complete solution before you have made an attempt.
 
-The header's **Study Library** also provides 76 guided topics on cross-language programming skills, with searchable levels, worked examples, self-check questions, challenges, and saved review progress. Its eight-topic **Testing & Verification Mastery Path** moves from first assertions and boundary cases through test-driven development, test isolation, integration and contract testing, property-based tests, mutation testing, fuzzing, and reliable async checks in continuous integration. The eight-topic **AI as a Programming Tutor Path** shows learners how to plan before asking for help, request hints, trace and test suggestions, check official documentation, debug with evidence, review security, and explain their own solutions. The eight-topic **Git and Collaboration Mastery Path** progresses from the working tree and staging area through focused history, branches, reviews, conflict recovery, safe undo, and release tags. The ten-topic **Secure Software Engineering Path** takes learners from threat models through validation, injection prevention, authorization, sessions, password storage, dependency and secret handling, privacy, resource limits, and vulnerability response. Security lessons link to primary guidance so learners can check details and continue studying. The algorithms path moves from growth analysis to recursion, stacks and queues, search and sorting, hash tables, trees, graphs, and algorithm design strategies. Advanced team-workflow topics add CI quality gates, deployment and rollback drills, and incident runbooks.
+The header's **Study Library** also provides 176 guided topics on cross-language programming skills, with searchable levels, worked examples, self-check questions, challenges, and saved review progress. Its 25 new beginner topics strengthen core coding and tool skills; the intermediate topics develop dependable APIs, data handling, testing, and delivery; advanced topics address concurrency, distributed workflows, performance, and resilience; expert topics cover architecture, data governance, reliability strategy, and professional practice. Its eight-topic **Testing & Verification Mastery Path** moves from first assertions and boundary cases through test-driven development, test isolation, integration and contract testing, property-based tests, mutation testing, fuzzing, and reliable async checks in continuous integration. The eight-topic **AI as a Programming Tutor Path** shows learners how to plan before asking for help, request hints, trace and test suggestions, check official documentation, debug with evidence, review security, and explain their own solutions. The eight-topic **Git and Collaboration Mastery Path** progresses from the working tree and staging area through focused history, branches, reviews, conflict recovery, safe undo, and release tags. The ten-topic **Secure Software Engineering Path** takes learners from threat models through validation, injection prevention, authorization, sessions, password storage, dependency and secret handling, privacy, resource limits, and vulnerability response. Security lessons link to primary guidance so learners can check details and continue studying. The algorithms path moves from growth analysis to recursion, stacks and queues, search and sorting, hash tables, trees, graphs, and algorithm design strategies. Advanced team-workflow topics add CI quality gates, deployment and rollback drills, and incident runbooks.
 
 ## Curriculum scope
 
@@ -102,6 +102,7 @@ The course list, syllabus, lesson navigation, and completion progress are genera
 
 - `study-library.js` adds the searchable cross-language study topics and learner review progress.
 - `study-library-content.js` contains the additional guided modules on programming styles, runtime memory, networking, accessibility, containers, distributed systems, algorithm correctness, reliability, and the algorithms learning path.
+- `extra-study-library-content.js` adds 100 cross-language topics, with 25 each at beginner, intermediate, advanced, and expert levels.
 - `testing-mastery-content.js` adds the eight-step cross-language Testing & Verification Mastery Path.
 - `track-labs.js` adds one language-specific mastery lab to each of the original ten courses and includes a review question for each new lab.
 - `mastery-curriculum.js` adds fifth-stage advanced challenges and independent review to the original ten language tracks.
@@ -117,7 +118,7 @@ The course list, syllabus, lesson navigation, and completion progress are genera
 - `ai-programming-practice-content.js` adds an eight-topic path for using AI as a tutor while keeping the learner responsible for planning, verification, security review, and teach-back.
 - `git-mastery-content.js` adds repository fundamentals, focused staging, useful history, branches, safe recovery, and release tagging to the Git mastery path; existing review and conflict lessons complete its eight steps.
 - `secure-software-content.js` adds nine guided security lessons; paired with the existing privacy lesson, they form a ten-step secure software path with OWASP and NIST references.
-- `language-topic-curriculum.js` adds all 76 guided Study Library topics to every language track, with per-topic recall checks and optional language scratchpads.
+- `language-topic-curriculum.js` adds all 176 guided Study Library topics to every language track, with per-topic recall checks and optional language scratchpads.
 - `additional-language-practice.js` adds eight Socratic questions and four tagged skills each for Ruby and C.
 - `socratic-practice-content.js` contains the original 80 language-specific prompts; Ruby and C add 16 more.
 - `skill-runtime-checks.js` connects the original 40 tagged skills to executable normal, boundary, empty, and failure checks; Ruby and C provide their runtime checks in their language lessons.

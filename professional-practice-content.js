@@ -1,7 +1,7 @@
 /* Advanced team workflow and release exercises for the shared Study Library. */
 window.POLYGLOT_STUDY_LIBRARY_EXTRA.push(
   {
-    id: "git-team-delivery", level: "Intermediate", area: "Team workflow", title: "Practice a complete Git review workflow",
+    id: "git-team-delivery", learningPath: "git-mastery", pathStep: 6, level: "Intermediate", area: "Team workflow", title: "Practice a complete Git review workflow",
     summary: "Move a focused change from a branch through review and merge while keeping the shared branch stable.",
     why: "Teams need a shared history that explains why changes happened. A reviewable branch makes discussion and rollback easier.",
     terms: [["Feature branch", "A short-lived branch for one change."], ["Pull request", "A proposal to review and merge a branch."], ["Diff", "A view of what changed between two versions."], ["Protected branch", "A branch that requires checks or review before updates are accepted."]],
@@ -16,7 +16,7 @@ window.POLYGLOT_STUDY_LIBRARY_EXTRA.push(
     answer: "The user or engineering goal, a concise implementation summary, checks that ran, known limitations, and any risky areas that need review."
   },
   {
-    id: "git-conflict-recovery", level: "Advanced", area: "Team workflow", title: "Resolve merge conflicts without losing work",
+    id: "git-conflict-recovery", learningPath: "git-mastery", pathStep: 5, level: "Intermediate", area: "Team workflow", title: "Resolve merge conflicts without losing work",
     summary: "Use repository history and tests to combine concurrent edits deliberately, or safely abandon a merge when needed.",
     why: "A conflict is Git asking a person to decide how two edits fit together. Choosing a side blindly can silently remove valid behavior.",
     terms: [["Merge base", "The common ancestor from which two branches diverged."], ["Conflict marker", "Text Git adds to show competing edits that need a decision."], ["Abort", "Cancel an in-progress merge and return to its starting state."], ["Resolution commit", "A recorded commit that contains the combined, reviewed result."]],

@@ -277,6 +277,8 @@
   const testingPathProgress = document.getElementById("testing-path-progress");
   const aiTutorPathButton = document.getElementById("study-library-ai-tutor-path-toggle");
   const aiTutorPathProgress = document.getElementById("ai-tutor-path-progress");
+  const gitMasteryPathButton = document.getElementById("study-library-git-mastery-path-toggle");
+  const gitMasteryPathProgress = document.getElementById("git-mastery-path-progress");
   if (!levelFilter || !grid || !search || !modal || !openButton || !closeButton) return;
 
   const storageKey = "cc_study_topics";
@@ -308,6 +310,8 @@
     const testingPathStudied = testingPath.filter((topic) => studied.has(topic.id)).length;
     const aiTutorPath = topics.filter((topic) => topic.learningPath === "ai-programming-practice");
     const aiTutorPathStudied = aiTutorPath.filter((topic) => studied.has(topic.id)).length;
+    const gitMasteryPath = topics.filter((topic) => topic.learningPath === "git-mastery");
+    const gitMasteryPathStudied = gitMasteryPath.filter((topic) => studied.has(topic.id)).length;
     if (progressLabel) progressLabel.textContent = `${count} of ${topics.length} topics studied`;
     if (progressFill) progressFill.style.width = `${(count / topics.length) * 100}%`;
     if (progressTrack) {
@@ -330,6 +334,11 @@
     if (aiTutorPathButton) {
       aiTutorPathButton.textContent = activePath === "ai-programming-practice" ? "Show all topics" : "Explore the path";
       aiTutorPathButton.setAttribute("aria-pressed", String(activePath === "ai-programming-practice"));
+    }
+    if (gitMasteryPathProgress) gitMasteryPathProgress.textContent = `${gitMasteryPathStudied} of ${gitMasteryPath.length} path topics studied`;
+    if (gitMasteryPathButton) {
+      gitMasteryPathButton.textContent = activePath === "git-mastery" ? "Show all topics" : "Explore the path";
+      gitMasteryPathButton.setAttribute("aria-pressed", String(activePath === "git-mastery"));
     }
   }
 
@@ -424,6 +433,12 @@
   });
   aiTutorPathButton?.addEventListener("click", () => {
     activePath = activePath === "ai-programming-practice" ? null : "ai-programming-practice";
+    activeLevel = "All levels";
+    search.value = "";
+    render();
+  });
+  gitMasteryPathButton?.addEventListener("click", () => {
+    activePath = activePath === "git-mastery" ? null : "git-mastery";
     activeLevel = "All levels";
     search.value = "";
     render();

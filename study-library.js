@@ -262,6 +262,8 @@
     topics.push(...window.POLYGLOT_STUDY_LIBRARY_EXTRA);
   }
 
+  window.POLYGLOT_STUDY_LIBRARY_TOPICS = topics;
+
   const levels = ["All levels", "Beginner", "Intermediate", "Advanced", "Expert"];
   const levelFilter = document.getElementById("study-library-filters");
   const grid = document.getElementById("study-library-grid");

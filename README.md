@@ -2,7 +2,22 @@
 
 The project also includes a 76-topic cross-language Study Library for problem solving, tools, data structures and algorithms, programming styles, testing, debugging, networks, security, architecture, performance, software delivery, and effective use of AI as a programming tutor. Each topic has a plain-language explanation, key vocabulary, a worked example, a practice prompt, and a stretch challenge. Security lessons also link to primary OWASP and NIST references. Its algorithms path progresses from complexity and recursion through search, trees, graphs, and design strategies.
 
-An interactive, browser-based course for learning programming by reading, predicting, writing, running, and explaining code. All ten tracks start from zero and build through foundations, core skills, advanced practice, mastery projects, and dedicated mastery and professional-practice stages. The course includes 333 instructional lessons, 110 stage reviews, over 1,500 guided exercise checks, 20 multi-skill capstones, a 76-topic cross-language Study Library, and 80 Socratic practice prompts across ten languages.
+An interactive, browser-based course for learning programming by reading, predicting, writing, running, and explaining code. All ten tracks start from zero and build through foundations, core skills, advanced practice, mastery projects, and dedicated mastery and professional-practice stages. The course includes 1,093 instructional lessons, 110 stage reviews, over 1,500 guided exercise checks, 20 multi-skill capstones, a 76-topic cross-language Study Library, and 80 Socratic practice prompts across ten languages.
+
+Each language track now includes all 76 guided Study Library lessons in the matching beginner, intermediate, advanced, or expert stage. Every lesson has a learning goal, vocabulary, explanation, worked example, trace, common pitfall, practice prompt, stretch challenge, and recall check. The concepts transfer across languages; each lesson asks learners to translate the idea into the current language. The language editor is an optional scratchpad; its output is not graded, and only the recall check records progress. Lesson counts below exclude stage review checkpoints.
+
+| Language track | Instructional topics |
+| --- | ---: |
+| TypeScript | 114 |
+| Python 3 | 108 |
+| SQL | 106 |
+| Rust | 109 |
+| Go | 109 |
+| JavaScript | 109 |
+| Java | 110 |
+| PHP | 110 |
+| C++ | 110 |
+| C# | 108 |
 
 - **TypeScript** — programming foundations, type modeling, narrowing, generics, type-level programming, project tooling, runtime validation, and API design.
 - **Python 3** — syntax, collections, functions, errors, files, modules, testing, iteration, typing, async I/O, performance, and secure coding.
@@ -96,6 +111,7 @@ The course list, syllabus, lesson navigation, and completion progress are genera
 - `ai-programming-practice-content.js` adds an eight-topic path for using AI as a tutor while keeping the learner responsible for planning, verification, security review, and teach-back.
 - `git-mastery-content.js` adds repository fundamentals, focused staging, useful history, branches, safe recovery, and release tagging to the Git mastery path; existing review and conflict lessons complete its eight steps.
 - `secure-software-content.js` adds nine guided security lessons; paired with the existing privacy lesson, they form a ten-step secure software path with OWASP and NIST references.
+- `language-topic-curriculum.js` adds all 76 guided Study Library topics to every language track, with per-topic recall checks and optional language scratchpads.
 - `socratic-practice-content.js` contains the 40 language-specific prediction, debugging, and design prompts used by Practice.
 - `skill-runtime-checks.js` connects all 40 tagged skills to executable normal, boundary, empty, and failure checks.
 - `.github/workflows/quality.yml` checks JavaScript syntax and runs the TypeScript exercise typecheck on GitHub Actions.

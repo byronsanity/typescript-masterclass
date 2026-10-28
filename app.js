@@ -549,11 +549,12 @@ class PolyglotApp {
     if (isIndependentChallenge) this.renderIndependentChallengeSession(lesson);
     else this.domIndependentChallenge.innerHTML = "";
     const isAssessment = Boolean(lesson.assessmentOnly);
+    const hasKnowledgeCheck = isAssessment || Boolean(lesson.knowledgeTopic);
     this.domWorkspace.classList.toggle("assessment-mode", isAssessment);
     this.domInstructions.hidden = isAssessment;
     if (this.domHintContainer) this.domHintContainer.hidden = isIndependentChallenge;
-    this.domLessonAssessment.hidden = !isAssessment;
-    if (isAssessment) this.renderAssessment(lesson);
+    this.domLessonAssessment.hidden = !hasKnowledgeCheck;
+    if (hasKnowledgeCheck) this.renderAssessment(lesson);
     else this.domLessonAssessment.innerHTML = "";
     this.domFooterStepCounter.textContent = `Exercise ${currentNum} of ${totalLessons}`;
 
@@ -1666,9 +1667,9 @@ class PolyglotApp {
       const lessons = this.getFlattenedLessons(course);
       const outcomes = lessons.reduce((sum, lesson) => sum + (Array.isArray(lesson.learningTopics) ? lesson.learningTopics.length : 0), 0);
       const lessonsWithOutcomes = lessons.filter((lesson) => Array.isArray(lesson.learningTopics) && lesson.learningTopics.length > 0);
-      const mappedOutcomes = lessonsWithOutcomes.reduce((sum, lesson) => sum + (lesson.tasks?.length ? lesson.learningTopics.length : 0), 0);
-      const reviewCandidates = lessons.filter((lesson) => !lesson.assessmentOnly && !lesson.learningTopics?.length && !lesson.tasks?.length).length;
-      const outcomesWithoutChecks = lessonsWithOutcomes.reduce((sum, lesson) => sum + (lesson.tasks?.length ? 0 : lesson.learningTopics.length), 0);
+      const mappedOutcomes = lessonsWithOutcomes.reduce((sum, lesson) => sum + (lesson.tasks?.length || lesson.assessment?.length ? lesson.learningTopics.length : 0), 0);
+      const reviewCandidates = lessons.filter((lesson) => !lesson.assessmentOnly && !lesson.knowledgeTopic && !lesson.learningTopics?.length && !lesson.tasks?.length).length;
+      const outcomesWithoutChecks = lessonsWithOutcomes.reduce((sum, lesson) => sum + (lesson.tasks?.length || lesson.assessment?.length ? 0 : lesson.learningTopics.length), 0);
       const skills = this.getReviewSkillGroups(course.id).map((skill) => ({ skill, evidence: this.getSkillCodingEvidence(skill) }));
       const mappedSkills = skills.filter(({ evidence }) => evidence.lesson && evidence.taskCount > 0).length;
       totals.outcomes += outcomes;
@@ -1687,10 +1688,12 @@ class PolyglotApp {
 
       const lessonRows = lessons.map((lesson, lessonIndex) => {
         const lessonTopics = Array.isArray(lesson.learningTopics) ? lesson.learningTopics : [];
-        const evidence = lesson.assessmentOnly ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
+        const evidence = lesson.assessmentOnly || lesson.knowledgeTopic ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
         const taskCount = lesson.tasks?.length || 0;
         const runtimeCount = evidence?.testCount || 0;
-        const evidenceLabel = lesson.assessmentOnly
+        const evidenceLabel = lesson.knowledgeTopic
+          ? "Recall check; optional language scratchpad has no coding grade"
+          : lesson.assessmentOnly
           ? "Knowledge review; no coding checks configured"
           : taskCount
             ? `${evidence?.passedTaskCount || 0}/${taskCount} guided checks passed${evidence?.stale ? " | saved code needs recheck" : ""}`
@@ -1700,7 +1703,7 @@ class PolyglotApp {
           : "No runtime cases configured";
         const topicMarkup = lessonTopics.length
           ? `<ul>${lessonTopics.map((topic) => `<li>${this.escapeHtml(topic)}</li>`).join("")}</ul>`
-          : lesson.assessmentOnly
+          : lesson.assessmentOnly || lesson.knowledgeTopic
             ? `<p class="coverage-no-outcomes">Assessment lesson; outcomes are in its questions.</p>`
             : taskCount
               ? `<p class="coverage-no-outcomes">Lesson outcomes are expressed through the guided task requirements.</p>`
@@ -1729,7 +1732,7 @@ class PolyglotApp {
         </div>
       </details>`;
     }).join("");
-    this.domReviewCoverageSummary.textContent = `${totals.outcomes} named outcomes across ${totals.lessonsWithOutcomes} lessons | ${totals.mappedOutcomes}/${totals.outcomes} outcomes sit in lessons with guided checks | ${totals.mappedSkills}/${totals.skills} tagged Practice skills link to coding exercises | ${totals.reviewCandidates} lessons need mapping review | ${totals.outcomesWithoutChecks} outcomes have no guided checks`;
+    this.domReviewCoverageSummary.textContent = `${totals.outcomes} named outcomes across ${totals.lessonsWithOutcomes} lessons | ${totals.mappedOutcomes}/${totals.outcomes} outcomes sit in lessons with coding or recall checks | ${totals.mappedSkills}/${totals.skills} tagged Practice skills link to coding exercises | ${totals.reviewCandidates} lessons need mapping review | ${totals.outcomesWithoutChecks} outcomes have no lesson checks`;
     this.domReviewCoverageMap.innerHTML = cards || '<div class="review-dashboard-empty">No curriculum coverage data is available for this filter.</div>';
   }
 
@@ -2144,7 +2147,7 @@ class PolyglotApp {
   }
 
   getCourseLessonMapStatus(lesson, savedEvidence) {
-    if (lesson.assessmentOnly) return this.completedLessons.includes(lesson.id) ? "complete" : "not-started";
+    if (lesson.assessmentOnly || lesson.knowledgeTopic) return this.completedLessons.includes(lesson.id) ? "complete" : "not-started";
     const evidence = this.getLessonCodingEvidence(lesson, savedEvidence);
     if (evidence.complete) return "complete";
     if (evidence.stale) return "stale";
@@ -2183,7 +2186,7 @@ class PolyglotApp {
           (typeof notebookEntry.confidence === "string" && notebookEntry.confidence)
         );
         if (hasNotebook) noted += 1;
-        const evidence = lesson.assessmentOnly ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
+        const evidence = lesson.assessmentOnly || lesson.knowledgeTopic ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
         const challengeEvidence = savedChallenges && typeof savedChallenges === "object" ? savedChallenges[lesson.id] || {} : {};
         const challengeDraft = localStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
         const challengeStdin = localStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
@@ -2191,7 +2194,7 @@ class PolyglotApp {
         const challengeLabel = Number(challengeEvidence.attempts) > 0
           ? `Independent challenge: ${challengePassed ? "passed" : challengeEvidence.passed ? "recheck changed code" : `${challengeEvidence.attempts} attempt${challengeEvidence.attempts === 1 ? "" : "s"}`}`
           : "Independent challenge: not attempted";
-        const statusLabel = status === "complete" ? (lesson.assessmentOnly ? "Completed" : "Checks passed")
+        const statusLabel = status === "complete" ? (lesson.knowledgeTopic ? "Recall check passed" : lesson.assessmentOnly ? "Completed" : "Checks passed")
           : status === "stale" ? "Recheck needed"
             : status === "in-progress" ? (evidence?.stale ? "Code changed · recheck" : evidence?.testCount && evidence.passedTaskCount === evidence.taskCount && !evidence.tested ? "Runtime checks need work" : `${evidence?.passedTaskCount || 0} / ${evidence?.taskCount || lesson.tasks?.length || 0} task checks`)
               : "Not started";
@@ -2200,11 +2203,11 @@ class PolyglotApp {
         const prerequisite = lessonIndex > 0 ? lessons[lessonIndex - 1] : null;
         const prerequisiteStatus = prerequisite ? this.getCourseLessonMapStatus(prerequisite, savedEvidence) : "complete";
         const detailMarkup = `<details class="course-map-lesson-details"><summary>Skills and prerequisites</summary>${outcomes.length ? `<ul>${outcomes.map((outcome) => `<li>${this.escapeHtml(outcome)}</li>`).join("")}</ul>` : "<p>Review the lesson explanation and complete its listed tasks.</p>"}<p><strong>Recommended lead-in:</strong> ${prerequisite ? `${this.escapeHtml(prerequisite.title)} · ${prerequisiteStatus === "complete" ? "complete" : "not complete yet"}` : "Start here; there is no earlier lesson in this track."}</p></details>`;
-        const challengeButton = !lesson.assessmentOnly && !lesson.capstone && lesson.tasks?.length
+        const challengeButton = !lesson.assessmentOnly && !lesson.knowledgeTopic && !lesson.capstone && lesson.tasks?.length
           ? `<button type="button" class="btn-cc" data-review-action="map-challenge" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">${Number(challengeEvidence.attempts) > 0 ? (challengePassed ? "Review challenge" : "Resume challenge") : "Try independently"}</button>`
           : "";
         return `<article class="course-map-lesson ${className}">
-          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`} · ${hasNotebook ? "Reflection saved" : "No reflection yet"}</small><small>${this.escapeHtml(challengeLabel)}</small>${detailMarkup}</div>
+          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.knowledgeTopic ? "1 recall check · optional language scratchpad" : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`} · ${hasNotebook ? "Reflection saved" : "No reflection yet"}</small><small>${this.escapeHtml(challengeLabel)}</small>${detailMarkup}</div>
           <strong>${this.escapeHtml(statusLabel)}</strong>
           <div class="course-map-actions">${challengeButton}<button type="button" class="btn-cc" data-review-action="map-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">Open</button></div>
         </article>`;
@@ -2663,9 +2666,9 @@ class PolyglotApp {
     `).join("");
 
     this.domLessonAssessment.innerHTML = `
-      <div class="assessment-intro">Answer from memory, then review the explanation for each item. You need at least 75% to pass this checkpoint.</div>
+      <div class="assessment-intro">${lesson.knowledgeTopic ? "Answer from memory, then review the explanation. Pass this recall check to record the topic; the language scratchpad is optional and ungraded." : "Answer from memory, then review the explanation for each item. You need at least 75% to pass this checkpoint."}</div>
       ${questionMarkup}
-      <button class="btn-cc primary" id="btn-submit-assessment">Check answers</button>
+      <button class="btn-cc primary" id="btn-submit-assessment">${lesson.knowledgeTopic ? "Check topic answer" : "Check answers"}</button>
       <div class="assessment-result" id="assessment-result" aria-live="polite"></div>
     `;
     document.getElementById("btn-submit-assessment").addEventListener("click", () => this.submitAssessment(lesson));
@@ -2685,8 +2688,8 @@ class PolyglotApp {
     const passed = percent >= 75;
     const result = document.getElementById("assessment-result");
     result.textContent = passed
-      ? `Checkpoint passed: ${score} of ${lesson.assessment.length} correct (${percent}%). Review the explanations, then continue.`
-      : `You got ${score} of ${lesson.assessment.length} correct (${percent}%). Read the explanations and try again; 75% is required.`;
+      ? `${lesson.knowledgeTopic ? "Topic check passed" : "Checkpoint passed"}: ${score} of ${lesson.assessment.length} correct (${percent}%). Review the explanation, then continue.`
+      : `You got ${score} of ${lesson.assessment.length} correct (${percent}%). Read the explanation and try again; 75% is required.`;
     result.style.color = passed ? "var(--accent-green)" : "var(--accent-yellow)";
     if (passed) this.completeLesson(lesson, "Knowledge check passed.");
   }
@@ -2706,13 +2709,20 @@ class PolyglotApp {
 
   updateRunnerMethodNote() {
     if (!this.domRunnerMethodNote) return;
+    const lesson = this.getCurrentLesson();
+    if (lesson?.knowledgeTopic) {
+      const runtime = this.runtimeInventory?.[this.currentCourseId];
+      this.domRunnerMethodNote.textContent = runtime?.available
+        ? `${runtime.label} can run this optional scratchpad. Output is not graded; pass the recall check to record the topic.`
+        : `Optional ${this.courses[this.currentCourseId]?.name || "language"} scratchpad; a local runtime is needed to run it. The recall check records topic progress.`;
+      return;
+    }
     if (!this.runtimeInventory) {
       this.domRunnerMethodNote.textContent = "Start this course with npm start to enable real compilers and behavioral checks. Code runs locally with your user permissions; only run code you trust.";
       return;
     }
     const runtime = this.runtimeInventory[this.currentCourseId];
     if (!runtime) return;
-    const lesson = this.getCurrentLesson();
     if (lesson.assessmentOnly) {
       this.domRunnerMethodNote.textContent = "Knowledge checkpoint. Answer from memory and review the feedback after submitting.";
     } else if (runtime.available && lesson.runnerMode === "native") {
@@ -2840,7 +2850,13 @@ class PolyglotApp {
           if (result.stderr) this.appendTerminalLine(expectedFailure && executionMatched ? "system" : (result.ok ? "system" : "error"), result.stderr.trim());
           if (result.stdout) this.appendTerminalLine(result.ok ? "log" : "error", result.stdout.trimEnd());
           const checkName = test.name ? ` “${test.name}”` : ` ${index + 1}`;
-          this.appendTerminalLine(passed ? "success" : "error", passed ? `Behavior check${checkName} passed.` : `Behavior check${checkName} failed. Compare output with the expected result.`);
+          if (lesson.knowledgeTopic) {
+            this.appendTerminalLine(passed ? "success" : "error", passed
+              ? "Scratch program ran; no correctness check is configured for this optional exercise."
+              : "Scratch program did not finish successfully. Review the error and try again.");
+          } else {
+            this.appendTerminalLine(passed ? "success" : "error", passed ? `Behavior check${checkName} passed.` : `Behavior check${checkName} failed. Compare output with the expected result.`);
+          }
           if (!passed) this.renderBehaviorFailure(test, result, output, index);
         }
         runResult = { ...(runResult || {}), behaviorResults };
@@ -2871,6 +2887,12 @@ class PolyglotApp {
       this.appendTerminalLine("error", `Runner error: ${error.message}`);
     } finally {
       this.domBtnRunCode.disabled = false;
+    }
+
+    if (lesson.knowledgeTopic) {
+      this.appendTerminalLine("system", "This scratch run is optional and ungraded. Pass the recall check to record lesson progress.");
+      this.domTerminalBody.scrollTop = this.domTerminalBody.scrollHeight;
+      return;
     }
 
     let allPassed = true;
@@ -3002,11 +3024,13 @@ class PolyglotApp {
     }
     this.playSound("lesson_complete");
     this.triggerConfetti();
-    if (lesson.assessmentOnly) {
+    if (lesson.assessmentOnly || lesson.knowledgeTopic) {
       const heading = this.domLessonSuccessBanner.querySelector("div:nth-child(2)");
       const description = this.domLessonSuccessBanner.querySelector("div:nth-child(3)");
       if (heading) heading.textContent = "Knowledge Check Passed!";
-      if (description) description.textContent = "You reviewed the key ideas for this stage. Continue when you are ready.";
+      if (description) description.textContent = lesson.knowledgeTopic
+        ? "You recalled this topic correctly. Try its language challenge when you are ready."
+        : "You reviewed the key ideas for this stage. Continue when you are ready.";
     }
     this.renderCapstoneReflection(lesson, true);
     this.domLessonSuccessBanner.classList.add("visible");
@@ -3348,7 +3372,7 @@ class PolyglotApp {
           <div class="syllabus-status-icon">${isCompleted ? "✓" : (thisIdx + 1)}</div>
           <div class="syllabus-lesson-info">
             <div class="syllabus-lesson-title">${l.title}</div>
-            <div class="syllabus-lesson-tasks">${l.assessmentOnly ? `${l.assessment.length} Review Questions` : `${l.tasks.length} Step-by-Step Tasks`}</div>
+            <div class="syllabus-lesson-tasks">${l.knowledgeTopic ? "1 Recall Check · Optional Language Challenge" : l.assessmentOnly ? `${l.assessment.length} Review Questions` : `${l.tasks.length} Step-by-Step Tasks`}</div>
           </div>
         `;
         item.addEventListener("click", () => {

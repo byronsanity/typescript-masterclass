@@ -23,9 +23,9 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Check JavaScript curriculum and runner syntax
+      - name: Check all project JavaScript syntax
         run: |
-          for file in app.js server.js content.js expanded-curriculum.js comprehensive-curriculum.js track-labs.js mastery-curriculum.js portfolio-curriculum.js portfolio-verification.js debugging-curriculum.js study-library-content.js testing-mastery-content.js professional-practice-content.js study-library.js additional-language-curriculum.js coding-foundations-curriculum.js language-topic-curriculum.js additional-language-practice.js extra-study-library-content.js; do
+          for file in *.js; do
             node --check "$file"
           done
       - name: Typecheck the TypeScript exercises

@@ -287,6 +287,7 @@
 
   const storageKey = "cc_study_topics";
   const legacyStorageKey = "polyglot_study_topics_v1";
+  const progressStorage = window.POLYGLOT_PROGRESS_STORAGE;
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
   })[char]);
@@ -300,17 +301,31 @@
     }
   };
   const readStudied = () => {
-    try {
-      let raw = localStorage.getItem(storageKey);
-      if (raw === null) {
-        raw = localStorage.getItem(legacyStorageKey) || "[]";
-        try { localStorage.setItem(storageKey, raw); } catch (_error) { /* Existing progress remains readable when storage is full. */ }
+    const parseSavedTopics = (key, raw) => {
+      if (raw === null) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+          progressStorage.markProblem(key, "study topics must be stored as a JSON array");
+          return null;
+        }
+        const valid = parsed.filter((id) => typeof id === "string" && id.length <= 240);
+        if (valid.length !== parsed.length) progressStorage.markProblem(key, "some study topic entries were not valid text");
+        return new Set(valid.filter((id) => topics.some((topic) => topic.id === id)));
+      } catch (_error) {
+        progressStorage.markProblem(key, "saved study topics could not be parsed");
+        return null;
       }
-      const stored = JSON.parse(raw || "[]");
-      return new Set(Array.isArray(stored) ? stored.filter((id) => topics.some((topic) => topic.id === id)) : []);
-    } catch (_error) {
-      return new Set();
-    }
+    };
+
+    const currentRaw = progressStorage.getItem(storageKey);
+    const current = parseSavedTopics(storageKey, currentRaw);
+    if (current) return current;
+
+    const legacyRaw = progressStorage.getItem(legacyStorageKey);
+    const legacy = parseSavedTopics(legacyStorageKey, legacyRaw);
+    if (legacy && currentRaw === null) progressStorage.setItem(storageKey, JSON.stringify([...legacy]));
+    return legacy || new Set();
   };
   let studied = readStudied();
   let activeLevel = "All levels";
@@ -334,11 +349,13 @@
       progressTrack.setAttribute("aria-valuenow", String(count));
     }
     if (courseContext) {
-      const selectedCourse = localStorage.getItem("cc_course") || "";
-      const labels = { typescript:"TypeScript", python:"Python", sql:"SQL", rust:"Rust", go:"Go", javascript:"JavaScript", java:"Java", php:"PHP", cpp:"C++", csharp:"C#" };
-      courseContext.textContent = selectedCourse && labels[selectedCourse]
-        ? `Connect each idea to your ${labels[selectedCourse]} lessons`
-        : "For every programming language";
+      const selectedCourse = progressStorage.getItem("cc_course") || "";
+      const selectedName = selectedCourse && typeof CODECADEMY_COURSES !== "undefined"
+        ? CODECADEMY_COURSES[selectedCourse]?.name
+        : "";
+      courseContext.textContent = selectedName
+        ? `Supplemental topics to connect with your ${selectedName} lessons`
+        : "Supplemental topics across language tracks";
     }
     if (testingPathProgress) testingPathProgress.textContent = `${testingPathStudied} of ${testingPath.length} path topics studied`;
     if (testingPathButton) {
@@ -495,7 +512,12 @@
     if (studied.has(id)) studied.delete(id);
     else studied.add(id);
     expanded.add(id);
-    try { localStorage.setItem(storageKey, JSON.stringify([...studied])); } catch (_error) { /* Progress remains usable in this session. */ }
+    progressStorage.setItem(storageKey, JSON.stringify([...studied]));
+    render();
+  });
+
+  window.addEventListener("polyglot-progress-restored", () => {
+    studied = readStudied();
     render();
   });
 

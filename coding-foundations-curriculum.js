@@ -1,4 +1,4 @@
-/* Put a patient, language-independent introduction before every language's syntax path. */
+/* Add optional shared zero-start lessons after every selected language's own course path. */
 (() => {
   const lessons = [
     {
@@ -87,10 +87,27 @@
   })[character]);
 
   Object.values(CODECADEMY_COURSES).forEach((course) => {
-    const entries = lessons.map((item) => ({
+    const entries = lessons.map((source) => {
+      const walkthroughLesson = course.catalog?.executionMode === "walkthrough" && source.id === "first-editor-and-file";
+      const item = walkthroughLesson ? {
+        ...source,
+        title: "Save a file and follow its setup guide",
+        explanation: "A text editor stores source code in a file. Save your changes, then use the language's documented browser, compiler, interpreter, or IDE. This project does not execute this track, so its Run button is disabled.",
+        example: "edit source -> save file -> read setup guide -> open browser or run language tool -> inspect result",
+        practice: "Find the official setup guide linked in a lesson and name the tool you would use to open or run its example.",
+        question: "Why save a source file before previewing or running it?",
+        answer: "The browser or language tool reads the saved file, so unsaved edits may not be part of the version being checked.",
+        choices: [
+          "The browser or language tool reads the saved file, so unsaved edits may not be part of the version being checked.",
+          "Saving makes the program correct automatically.",
+          "Every added track can run inside this project's local runner.",
+          "A terminal permanently changes the source code when it runs."
+        ]
+      } : source;
+      return ({
       id: course.id + "-foundation-" + item.id,
       title: item.title,
-      badge: "START HERE · NO EXPERIENCE NEEDED",
+      badge: "SUPPLEMENTAL · NO EXPERIENCE NEEDED",
       assessmentOnly: true,
       knowledgeTopic: true,
       foundationsTopic: true,
@@ -102,10 +119,12 @@
         "<section><h4>Worked example</h4><pre><code>" + html(item.example) + "</code></pre></section>" +
         "<section><h4>Try it yourself</h4><p>" + html(item.practice) + "</p><details><summary>Show the self-check answer</summary><p><strong>" + html(item.question) + "</strong></p><p>" + html(item.answer) + "</p></details>",
       assessment: [{ prompt: item.question, choices: item.choices, answer: item.choices.indexOf(item.answer), explanation: item.answer }]
-    }));
-    course.units.unshift({
+    });
+    });
+    course.units.push({
       id: course.id + "-coding-foundations",
-      title: "Coding Foundations: Start from Zero",
+      title: "Supplemental: Coding Foundations — Start from Zero",
+      supplemental: true,
       lessons: entries
     });
   });

@@ -39,6 +39,8 @@
           <div class="progress-bar-fill" id="progress-bar-fill" style="width: 0%;"></div>
         </div>
       </div>
+      <p id="device-save-status" class="device-save-status" role="status" aria-live="polite">Saved on this device</p>
+      <p id="track-requirements-summary" class="track-requirements-summary" role="status" aria-live="polite">Track requirements will appear here.</p>
 
       <button class="btn-cc" id="btn-open-syllabus" title="View this language path from beginner to mastery">
         <span>☰</span>
@@ -48,14 +50,14 @@
 
     <!-- Actions: Cheatsheet, Sound, Theme -->
     <div class="cc-header-actions">
-      <button class="btn-cc" id="btn-open-cheatsheet" title="Browse the shared programming glossary">
+      <button class="btn-cc" id="btn-open-cheatsheet" title="Browse this language's terms and shared concepts">
         <span>📖</span>
-        <span>Encyclopedia</span>
+        <span>Glossary</span>
       </button>
 
-      <button class="btn-cc study-library-launch" id="btn-open-study-library" title="Study programming concepts beyond language syntax">
+      <button class="btn-cc study-library-launch" id="btn-open-study-library" title="Optional supplemental cross-language study topics">
         <span>🧭</span>
-        <span>Study Library</span>
+        <span>Supplemental Library</span>
       </button>
 
       <button class="btn-cc" id="btn-open-socratic" title="Practice predicting, debugging, and explaining code">
@@ -98,6 +100,11 @@
         <h1 class="lesson-title" id="lesson-headline">Loading lesson...</h1>
 
         <section class="independent-challenge" id="independent-challenge-session" hidden></section>
+
+        <section class="lesson-outcome-panel" id="lesson-outcome-panel" aria-labelledby="lesson-outcome-heading" hidden>
+          <h2 id="lesson-outcome-heading">Lesson outcome</h2>
+          <ul id="lesson-outcome-list"></ul>
+        </section>
 
         <!-- Explanatory Narrative & Code Snippets -->
         <div class="lesson-narrative" id="lesson-narrative-content">
@@ -233,15 +240,13 @@
 
   <!-- MODAL: COURSE SELECTOR TRACKS -->
   <div class="cc-modal" id="modal-courses">
-    <div class="cc-modal-box">
+    <div class="cc-modal-box" role="dialog" aria-modal="true" aria-label="Choose a course track">
       <div class="modal-header-row">
-        <h2><span>🌐</span> Choose a Programming Language</h2>
-        <button class="btn-close-modal" id="btn-close-courses">✕</button>
+        <h2><span>🌐</span> Choose a Language or Track</h2>
+        <button class="btn-close-modal" id="btn-close-courses" type="button" aria-label="Close course selector">✕</button>
       </div>
-      <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-        Start with your first program, then follow the stages in order: foundations, core skills, advanced practice, and mastery projects. Try each task yourself before opening its hint; use the worked examples to understand the ideas behind the code.
-      </p>
-      <p class="course-runner-note">Start the course with <code>npm start</code> to enable the local compiler and test runner. JavaScript, TypeScript, and SQL use the included Node.js tools. Other tracks run through local language toolchains when installed; source checks stay available when one is missing.</p>
+      <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">Choose a track to open its own language-specific course from the first lesson. Optional shared foundations and the Study Library support that course; practice, recall checks, and capstones build across its stages.</p>
+      <p class="course-runner-note">The local runner supports JavaScript, TypeScript, SQLite-backed SQL, and optional Python, Rust, Go, Java, PHP, C, C++, C#, and Ruby toolchains. HTML, CSS, Bash, PowerShell, Kotlin, Swift, Dart, Scala, R, MATLAB, Lua, Perl, Haskell, Elixir, F#, and Objective-C are walkthrough-only here; their lessons provide setup guidance and documentation.</p>
       <div class="lang-switcher-grid" id="course-list-grid">
         <!-- Rendered dynamically -->
       </div>
@@ -250,14 +255,12 @@
 
   <!-- MODAL: SYLLABUS CURRICULUM -->
   <div class="cc-modal" id="modal-syllabus">
-    <div class="cc-modal-box">
+    <div class="cc-modal-box" role="dialog" aria-modal="true" aria-labelledby="syllabus-modal-title">
       <div class="modal-header-row">
         <h2><span>☰</span> <span id="syllabus-modal-title">Learning Path and Syllabus</span></h2>
-        <button class="btn-close-modal" id="btn-close-syllabus">✕</button>
+        <button class="btn-close-modal" id="btn-close-syllabus" type="button" aria-label="Close syllabus">✕</button>
       </div>
-      <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-        Follow the stages in order or jump to a topic. Each path includes review checkpoints, practical work, and projects; progress is saved in this browser:
-      </p>
+      <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">Follow this language's stages in order or jump to a topic. Lessons include language-specific explanations, examples, practice, and checks; execution support varies by track. Shared foundations are listed as supplemental. Progress is saved in this browser:</p>
       <div id="syllabus-units-container">
         <!-- Rendered dynamically -->
       </div>
@@ -266,16 +269,30 @@
 
   <!-- MODAL: CHEATSHEET & UNIVERSAL GLOSSARY -->
   <div class="cc-modal" id="modal-cheatsheet">
-    <div class="cc-modal-box">
+    <div class="cc-modal-box glossary-modal-box" role="dialog" aria-modal="true" aria-labelledby="cheatsheet-modal-title">
       <div class="modal-header-row">
-        <h2><span>📖</span> <span id="cheatsheet-modal-title">Universal Terms, Syntax & Concepts Encyclopedia</span></h2>
-        <button class="btn-close-modal" id="btn-close-cheatsheet">✕</button>
+        <h2><span>📖</span> <span id="cheatsheet-modal-title">Programming glossary</span></h2>
+        <button class="btn-close-modal" id="btn-close-cheatsheet" type="button" aria-label="Close glossary">✕</button>
       </div>
+      <p class="glossary-intro">The selected track view shows its taught terms and shared concepts, with lesson links kept inside that track. All-track terms are supplemental. HTML is markup, CSS is styling, and SQL is a query language.</p>
+      <div class="glossary-filters">
+        <label for="cheatsheet-language-filter">Language
+          <select id="cheatsheet-language-filter"><option value="all">All covered languages</option></select>
+        </label>
+        <label for="cheatsheet-level-filter">Level
+          <select id="cheatsheet-level-filter">
+            <option value="all">All levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Professional</option>
+          </select>
+        </label>
+      </div>
+      <p id="glossary-result-count" class="glossary-result-count" aria-live="polite"></p>
       <input
-        type="text"
+        type="search"
         class="cheatsheet-search"
         id="cheatsheet-search-input"
-        placeholder="Search any term, syntax keyword, memory model, compiler concept, data structure, or database guarantee..."
+        aria-label="Search programming terms, aliases, or definitions"
+        placeholder="Search a term, alias, language, or definition..."
+        autocomplete="off"
       />
       <div class="cheatsheet-grid" id="cheatsheet-cards-container">
         <!-- Rendered dynamically -->
@@ -288,17 +305,17 @@
     <div class="cc-modal-box study-library-modal-box" role="dialog" aria-modal="true">
       <div class="modal-header-row">
         <div>
-          <h2 id="study-library-title"><span>🧭</span> Study Library</h2>
-          <p class="study-library-subtitle">Build the ideas and habits that help you move from copying examples to solving unfamiliar problems.</p>
+          <h2 id="study-library-title"><span>🧭</span> Supplemental Study Library</h2>
+          <p class="study-library-subtitle">Optional cross-language ideas and habits to support your selected language course. Follow the language-specific Learning Path first.</p>
         </div>
         <button class="btn-close-modal" id="btn-close-study-library" aria-label="Close study library">✕</button>
       </div>
       <div class="study-library-progress-row">
         <div>
           <strong id="study-library-progress-label">0 of 176 topics studied</strong>
-          <span id="study-library-course-context">For every programming language</span>
+          <span id="study-library-course-context">Supplemental topics for every language track</span>
         </div>
-        <div class="study-library-progress-track" role="progressbar" aria-label="Study library progress" aria-valuemin="0" aria-valuemax="176" aria-valuenow="0">
+        <div class="study-library-progress-track" role="progressbar" aria-label="Supplemental study library progress" aria-valuemin="0" aria-valuemax="176" aria-valuenow="0">
           <div id="study-library-progress-fill"></div>
         </div>
       </div>
@@ -332,7 +349,7 @@
       <div class="modal-header-row">
         <div>
           <h2 id="socratic-title"><span>🧠</span> Think Through the Code</h2>
-          <p class="study-library-subtitle">Predict first, write down why, then check your reasoning. Two scenarios cover each skill; due reviews switch to the alternate scenario.</p>
+          <p class="study-library-subtitle">Prompts focus on the selected language when available. Predict first, write down why, then check your reasoning; due reviews revisit ideas you missed.</p>
         </div>
         <button class="btn-close-modal" id="btn-close-socratic" aria-label="Close practice">✕</button>
       </div>
@@ -430,14 +447,20 @@
       </section>
       <section class="review-panel review-backup-panel" aria-labelledby="review-backup-heading">
         <div class="review-panel-heading">
-          <div><h3 id="review-backup-heading">Protect your learning progress</h3><p>Export or merge a backup of your lesson notes, code drafts, diagnostic results, and course progress. The backup stays on your device.</p></div>
+          <div><h3 id="review-backup-heading">Progress &amp; Backup</h3><p>Progress is saved in this browser on this device and is not synced to an account. Export a JSON backup to move it to another browser. Backup code is stored as text and is never executed during restore.</p></div>
         </div>
         <div class="review-backup-actions">
           <button type="button" class="btn-cc" id="btn-export-learning-backup">Export progress backup</button>
-          <button type="button" class="btn-cc primary" id="btn-import-learning-backup">Import and merge backup</button>
+          <label class="learning-backup-mode-label" for="learning-backup-mode">Restore behavior
+            <select id="learning-backup-mode">
+              <option value="merge">Merge with this browser</option>
+              <option value="replace">Replace this app's progress</option>
+            </select>
+          </label>
+          <button type="button" class="btn-cc primary" id="btn-import-learning-backup">Choose backup to restore</button>
           <input type="file" id="learning-backup-file" accept="application/json,.json" hidden>
         </div>
-        <p id="learning-backup-status" class="learning-backup-status" role="status" aria-live="polite">Merge keeps newer work already saved in this browser.</p>
+        <p id="learning-backup-status" class="learning-backup-status" role="status" aria-live="polite">Merge combines completed items and keeps newer notes; existing code drafts and settings stay in this browser. Replace restores the backup's progress and settings.</p>
       </section>
       <p class="review-storage-note">Your skill schedules, code-check evidence, and run-check results are saved in this browser. Editing code marks earlier evidence as needing a recheck. The Review button shows how many skills are due.</p>
     </div>
@@ -532,6 +555,7 @@
   <script src="graph-practicum-curriculum.js"></script>
   <script src="dynamic-programming-practicum-curriculum.js"></script>
   <script src="additional-language-curriculum.js"></script>
+  <script src="professional-language-curriculum.js"></script>
   <script src="coding-foundations-curriculum.js"></script>
   <script src="app.js"></script>
   <script src="study-library-content.js"></script>
@@ -543,8 +567,12 @@
   <script src="extra-study-library-content.js"></script>
   <script src="study-library.js"></script>
   <script src="language-topic-curriculum.js"></script>
+  <script src="glossary-catalog.js"></script>
+  <script src="curriculum-paths.js"></script>
   <script src="socratic-practice-content.js"></script>
   <script src="additional-language-practice.js"></script>
+  <script src="professional-language-practice.js"></script>
   <script src="skill-runtime-checks.js"></script>
+  <script src="app-hardening.js"></script>
 </body>
 </html>

@@ -4,19 +4,186 @@
  * live terminal test-runner, interactive task validation, and course switcher.
  */
 
+window.POLYGLOT_PROGRESS_STORAGE = window.POLYGLOT_PROGRESS_STORAGE || (() => {
+  const problems = new Map();
+  let lastSavedAt = null;
+  let lastError = "";
+
+  function updateStatus(message = "", isError = false) {
+    const status = document.getElementById("device-save-status");
+    if (!status) return;
+    if (message) {
+      status.textContent = message;
+      status.classList.toggle("is-error", isError);
+      status.setAttribute("aria-live", isError ? "assertive" : "polite");
+      return;
+    }
+    if (lastError) {
+      status.textContent = lastError;
+      status.classList.add("is-error");
+      status.setAttribute("aria-live", "assertive");
+    } else if (problems.size) {
+      const names = [...problems.keys()].slice(0, 2).join(", ");
+      const more = problems.size > 2 ? ` and ${problems.size - 2} more` : "";
+      status.textContent = `Some saved data needs recovery (${names}${more}). Existing values were kept.`;
+      status.classList.add("is-error");
+      status.setAttribute("aria-live", "polite");
+    } else {
+      const time = lastSavedAt
+        ? ` · ${new Date(lastSavedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+        : "";
+      status.textContent = `Saved on this device${time}`;
+      status.classList.remove("is-error");
+      status.setAttribute("aria-live", "polite");
+    }
+  }
+
+  function reportStorageFailure(action, error) {
+    lastError = `Could not ${action} progress on this device. Your current session is still available; check browser storage or export a backup if possible.`;
+    console.warn(`Polyglot progress storage ${action} failed.`, error);
+    updateStatus(lastError, true);
+  }
+
+  return {
+    getItem(key) {
+      try { return localStorage.getItem(key); }
+      catch (error) {
+        reportStorageFailure("read", error);
+        return null;
+      }
+    },
+    setItem(key, value, options = {}) {
+      if (problems.has(key) && !options.allowCorruptReplacement) {
+        updateStatus(`Could not save ${key}: unreadable saved data was preserved. Restore a valid backup to replace it.`, true);
+        return false;
+      }
+      try {
+        localStorage.setItem(key, String(value));
+        if (options.allowCorruptReplacement) problems.delete(key);
+        lastError = "";
+        lastSavedAt = Date.now();
+        updateStatus();
+        return true;
+      } catch (error) {
+        reportStorageFailure("save", error);
+        return false;
+      }
+    },
+    removeItem(key, options = {}) {
+      if (problems.has(key) && !options.allowCorruptReplacement) {
+        updateStatus(`Could not clear ${key}: unreadable saved data was preserved. Restore a valid backup to replace it.`, true);
+        return false;
+      }
+      try {
+        localStorage.removeItem(key);
+        if (options.allowCorruptReplacement) problems.delete(key);
+        lastError = "";
+        lastSavedAt = Date.now();
+        updateStatus();
+        return true;
+      } catch (error) {
+        reportStorageFailure("clear", error);
+        return false;
+      }
+    },
+    getEntries(prefixes = ["cc_"]) {
+      try {
+        const result = {};
+        for (let index = 0; index < localStorage.length; index += 1) {
+          const key = localStorage.key(index);
+          if (key && prefixes.some((prefix) => key.startsWith(prefix))) {
+            const value = localStorage.getItem(key);
+            if (value !== null) result[key] = value;
+          }
+        }
+        return result;
+      } catch (error) {
+        reportStorageFailure("read", error);
+        throw new Error("Browser storage could not be read completely.");
+      }
+    },
+    markProblem(key, reason) {
+      problems.set(key, reason);
+      lastError = "";
+      updateStatus();
+    },
+    clearProblem(key) {
+      problems.delete(key);
+      updateStatus();
+    },
+    clearProblems(keys) {
+      keys.forEach((key) => problems.delete(key));
+      updateStatus();
+    },
+    hasProblem(key) { return problems.has(key); },
+    setStatus(message, isError = false) { updateStatus(message, isError); }
+  };
+})();
+
 class PolyglotApp {
   constructor() {
     this.courses = CODECADEMY_COURSES;
     this.glossary = UNIVERSAL_GLOSSARY;
+    this.progressStorage = window.POLYGLOT_PROGRESS_STORAGE;
 
     // Load persisted settings
-    this.currentCourseId = localStorage.getItem("cc_course") || "typescript";
-    if (!this.courses[this.currentCourseId]) this.currentCourseId = "typescript";
+    const savedCourseId = this.progressStorage.getItem("cc_course");
+    this.currentCourseId = savedCourseId || "typescript";
+    if (savedCourseId !== null && !this.courses[savedCourseId]) {
+      this.progressStorage.markProblem("cc_course", "selected language is not in this catalog");
+      this.currentCourseId = "typescript";
+    }
 
-    this.currentLessonIndex = parseInt(localStorage.getItem(`cc_lesson_idx_${this.currentCourseId}`) || "0", 10);
-    this.completedLessons = JSON.parse(localStorage.getItem("cc_completed_lessons") || "[]");
-    this.soundEnabled = localStorage.getItem("cc_sound") !== "false";
-    this.theme = localStorage.getItem("cc_theme") || "dark";
+    // Remap the learner's saved position by stable lesson ID after project
+    // checkpoints are inserted. Completion, code, notebook, and evidence keys
+    // remain unchanged, so their saved data does not need a data migration.
+    const lessonOrderVersion = "progressive-project-path-v1";
+    const storedLessonOrderVersion = this.progressStorage.getItem("cc_lesson_order_version");
+    if (storedLessonOrderVersion !== lessonOrderVersion) {
+      const sourceVersion = storedLessonOrderVersion === null ? "legacy-default" : storedLessonOrderVersion;
+      const knownSource = sourceVersion === "legacy-default" || sourceVersion === "language-first-v1";
+      if (knownSource) {
+        Object.values(this.courses).forEach((course) => {
+          const storageKey = `cc_lesson_idx_${course.id}`;
+          const savedValue = this.progressStorage.getItem(storageKey);
+          if (savedValue === null) return;
+          const savedIndex = Number(savedValue);
+          if (!/^\d+$/.test(savedValue) || !Number.isSafeInteger(savedIndex)) {
+            this.progressStorage.markProblem(storageKey, "lesson position must be a nonnegative integer");
+            return;
+          }
+          const oldIds = window.POLYGLOT_LEGACY_LESSON_ORDERS?.[course.id]?.[sourceVersion];
+          const savedLessonId = oldIds?.[savedIndex];
+          if (!savedLessonId) {
+            this.progressStorage.markProblem(storageKey, "saved position does not map to a lesson in the prior course order; it was preserved");
+            return;
+          }
+          const newIndex = course.units.flatMap((unit) => unit.lessons).findIndex((lesson) => lesson.id === savedLessonId);
+          if (newIndex >= 0) this.progressStorage.setItem(storageKey, String(newIndex));
+        });
+        this.progressStorage.setItem("cc_lesson_order_version", lessonOrderVersion);
+      } else {
+        this.progressStorage.markProblem("cc_lesson_order_version", "saved lesson ordering version is not recognized; it was preserved");
+      }
+    }
+
+    const savedLessonIndex = this.progressStorage.getItem(`cc_lesson_idx_${this.currentCourseId}`);
+    const parsedLessonIndex = savedLessonIndex === null ? 0 : Number(savedLessonIndex);
+    if (savedLessonIndex !== null && (!/^\d+$/.test(savedLessonIndex) || !Number.isSafeInteger(parsedLessonIndex))) {
+      this.progressStorage.markProblem(`cc_lesson_idx_${this.currentCourseId}`, "lesson position must be a nonnegative integer");
+    }
+    this.currentLessonIndex = Number.isInteger(parsedLessonIndex) && parsedLessonIndex >= 0 ? parsedLessonIndex : 0;
+    this.completedLessons = this.readLocalJSON("cc_completed_lessons", []);
+    this.soundEnabled = this.progressStorage.getItem("cc_sound") !== "false";
+    const savedSound = this.progressStorage.getItem("cc_sound");
+    if (savedSound !== null && savedSound !== "true" && savedSound !== "false") {
+      this.progressStorage.markProblem("cc_sound", "sound setting must be true or false");
+    }
+    const savedTheme = this.progressStorage.getItem("cc_theme");
+    if (savedTheme !== null && savedTheme !== "dark" && savedTheme !== "light") {
+      this.progressStorage.markProblem("cc_theme", "theme must be dark or light");
+    }
+    this.theme = savedTheme === "light" ? "light" : "dark";
     this.runtimeInventory = null;
     this.socraticCurrentId = null;
     this.socraticSelectedIndex = null;
@@ -49,6 +216,7 @@ class PolyglotApp {
     this.updateAcademicHUD();
     this.updateReviewReminder();
     this.refreshRuntimeStatus();
+    this.progressStorage.setStatus();
   }
 
   /* ---------------- AUDIO ENGINE (Web Audio API) ---------------- */
@@ -191,6 +359,7 @@ class PolyglotApp {
     this.domHeaderLangIcon = document.getElementById("header-lang-icon");
     this.domProgressBarFill = document.getElementById("progress-bar-fill");
     this.domProgressPercentLabel = document.getElementById("progress-percent-label");
+    this.domTrackRequirementsSummary = document.getElementById("track-requirements-summary");
     this.domCourseSelectorBtn = document.getElementById("course-selector-btn");
     this.domLogoHomeBtn = document.getElementById("logo-home-btn");
     this.domBtnOpenSyllabus = document.getElementById("btn-open-syllabus");
@@ -208,6 +377,8 @@ class PolyglotApp {
     this.domBreadcrumbStep = document.getElementById("breadcrumb-step-badge");
     this.domLessonTypeBadge = document.getElementById("lesson-type-badge");
     this.domLessonHeadline = document.getElementById("lesson-headline");
+    this.domLessonOutcomePanel = document.getElementById("lesson-outcome-panel");
+    this.domLessonOutcomeList = document.getElementById("lesson-outcome-list");
     this.domIndependentChallenge = document.getElementById("independent-challenge-session");
     this.domLessonNarrative = document.getElementById("lesson-narrative-content");
     this.domLessonAssessment = document.getElementById("lesson-assessment");
@@ -299,6 +470,7 @@ class PolyglotApp {
     this.domBtnImportLearningBackup = document.getElementById("btn-import-learning-backup");
     this.domLearningBackupFile = document.getElementById("learning-backup-file");
     this.domLearningBackupStatus = document.getElementById("learning-backup-status");
+    this.domLearningBackupMode = document.getElementById("learning-backup-mode");
     this.domPortfolioProjectList = document.getElementById("portfolio-project-list");
     this.domPortfolioBuilderSummary = document.getElementById("portfolio-builder-summary");
     this.domPortfolioEntryEditor = document.getElementById("portfolio-entry-editor");
@@ -356,6 +528,7 @@ class PolyglotApp {
     });
     this.domDiagnosticLanguageFilter.addEventListener("change", () => this.renderDiagnosticWelcome());
     this.domDiagnosticContent.addEventListener("click", (event) => this.handleDiagnosticClick(event));
+    this.domDiagnosticContent.addEventListener("change", (event) => this.handleDiagnosticAnswerChange(event));
     this.domBtnCloseSocratic.addEventListener("click", () => this.closeModals());
     this.domSocraticLanguageFilter.addEventListener("change", () => this.resetSocraticQuestion());
     this.domSocraticLevelFilter.addEventListener("change", () => this.resetSocraticQuestion());
@@ -376,7 +549,7 @@ class PolyglotApp {
     // Sound Toggle
     this.domSoundToggleBtn.addEventListener("click", () => {
       this.soundEnabled = !this.soundEnabled;
-      localStorage.setItem("cc_sound", String(this.soundEnabled));
+      this.progressStorage.setItem("cc_sound", String(this.soundEnabled));
       this.domSoundIcon.textContent = this.soundEnabled ? "🔊" : "🔇";
       if (this.soundEnabled) this.playSound("task_pass");
     });
@@ -385,7 +558,7 @@ class PolyglotApp {
     // Theme Toggle
     this.domThemeToggleBtn.addEventListener("click", () => {
       this.theme = this.theme === "dark" ? "light" : "dark";
-      localStorage.setItem("cc_theme", this.theme);
+      this.progressStorage.setItem("cc_theme", this.theme);
       document.documentElement.setAttribute("data-theme", this.theme);
       this.updateThemeButton();
     });
@@ -399,7 +572,7 @@ class PolyglotApp {
       const lesson = this.getCurrentLesson();
       const independentChallenge = this.isIndependentChallengeFor(lesson);
       const key = independentChallenge ? `cc_challenge_stdin_${lesson.id}` : `cc_stdin_${lesson.id}`;
-      localStorage.setItem(key, this.domProgramStdin.value);
+      this.progressStorage.setItem(key, this.domProgramStdin.value);
       if (independentChallenge) {
         this.renderTasks(lesson);
         this.renderIndependentChallengeSession(lesson);
@@ -481,11 +654,21 @@ class PolyglotApp {
     return this.courses[this.currentCourseId] || this.courses["typescript"];
   }
 
+  getSavedLessonIndex(courseId) {
+    const raw = this.progressStorage.getItem(`cc_lesson_idx_${courseId}`);
+    const saved = raw === null ? 0 : Number(raw);
+    if (raw !== null && (!/^\d+$/.test(raw) || !Number.isSafeInteger(saved))) {
+      this.progressStorage.markProblem(`cc_lesson_idx_${courseId}`, "lesson position must be a nonnegative integer");
+      return 0;
+    }
+    return Number.isInteger(saved) && saved >= 0 ? saved : 0;
+  }
+
   getFlattenedLessons(course = this.getCurrentCourse()) {
     const list = [];
     course.units.forEach(u => {
       u.lessons.forEach(l => {
-        const lesson = { ...l, unitTitle: u.title };
+        const lesson = { ...l, unitTitle: u.title, supplemental: u.supplemental === true };
         const runtimeEvidence = globalThis.SKILL_RUNTIME_CHECKS?.[lesson.id] || null;
         if (runtimeEvidence?.cases?.length) {
           lesson.runnerMode = "native";
@@ -506,24 +689,27 @@ class PolyglotApp {
     return lessons[this.currentLessonIndex];
   }
 
-  loadCourse(courseId, lessonIndex = 0) {
+  loadCourse(courseId, lessonIndex = null) {
     if (!this.courses[courseId]) return;
     const targetLessons = this.getFlattenedLessons(this.courses[courseId]);
-    const targetIndex = Math.max(0, Math.min(Number(lessonIndex) || 0, targetLessons.length - 1));
+    const requestedIndex = lessonIndex === null ? this.getSavedLessonIndex(courseId) : Number(lessonIndex);
+    const targetIndex = Math.max(0, Math.min(Number.isFinite(requestedIndex) ? requestedIndex : 0, targetLessons.length - 1));
     if (this.independentChallenge && (
       this.independentChallenge.courseId !== courseId ||
       this.independentChallenge.lessonId !== targetLessons[targetIndex]?.id
     )) this.independentChallenge = null;
     this.currentCourseId = courseId;
-    localStorage.setItem("cc_course", courseId);
+    this.progressStorage.setItem("cc_course", courseId);
 
     const lessons = this.getFlattenedLessons();
     this.currentLessonIndex = Math.max(0, Math.min(targetIndex, lessons.length - 1));
-    localStorage.setItem(`cc_lesson_idx_${this.currentCourseId}`, String(this.currentLessonIndex));
+    this.progressStorage.setItem(`cc_lesson_idx_${this.currentCourseId}`, String(this.currentLessonIndex));
 
     const course = this.getCurrentCourse();
     this.domHeaderLangTitle.textContent = course.name;
     this.domHeaderLangIcon.textContent = course.icon;
+    this.domCourseSelectorBtn.setAttribute("aria-label", `Currently studying ${course.name}. Select to switch language track.`);
+    this.domCourseSelectorBtn.title = `Currently studying: ${course.name}. Select to switch language track.`;
 
     this.renderCurrentLesson();
     this.updateProgressBar();
@@ -543,6 +729,7 @@ class PolyglotApp {
     this.domLessonTypeBadge.textContent = lesson.badge || "PRACTICE";
     this.domLessonHeadline.textContent = lesson.title;
     this.domLessonNarrative.innerHTML = lesson.narrative;
+    this.renderLessonOutcomes(lesson, isIndependentChallenge);
     this.domLessonNarrative.hidden = isIndependentChallenge;
     this.domIndependentChallenge.hidden = !isIndependentChallenge;
     this.domLessonNotebook.hidden = isIndependentChallenge;
@@ -587,10 +774,13 @@ class PolyglotApp {
 
     // Load saved editor draft or starter code
     const draftKey = isIndependentChallenge ? `cc_challenge_draft_${lesson.id}` : `cc_code_${lesson.id}`;
-    const draft = localStorage.getItem(draftKey);
-    this.domCodeEditor.value = isIndependentChallenge ? (draft ?? "") : (draft !== null ? draft : lesson.starterCode);
+    const draft = this.progressStorage.getItem(draftKey);
+    const predecessorDraft = !isIndependentChallenge && (lesson.projectCheckpoint || lesson.projectFinal) && lesson.projectPredecessorId
+      ? this.progressStorage.getItem(`cc_code_${lesson.projectPredecessorId}`)
+      : null;
+    this.domCodeEditor.value = isIndependentChallenge ? (draft ?? "") : (draft !== null ? draft : predecessorDraft !== null ? predecessorDraft : lesson.starterCode);
     const stdinKey = isIndependentChallenge ? `cc_challenge_stdin_${lesson.id}` : `cc_stdin_${lesson.id}`;
-    this.domProgramStdin.value = localStorage.getItem(stdinKey) ?? lesson.stdin ?? "";
+    this.domProgramStdin.value = this.progressStorage.getItem(stdinKey) ?? lesson.stdin ?? "";
     const challengeLocked = isIndependentChallenge && !this.independentChallenge.begun;
     this.domCodeEditor.disabled = challengeLocked;
     this.domProgramStdin.disabled = challengeLocked;
@@ -615,13 +805,26 @@ class PolyglotApp {
     }
   }
 
+  renderLessonOutcomes(lesson, isIndependentChallenge = false) {
+    if (!this.domLessonOutcomePanel || !this.domLessonOutcomeList) return;
+    this.domLessonOutcomeList.replaceChildren();
+    const outcomes = Array.isArray(lesson.learningTopics) ? lesson.learningTopics.filter(Boolean) : [];
+    this.domLessonOutcomePanel.hidden = isIndependentChallenge || outcomes.length === 0;
+    if (this.domLessonOutcomePanel.hidden) return;
+    outcomes.forEach((outcome) => {
+      const item = document.createElement("li");
+      item.textContent = String(outcome);
+      this.domLessonOutcomeList.appendChild(item);
+    });
+  }
+
   renderTasks(lesson) {
     this.domTaskChecklist.innerHTML = "";
     let passedTasks = this.getPassedTasks(lesson.id);
     if (this.isIndependentChallengeFor(lesson)) {
       const record = this.getIndependentChallengeRecord(lesson.id);
-      const draft = localStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
-      const stdin = localStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
+      const draft = this.progressStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
+      const stdin = this.progressStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
       const currentFingerprint = this.independentChallengeFingerprint(draft, stdin);
       passedTasks = record.codeFingerprint === currentFingerprint ? (record.passedTaskIds || []) : [];
     }
@@ -672,7 +875,7 @@ class PolyglotApp {
     const record = { ...previous, ...patch, updatedAt: new Date().toISOString() };
     saved[lessonId] = record;
     try {
-      localStorage.setItem("cc_independent_evidence", JSON.stringify(saved));
+      this.progressStorage.setItem("cc_independent_evidence", JSON.stringify(saved));
       if (this.isIndependentChallengeFor({ id: lessonId })) Object.assign(this.independentChallenge, patch);
     } catch (error) {
       this.appendTerminalLine("error", "Challenge progress could not be saved in browser storage.");
@@ -724,8 +927,8 @@ class PolyglotApp {
     const hints = lesson.tasks.map((task) => task.hint).filter((hint) => typeof hint === "string" && hint.trim());
     const hintsRevealed = Math.min(Number(record.hintsRevealed) || 0, hints.length);
     const shownHint = hintsRevealed ? hints[hintsRevealed - 1] : "";
-    const draft = localStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
-    const stdin = localStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
+    const draft = this.progressStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
+    const stdin = this.progressStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
     const currentFingerprint = this.independentChallengeFingerprint(draft, stdin);
     const currentCodePassed = Boolean(record.passed && record.codeFingerprint === currentFingerprint);
     let status = "Write a short plan before you unlock the editor.";
@@ -836,25 +1039,30 @@ class PolyglotApp {
     const previous = this.getLessonNotebookEntry(lesson.id, saved);
     saved[lesson.id] = { ...previous, [control.dataset.notebookKey]: control.value, updatedAt: new Date().toISOString() };
     const status = document.getElementById("lesson-notebook-status");
-    try {
-      localStorage.setItem("cc_learning_notebook", JSON.stringify(saved));
-      if (status) status.textContent = "Saved in this browser";
-    } catch {
-      if (status) status.textContent = "Could not save; browser storage may be full";
-    }
+    const didSave = this.progressStorage.setItem("cc_learning_notebook", JSON.stringify(saved));
+    if (status) status.textContent = didSave
+      ? `Saved on this device · ${new Date().toLocaleTimeString()}`
+      : "Could not save this note. Your text is still visible in this session.";
   }
 
   exportLearningBackup() {
     if (!this.domLearningBackupStatus) return;
     try {
+      const stored = this.progressStorage.getEntries(["cc_", "polyglot_study_topics_v1"]);
       const data = {};
-      for (let index = 0; index < localStorage.length; index += 1) {
-        const key = localStorage.key(index);
-        if (key?.startsWith("cc_")) data[key] = localStorage.getItem(key);
+      let omitted = 0;
+      for (const [key, raw] of Object.entries(stored)) {
+        const inspected = this.inspectProgressRaw(key, raw);
+        if (!inspected.valid) {
+          this.progressStorage.markProblem(key, inspected.reason);
+          omitted += 1;
+          continue;
+        }
+        data[key] = raw;
       }
       const backup = {
         format: "polyglot-course-progress",
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         data
       };
@@ -867,7 +1075,7 @@ class PolyglotApp {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      this.domLearningBackupStatus.textContent = `Exported ${Object.keys(data).length} saved items. Keep the JSON file somewhere private.`;
+      this.domLearningBackupStatus.textContent = `Exported ${Object.keys(data).length} valid saved items. ${omitted ? `${omitted} unreadable item(s) were left untouched and omitted; restore another valid backup to recover them. ` : ""}Keep the JSON file somewhere private.`;
     } catch (error) {
       this.domLearningBackupStatus.textContent = `Could not export progress: ${error.message || "browser storage is unavailable"}.`;
     }
@@ -875,135 +1083,231 @@ class PolyglotApp {
 
   async importLearningBackup(file) {
     if (!file || !this.domLearningBackupStatus) return;
-    const maxFileBytes = 8 * 1024 * 1024;
-    const maxValueBytes = 1024 * 1024;
-    const maxTotalValueBytes = 7 * 1024 * 1024;
-    const settingsKey = (key) => key === "cc_course" || key === "cc_theme" || key === "cc_sound" || key.startsWith("cc_lesson_idx_");
     try {
-      if (file.size > maxFileBytes) throw new Error("This backup is larger than the 8 MB import limit.");
-      const backup = JSON.parse(await file.text());
-      if (backup?.format !== "polyglot-course-progress" || backup?.version !== 1 || !backup.data || typeof backup.data !== "object" || Array.isArray(backup.data)) {
-        throw new Error("This file is not a supported Polyglot Programming School progress backup.");
+      const validated = await this.readAndValidateLearningBackup(file);
+      const mode = this.domLearningBackupMode?.value === "replace" ? "replace" : "merge";
+      const explanation = mode === "replace"
+        ? "Replace removes this app's saved progress in this browser, then restores the backup, including its selected language and settings."
+        : "Merge combines completed items and keeps newer timestamped notes. Existing code drafts and settings in this browser take priority when both sides have a value.";
+      const confirmed = window.confirm(`${explanation}\n\nNo changes are made until you confirm. Code in the backup is stored as text and will never be executed. Continue?`);
+      if (!confirmed) {
+        this.domLearningBackupStatus.textContent = "Restore canceled. Existing progress was not changed.";
+        return;
       }
 
-      const entries = Object.entries(backup.data);
-      const writes = [];
-      let skipped = 0;
-      let totalValueBytes = 0;
-      for (const [key, backupRaw] of entries) {
-        if (!/^cc_[A-Za-z0-9_-]{1,180}$/.test(key) || typeof backupRaw !== "string") {
-          skipped += 1;
-          continue;
+      const current = this.progressStorage.getEntries(["cc_", "polyglot_study_topics_v1"]);
+      const writes = new Map();
+      const removals = new Set();
+      if (mode === "replace") {
+        for (const key of Object.keys(current)) {
+          if (!Object.hasOwn(validated.data, key)) removals.add(key);
         }
-        const valueBytes = new Blob([backupRaw]).size;
-        totalValueBytes += valueBytes;
-        if (valueBytes > maxValueBytes || totalValueBytes > maxTotalValueBytes) {
-          skipped += 1;
-          continue;
+        for (const [key, value] of Object.entries(validated.data)) {
+          if (current[key] !== value) writes.set(key, value);
         }
-        if (settingsKey(key)) {
-          skipped += 1;
-          continue;
+      } else {
+        for (const [key, incoming] of Object.entries(validated.data)) {
+          const local = Object.hasOwn(current, key) ? current[key] : null;
+          const merged = this.mergeLearningBackupValue(key, local, incoming);
+          if (merged !== local && merged !== null) writes.set(key, merged);
         }
-        const localRaw = localStorage.getItem(key);
-        const merged = this.mergeLearningBackupValue(key, localRaw, backupRaw);
-        if (merged.skipped) skipped += 1;
-        if (merged.value !== null && merged.value !== localRaw) writes.push([key, merged.value]);
       }
 
-      const previousValues = new Map(writes.map(([key]) => [key, localStorage.getItem(key)]));
+      const affected = new Set([...removals, ...writes.keys()]);
+      const snapshot = new Map([...affected].map((key) => [key, Object.hasOwn(current, key) ? current[key] : null]));
+      let rollbackFailed = false;
       try {
-        for (const [key, value] of writes) localStorage.setItem(key, value);
-      } catch (error) {
-        for (const [key, oldValue] of previousValues) {
-          try {
-            if (oldValue === null) localStorage.removeItem(key);
-            else localStorage.setItem(key, oldValue);
-          } catch { /* Keep restoring the remaining entries if one rollback fails. */ }
+        for (const key of removals) {
+          if (!this.progressStorage.removeItem(key, { allowCorruptReplacement: true })) throw new Error(`Could not remove ${key}.`);
         }
-        throw new Error(`Browser storage could not hold the merged backup; no progress was intentionally replaced. ${error.message || ""}`.trim());
+        for (const [key, value] of writes) {
+          if (!this.progressStorage.setItem(key, value, { allowCorruptReplacement: true })) throw new Error(`Could not restore ${key}.`);
+        }
+      } catch (error) {
+        for (const [key, oldValue] of snapshot) {
+          const restored = oldValue === null
+            ? this.progressStorage.removeItem(key, { allowCorruptReplacement: true })
+            : this.progressStorage.setItem(key, oldValue, { allowCorruptReplacement: true });
+          if (!restored) rollbackFailed = true;
+        }
+        const suffix = rollbackFailed
+          ? " Browser storage also prevented a complete rollback; export any progress that remains accessible and check available storage."
+          : " The previous progress values were restored.";
+        throw new Error(`Browser storage could not complete the restore.${suffix} ${error.message || ""}`.trim());
       }
 
-      this.completedLessons = this.readLocalJSON("cc_completed_lessons", []);
-      this.loadCourse(this.currentCourseId, this.currentLessonIndex);
-      this.renderReviewDashboard();
-      this.domLearningBackupStatus.textContent = `Merged ${writes.length} items; ${skipped} skipped, including current browser settings. Completed items were combined, newer timestamped entries were kept, and existing drafts were retained.`;
+      this.progressStorage.clearProblems([...affected]);
+      this.refreshProgressAfterRestore();
+      const verb = mode === "replace" ? "Restored" : "Merged";
+      this.domLearningBackupStatus.textContent = `${verb} ${writes.size} saved items${removals.size ? ` and removed ${removals.size} app progress item(s)` : ""}. ${mode === "merge" ? "Existing drafts and settings were kept where already saved." : "The backup's course and language settings were restored."} Code was not executed.`;
+      this.progressStorage.setStatus();
     } catch (error) {
-      this.domLearningBackupStatus.textContent = error.message || "Could not read this progress backup.";
+      this.domLearningBackupStatus.textContent = `Restore not applied: ${error.message || "Could not read this progress backup."}`;
+      this.progressStorage.setStatus(this.domLearningBackupStatus.textContent, true);
     } finally {
       if (this.domLearningBackupFile) this.domLearningBackupFile.value = "";
     }
   }
 
+  async readAndValidateLearningBackup(file) {
+    const maxFileBytes = 8 * 1024 * 1024;
+    const maxValueBytes = 1024 * 1024;
+    const maxTotalValueBytes = 7 * 1024 * 1024;
+    const maxEntries = 5000;
+    if (file.size > maxFileBytes) throw new Error("This backup is larger than the 8 MB import limit.");
+
+    let backup;
+    try { backup = JSON.parse(await file.text()); }
+    catch { throw new Error("This file is not valid JSON. No progress was changed."); }
+    const plainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
+    if (!plainObject(backup) || backup.format !== "polyglot-course-progress" || ![1, 2].includes(backup.version)) {
+      throw new Error("This is not a supported Polyglot Programming School progress backup (versions 1 and 2 are supported).");
+    }
+    if (typeof backup.exportedAt !== "string" || !Number.isFinite(Date.parse(backup.exportedAt))) {
+      throw new Error("The backup is missing a valid export timestamp.");
+    }
+    if (!plainObject(backup.data)) throw new Error("The backup data must be a JSON object.");
+
+    const entries = Object.entries(backup.data);
+    if (!entries.length) throw new Error("This backup contains no progress items.");
+    if (entries.length > maxEntries) throw new Error("This backup contains too many progress items.");
+    let totalBytes = 0;
+    const data = Object.create(null);
+    for (const [key, raw] of entries) {
+      const supportedKey = /^cc_[A-Za-z0-9_-]{1,180}$/.test(key) || key === "polyglot_study_topics_v1";
+      if (!supportedKey) throw new Error(`Unsupported storage key "${key}". The entire backup was rejected.`);
+      if (typeof raw !== "string") throw new Error(`Progress value for "${key}" must be text. The entire backup was rejected.`);
+      const valueBytes = new Blob([raw]).size;
+      totalBytes += valueBytes;
+      if (valueBytes > maxValueBytes || totalBytes > maxTotalValueBytes) throw new Error("A progress value exceeds the safe import size limit.");
+      const inspected = this.inspectProgressRaw(key, raw);
+      if (!inspected.valid) throw new Error(`The saved value for "${key}" is invalid (${inspected.reason}). No progress was changed.`);
+      data[key] = raw;
+    }
+    return { version: backup.version, exportedAt: backup.exportedAt, data };
+  }
+
+  getProgressJSONKind(key) {
+    if (key === "cc_completed_lessons" || key === "cc_study_topics" || key === "polyglot_study_topics_v1" || key.startsWith("cc_passed_tasks_")) return "string-array";
+    if (key === "cc_socratic_notes") return "string-map";
+    if (key === "cc_diagnostic_drafts") return "diagnostic-map";
+    if (["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_socratic_answers", "cc_diagnostic_results", "cc_learning_notebook", "cc_independent_evidence", "cc_external_practice", "cc_portfolio_entries"].includes(key) || key.startsWith("cc_capstone_reflection_")) return "record-map";
+    return null;
+  }
+
+  inspectProgressRaw(key, raw) {
+    const fail = (reason, recovered = undefined) => ({ valid: false, reason, recovered });
+    if (key === "cc_course" && !this.courses[raw]) return fail("selected language is not in this catalog");
+    if (key === "cc_theme" && raw !== "dark" && raw !== "light") return fail("theme must be dark or light");
+    if (key === "cc_sound" && raw !== "true" && raw !== "false") return fail("sound setting must be true or false");
+    if (key === "cc_lesson_order_version" && (raw.length > 80 || !raw.trim())) return fail("lesson order version is empty or too long");
+    if (key.startsWith("cc_lesson_idx_")) {
+      const courseId = key.slice("cc_lesson_idx_".length);
+      const index = Number(raw);
+      if (!this.courses[courseId] || !/^\d+$/.test(raw) || !Number.isSafeInteger(index)) return fail("lesson position must be a nonnegative integer for a known track");
+    }
+
+    const kind = this.getProgressJSONKind(key);
+    if (!kind) return { valid: true, value: raw };
+    let parsed;
+    try { parsed = JSON.parse(raw); }
+    catch { return fail("saved JSON could not be parsed"); }
+    const plainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
+    const safeMapKey = (item) => typeof item === "string" && item.length > 0 && item.length <= 240 && !["__proto__", "constructor", "prototype"].includes(item);
+
+    if (kind === "string-array") {
+      if (!Array.isArray(parsed)) return fail("saved value must be an array");
+      const recovered = parsed.filter((item) => typeof item === "string" && item.length <= 240);
+      return recovered.length === parsed.length
+        ? { valid: true, value: recovered }
+        : fail("some array entries were not safe text values", recovered);
+    }
+    if (!plainObject(parsed)) return fail("saved value must be a JSON object");
+
+    const recovered = Object.create(null);
+    let invalid = false;
+    for (const [entryKey, value] of Object.entries(parsed)) {
+      let valueValid = false;
+      if (kind === "string-map") valueValid = typeof value === "string";
+      else if (kind === "diagnostic-map") valueValid = Array.isArray(value) && value.every((item) => item === null || (Number.isSafeInteger(item) && item >= 0));
+      else valueValid = plainObject(value);
+      if (!safeMapKey(entryKey) || !valueValid) {
+        invalid = true;
+        continue;
+      }
+      recovered[entryKey] = value;
+    }
+    return invalid
+      ? fail("some saved object entries were malformed", recovered)
+      : { valid: true, value: recovered };
+  }
+
   mergeLearningBackupValue(key, localRaw, backupRaw) {
-    const arrayKey = key === "cc_completed_lessons" || key === "cc_study_topics" || key.startsWith("cc_passed_tasks_");
-    const recordKeys = ["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_diagnostic_results", "cc_learning_notebook", "cc_independent_evidence"];
-    const recordMapKey = recordKeys.includes(key) || key.startsWith("cc_capstone_reflection_");
-    const notesKey = key === "cc_socratic_notes";
-    if (!arrayKey && !recordMapKey && !notesKey) {
-      // Drafts can intentionally be empty strings, so preserve their raw value without JSON parsing.
-      return localRaw === null ? { value: backupRaw, skipped: false } : { value: localRaw, skipped: false };
-    }
-    const parse = (raw) => {
-      if (raw === null) return null;
-      try { return JSON.parse(raw); } catch { return null; }
-    };
-    const plainObject = (value) => value && typeof value === "object" && !Array.isArray(value);
-    const localValue = parse(localRaw);
-    const backupValue = parse(backupRaw);
-    const encode = (value) => JSON.stringify(value);
-    if (backupValue === null) return { value: localRaw, skipped: true };
-
-    if (arrayKey) {
-      if (!Array.isArray(backupValue)) return { value: localRaw, skipped: true };
-      const current = Array.isArray(localValue) ? localValue : [];
-      const combined = [...new Set([...current, ...backupValue].filter((item) => typeof item === "string" && item.length <= 240))];
-      return { value: encode(combined), skipped: false };
-    }
-
-    const recordTimeFields = {
-      cc_spaced_reviews: "lastReviewedAt",
-      cc_coding_evidence: "attemptedAt",
-      cc_socratic_solved: "completedAt",
-      cc_diagnostic_results: "assessedAt",
-      cc_learning_notebook: "updatedAt",
-      cc_portfolio_entries: "updatedAt",
-      cc_independent_evidence: "updatedAt"
-    };
-    const recordField = recordTimeFields[key];
-    if (recordMapKey && !notesKey) {
-      if (!plainObject(backupValue)) return { value: localRaw, skipped: true };
-      const current = plainObject(localValue) ? localValue : {};
-      const field = recordField || "updatedAt";
-      const combined = { ...current };
-      for (const [entryKey, incoming] of Object.entries(backupValue)) {
-        if (!plainObject(incoming)) {
-          if (!(entryKey in combined)) combined[entryKey] = incoming;
-          continue;
-        }
-        const existing = combined[entryKey];
-        if (!plainObject(existing)) {
-          combined[entryKey] = incoming;
-          continue;
-        }
-        const incomingTime = Date.parse(incoming[field]);
-        const existingTime = Date.parse(existing[field]);
-        if (Number.isFinite(incomingTime) && (!Number.isFinite(existingTime) || incomingTime > existingTime)) {
-          combined[entryKey] = { ...existing, ...incoming };
-        } else if (!Number.isFinite(incomingTime) && !Number.isFinite(existingTime)) {
-          combined[entryKey] = { ...incoming, ...existing };
+    if (localRaw === null) return backupRaw;
+    const kind = this.getProgressJSONKind(key);
+    if (!kind) return this.progressStorage.hasProblem(key) ? backupRaw : localRaw;
+    const local = this.inspectProgressRaw(key, localRaw);
+    const incoming = this.inspectProgressRaw(key, backupRaw);
+    if (!incoming.valid) return localRaw;
+    if (!local.valid) this.progressStorage.markProblem(key, local.reason);
+    const current = local.valid ? local.value : local.recovered;
+    const restored = incoming.value;
+    if (current === undefined) return backupRaw;
+    let combined;
+    if (kind === "string-array") {
+      combined = [...new Set([...current, ...restored])];
+    } else if (kind === "string-map") {
+      combined = { ...restored, ...current };
+    } else if (kind === "diagnostic-map") {
+      combined = { ...restored };
+      for (const [courseId, localAnswers] of Object.entries(current)) {
+        const incomingAnswers = Array.isArray(combined[courseId]) ? combined[courseId] : [];
+        const length = Math.max(localAnswers.length, incomingAnswers.length);
+        combined[courseId] = Array.from({ length }, (_, index) => localAnswers[index] ?? incomingAnswers[index] ?? null);
+      }
+    } else {
+      const timestampFields = {
+        cc_spaced_reviews: "lastReviewedAt",
+        cc_coding_evidence: "attemptedAt",
+        cc_socratic_solved: "completedAt",
+        cc_socratic_answers: "updatedAt",
+        cc_diagnostic_results: "assessedAt",
+        cc_learning_notebook: "updatedAt",
+        cc_portfolio_entries: "updatedAt",
+        cc_independent_evidence: "updatedAt"
+      };
+      const field = timestampFields[key] || "updatedAt";
+      combined = { ...restored, ...current };
+      for (const [entryKey, savedValue] of Object.entries(restored)) {
+        const localValue = current[entryKey];
+        if (!localValue || typeof localValue !== "object") continue;
+        const incomingTime = Date.parse(savedValue[field]);
+        const localTime = Date.parse(localValue[field]);
+        if (Number.isFinite(incomingTime) && (!Number.isFinite(localTime) || incomingTime > localTime)) {
+          combined[entryKey] = { ...localValue, ...savedValue };
+        } else if (!Number.isFinite(incomingTime) && !Number.isFinite(localTime)) {
+          combined[entryKey] = { ...savedValue, ...localValue };
         }
       }
-      return { value: encode(combined), skipped: false };
     }
+    return JSON.stringify(combined);
+  }
 
-    if (notesKey) {
-      if (!plainObject(backupValue)) return { value: localRaw, skipped: true };
-      const current = plainObject(localValue) ? localValue : {};
-      const combined = { ...backupValue, ...current };
-      return { value: encode(combined), skipped: false };
-    }
-    return { value: localRaw, skipped: true };
+  refreshProgressAfterRestore() {
+    this.completedLessons = this.readLocalJSON("cc_completed_lessons", []);
+    const restoredCourse = this.progressStorage.getItem("cc_course");
+    this.currentCourseId = this.courses[restoredCourse] ? restoredCourse : "typescript";
+    this.currentLessonIndex = this.getSavedLessonIndex(this.currentCourseId);
+    const restoredTheme = this.progressStorage.getItem("cc_theme");
+    this.theme = restoredTheme === "light" ? "light" : "dark";
+    this.soundEnabled = this.progressStorage.getItem("cc_sound") !== "false";
+    document.documentElement.setAttribute("data-theme", this.theme);
+    this.updateThemeButton();
+    this.loadCourse(this.currentCourseId, this.currentLessonIndex);
+    this.updateAcademicHUD();
+    this.updateReviewReminder();
+    this.renderReviewDashboard();
+    window.dispatchEvent(new CustomEvent("polyglot-progress-restored"));
   }
 
   escapeHtml(value) {
@@ -1013,12 +1317,14 @@ class PolyglotApp {
   }
 
   readLocalJSON(key, fallback) {
-    try {
-      const value = localStorage.getItem(key);
-      return value === null ? fallback : JSON.parse(value);
-    } catch {
-      return fallback;
+    const raw = this.progressStorage.getItem(key);
+    if (raw === null) return fallback;
+    const inspected = this.inspectProgressRaw(key, raw);
+    if (!inspected.valid) {
+      this.progressStorage.markProblem(key, inspected.reason);
+      return inspected.recovered === undefined ? fallback : inspected.recovered;
     }
+    return inspected.value;
   }
 
   getSpacedReviews() {
@@ -1066,7 +1372,7 @@ class PolyglotApp {
       changed = true;
     });
     if (changed || Object.keys(reviews).length !== Object.keys(saved).length) {
-      localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+      this.progressStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
     }
     return reviews;
   }
@@ -1207,28 +1513,34 @@ class PolyglotApp {
     const savedEvidence = storedEvidence || this.readLocalJSON("cc_coding_evidence", {});
     const saved = savedEvidence && typeof savedEvidence === "object" && !Array.isArray(savedEvidence) ? savedEvidence : {};
     const record = saved[lesson.id];
-    const code = localStorage.getItem(`cc_code_${lesson.id}`) ?? lesson.starterCode ?? "";
+    const code = this.getLessonEditorCode(lesson);
     const current = Boolean(record?.fingerprint && record.fingerprint === this.getCodeFingerprint(code));
     const tasks = Array.isArray(lesson.tasks) ? lesson.tasks : [];
-    const passedTaskIds = current && Array.isArray(record.passedTaskIds) ? record.passedTaskIds : [];
+    const externalMap = lesson.externalPractice ? this.readLocalJSON("cc_external_practice", {}) : {};
+    const externalRecord = externalMap && typeof externalMap === "object" && !Array.isArray(externalMap) ? externalMap[lesson.id] : null;
+    const externalCurrent = Boolean(externalRecord?.verifiedAt && externalRecord.codeFingerprint === this.getCodeFingerprint(code));
+    const evidenceCurrent = current || externalCurrent;
+    const passedTaskIds = current && Array.isArray(record.passedTaskIds)
+      ? record.passedTaskIds
+      : externalCurrent ? tasks.map((task) => task.id) : [];
     const passedTaskCount = tasks.filter((task) => passedTaskIds.includes(task.id)).length;
     const implemented = tasks.length
-      ? current && Boolean(record.implemented) && passedTaskCount === tasks.length
+      ? (current && Boolean(record.implemented) && passedTaskCount === tasks.length) || externalCurrent
       : this.completedLessons.includes(lesson.id);
     const hasRuntimeChecks = lesson.runnerMode === "native" && Array.isArray(lesson.behavioralTests) && lesson.behavioralTests.length > 0;
     const tested = !hasRuntimeChecks || (current && Boolean(record?.tested?.passed));
     const passedTestCount = hasRuntimeChecks && current ? Math.min(lesson.behavioralTests.length, Math.max(0, Number(record?.tested?.passedCases) || 0)) : 0;
     const testedLabel = !hasRuntimeChecks
-      ? "Not configured"
+      ? externalCurrent ? "External tool run self-reported; not runner verified" : lesson.externalPractice ? "External run and acceptance check required" : "Not configured"
       : !current
         ? record ? "Saved code changed; rerun checks" : "Not run"
         : record?.tested
           ? `${passedTestCount}/${lesson.behavioralTests.length} runtime checks passed`
           : "Not run";
     return {
-      current,
-      attempted: Boolean(record),
-      stale: Boolean(record && !current),
+      current:evidenceCurrent,
+      attempted:Boolean(record || externalRecord),
+      stale:Boolean((record && !current) || (externalRecord && !externalCurrent)),
       implemented,
       tested,
       complete: implemented && tested,
@@ -1236,8 +1548,18 @@ class PolyglotApp {
       taskCount: tasks.length,
       testCount: hasRuntimeChecks ? lesson.behavioralTests.length : 0,
       passedTestCount,
+      passedTaskIds,
       testedLabel
     };
+  }
+
+  getLessonEditorCode(lesson) {
+    const saved = this.progressStorage.getItem(`cc_code_${lesson.id}`);
+    if (saved !== null) return saved;
+    const predecessor = lesson.projectPredecessorId
+      ? this.progressStorage.getItem(`cc_code_${lesson.projectPredecessorId}`)
+      : null;
+    return predecessor !== null ? predecessor : lesson.starterCode ?? "";
   }
 
   renderCodingDiagnostic() {
@@ -1262,13 +1584,13 @@ class PolyglotApp {
         <div class="diagnostic-recommendation-meta"><span>${this.escapeHtml(level)}</span><span>${this.escapeHtml(lesson.unitTitle)}</span><span>${evidence.testCount ? `${evidence.testCount} runtime checks` : "Code checks"}</span><span>${this.escapeHtml(status)}</span></div>
         <h4>${this.escapeHtml(lesson.title)}</h4>
         <ul>${tasks}${extraTaskCount ? `<li>Complete ${extraTaskCount} more course task${extraTaskCount === 1 ? "" : "s"} in the workspace.</li>` : ""}</ul>
-        <p>Open this exercise, write the solution yourself, then run it. ${evidence.testCount ? "The compiler and behavior checks must pass." : "All guided code checks must pass."}</p>
+        <p>${lesson.externalPractice ? "Open this exercise, write your own solution, run it with the documented external language tool, and record the acceptance review. The app does not execute it." : `Open this exercise, write your own solution, then run it. ${evidence.testCount ? "The compiler and behavior checks must pass." : "All guided code checks must pass."}`}</p>
         <button type="button" class="btn-cc ${evidence.complete ? "" : "primary"}" data-diagnostic-action="coding-lesson" data-course-id="${this.escapeHtml(courseId)}" data-lesson-index="${lessonIndex}">${evidence.complete ? "Review challenge" : "Open challenge"}</button>
       </article>`;
     }).join("");
     this.domDiagnosticContent.innerHTML = `
       <section class="diagnostic-coding">
-        <div class="diagnostic-coding-heading"><div><h3>${this.escapeHtml(course?.name || "Language track")} coding check</h3><p>These are real course exercises. The workspace uses the course task checks and any configured local runtime checks.</p></div><strong>${completed} / ${challenges.length} passed</strong></div>
+        <div class="diagnostic-coding-heading"><div><h3>${this.escapeHtml(course?.name || "Language track")} coding check</h3><p>These are course-specific exercises. Configured local runtimes run compiler and behavior checks; walkthrough tracks require learner-recorded external verification.</p></div><strong>${completed} / ${challenges.length} passed</strong></div>
         <p class="diagnostic-storage-note">Open a challenge, make your own solution, and run all checks. Return here to see your saved results. If a language runtime is missing, install it before attempting its runnable checks.</p>
         <div class="diagnostic-code-grid">${cards}</div>
         <button type="button" class="btn-cc" data-diagnostic-action="back">Back to study plan</button>
@@ -1278,6 +1600,8 @@ class PolyglotApp {
   startDiagnostic() {
     const courseId = this.domDiagnosticLanguageFilter.value || this.currentCourseId;
     const questions = this.getDiagnosticQuestions(courseId);
+    const savedDrafts = this.readLocalJSON("cc_diagnostic_drafts", {});
+    const courseAnswers = Array.isArray(savedDrafts[courseId]) ? savedDrafts[courseId] : [];
     if (!questions.length) {
       this.domDiagnosticContent.innerHTML = '<div class="diagnostic-empty">No diagnostic prompts are available for this language yet.</div>';
       return;
@@ -1288,7 +1612,7 @@ class PolyglotApp {
         <p>${this.escapeHtml(question.prompt)}</p>
         ${question.code ? `<pre><code>${this.escapeHtml(question.code)}</code></pre>` : ""}
         <div class="diagnostic-choices">${question.choices.map((choice, choiceIndex) => `
-          <label class="diagnostic-choice"><input type="radio" name="diagnostic-${questionIndex}" value="${choiceIndex}"><span>${this.escapeHtml(choice)}</span></label>
+          <label class="diagnostic-choice"><input type="radio" name="diagnostic-${questionIndex}" value="${choiceIndex}" ${courseAnswers[questionIndex] === choiceIndex ? "checked" : ""}><span>${this.escapeHtml(choice)}</span></label>
         `).join("")}</div>
         <div class="diagnostic-feedback" id="diagnostic-feedback-${questionIndex}" aria-live="polite"></div>
       </fieldset>
@@ -1300,6 +1624,22 @@ class PolyglotApp {
         <p id="diagnostic-submit-note" class="diagnostic-submit-note" aria-live="polite"></p>
         <button type="button" class="btn-cc primary" data-diagnostic-action="submit">Show my study plan</button>
       </form>`;
+  }
+
+  handleDiagnosticAnswerChange(event) {
+    const input = event.target.closest('input[type="radio"][name^="diagnostic-"]');
+    if (!input) return;
+    const form = input.closest("#diagnostic-form");
+    if (!form) return;
+    const courseId = form.dataset.courseId;
+    const questionIndex = Number(input.name.slice("diagnostic-".length));
+    const selectedIndex = Number(input.value);
+    if (!Number.isSafeInteger(questionIndex) || questionIndex < 0 || !Number.isSafeInteger(selectedIndex) || selectedIndex < 0) return;
+    const drafts = this.readLocalJSON("cc_diagnostic_drafts", {});
+    const answers = Array.isArray(drafts[courseId]) ? [...drafts[courseId]] : [];
+    answers[questionIndex] = selectedIndex;
+    drafts[courseId] = answers;
+    this.progressStorage.setItem("cc_diagnostic_drafts", JSON.stringify(drafts));
   }
 
   submitDiagnostic() {
@@ -1341,7 +1681,7 @@ class PolyglotApp {
       assessedAt,
       answers: answers.map(({ question, selectedIndex, correct }) => ({ questionId: question.id, selectedIndex, correct }))
     };
-    localStorage.setItem("cc_diagnostic_results", JSON.stringify(saved));
+    this.progressStorage.setItem("cc_diagnostic_results", JSON.stringify(saved));
     form.querySelectorAll("input").forEach((input) => { input.disabled = true; });
     const submitButton = form.querySelector('[data-diagnostic-action="submit"]');
     if (submitButton) {
@@ -1442,7 +1782,7 @@ class PolyglotApp {
     const legacyPassedCount = Array.isArray(legacyTaskIds)
       ? lesson.tasks.filter((task) => legacyTaskIds.includes(task.id)).length
       : 0;
-    const currentCode = localStorage.getItem(`cc_code_${lesson.id}`) ?? lesson.starterCode ?? "";
+    const currentCode = this.progressStorage.getItem(`cc_code_${lesson.id}`) ?? lesson.starterCode ?? "";
     const isCurrent = Boolean(record?.fingerprint && record.fingerprint === this.getCodeFingerprint(currentCode));
     const passedTaskIds = isCurrent && Array.isArray(record.passedTaskIds) ? record.passedTaskIds : [];
     const taskCount = lesson.tasks.length;
@@ -1501,7 +1841,7 @@ class PolyglotApp {
       attemptedAt: new Date().toISOString(),
       tested
     };
-    localStorage.setItem("cc_coding_evidence", JSON.stringify(saved));
+    this.progressStorage.setItem("cc_coding_evidence", JSON.stringify(saved));
   }
 
   openSocraticLesson(question) {
@@ -1664,7 +2004,7 @@ class PolyglotApp {
     const savedEvidence = this.readLocalJSON("cc_coding_evidence", {});
     const totals = { outcomes: 0, lessonsWithOutcomes: 0, mappedOutcomes: 0, skills: 0, mappedSkills: 0, reviewCandidates: 0, outcomesWithoutChecks: 0 };
     const cards = courses.map((course) => {
-      const lessons = this.getFlattenedLessons(course);
+      const lessons = this.getFlattenedLessons(course).filter((lesson) => !lesson.supplemental);
       const outcomes = lessons.reduce((sum, lesson) => sum + (Array.isArray(lesson.learningTopics) ? lesson.learningTopics.length : 0), 0);
       const lessonsWithOutcomes = lessons.filter((lesson) => Array.isArray(lesson.learningTopics) && lesson.learningTopics.length > 0);
       const mappedOutcomes = lessonsWithOutcomes.reduce((sum, lesson) => sum + (lesson.tasks?.length || lesson.assessment?.length ? lesson.learningTopics.length : 0), 0);
@@ -1685,6 +2025,29 @@ class PolyglotApp {
       const projectChecks = project
         ? `${project.passedSourceTaskCount}/${project.sourceTaskCount} project checks passed | ${project.evidence.testCount ? this.escapeHtml(project.evidence.testedLabel) : "no runtime checks configured"}`
         : "No integrated project evidence is linked to this track.";
+      const coverage = course.coverageMap || { outcomes:[], keyTerms:[], checkpoints:[], gaps:{ lessons:[], requiredOutcomes:[] } };
+      const lessonIndexById = new Map(lessons.map((lesson, index) => [lesson.id, index]));
+      const openLessonButton = (lessonId, label) => {
+        const lessonIndex = lessonIndexById.get(lessonId);
+        return lessonIndex === undefined ? this.escapeHtml(label) : `<button type="button" class="btn-cc" data-review-action="coverage-open-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">${this.escapeHtml(label)}</button>`;
+      };
+      const checkpointById = new Map(coverage.checkpoints.map((checkpoint) => [checkpoint.id, checkpoint]));
+      const requirementRows = coverage.outcomes.map((outcome) => {
+        const checkpoint = outcome.checkpointId ? checkpointById.get(outcome.checkpointId) : null;
+        return `<article class="coverage-requirement-row"><div><strong>${this.escapeHtml(outcome.outcome)}</strong><small>${this.escapeHtml(outcome.level)} · ${this.escapeHtml(outcome.status)}</small></div><div class="coverage-requirement-links">${openLessonButton(outcome.lessonId, "Open lesson")}<span>${outcome.practiceTaskIds.length} coding practice check${outcome.practiceTaskIds.length === 1 ? "" : "s"}</span>${checkpoint ? openLessonButton(checkpoint.id, `Checkpoint ${coverage.checkpoints.indexOf(checkpoint) + 1}`) : "<span>Mapped to final capstone</span>"}${outcome.capstoneLessonId ? openLessonButton(outcome.capstoneLessonId, "Final capstone") : ""}</div></article>`;
+      }).join("");
+      const termRows = coverage.keyTerms.map((term) => {
+        const lessonButtons = term.lessonIds.slice(0, 3).map((lessonId) => openLessonButton(lessonId, "Lesson")).join("");
+        const aliases = Array.isArray(term.aliases) && term.aliases.length ? ` · Also called: ${term.aliases.map((alias) => this.escapeHtml(alias)).join(", ")}` : "";
+        return `<article class="coverage-term-row"><div><strong>${this.escapeHtml(term.term)}</strong><small>${this.escapeHtml(term.definition || "Language-specific term")}${aliases}</small></div><span>${this.escapeHtml(term.level || "Intermediate")} · ${term.lessonIds.length} linked lesson${term.lessonIds.length === 1 ? "" : "s"} · ${term.practiceTaskIds.length} practice checks</span><div>${lessonButtons}</div></article>`;
+      }).join("");
+      const checkpointRows = coverage.checkpoints.map((checkpoint, index) => `<article class="coverage-checkpoint-row"><strong>${this.escapeHtml(checkpoint.title)}</strong><span>Outcomes ${checkpoint.outcomeIds.length} · practice checks ${checkpoint.practiceTaskIds.length}</span>${openLessonButton(checkpoint.id, `Open checkpoint ${index + 1}`)}<span>Final: ${this.escapeHtml(coverage.capstone?.title || "Not mapped")}</span></article>`).join("");
+      const contentGaps = [
+        ...(coverage.gaps.lessons || []).map((gap) => `${gap.reason}: ${gap.title}`),
+        ...(coverage.gaps.requiredOutcomes || []).map((gap) => `Required outcome not mapped: ${gap}`),
+        ...(coverage.gaps.missingCapstone ? ["No final capstone mapped"] : [])
+      ];
+      const mapMarkup = `<details class="coverage-detail coverage-requirement-map"><summary>Required outcome, term, practice, checkpoint, and capstone map (${coverage.outcomes.length} outcomes · ${coverage.keyTerms.length} terms · ${coverage.checkpoints.length} project checkpoints)</summary><section><h4>Required outcomes</h4>${requirementRows || '<p class="coverage-gap">No outcome-to-lesson map is recorded.</p>'}</section><section><h4>Key terms and lesson links</h4>${termRows || '<p class="coverage-gap">No language-specific glossary terms link to lessons.</p>'}</section><section><h4>Project progression</h4>${checkpointRows || '<p class="coverage-gap">No progressive project checkpoints are mapped.</p>'}<p><strong>Final capstone:</strong> ${coverage.capstone ? openLessonButton(coverage.capstone.lessonId, coverage.capstone.title) : "Missing"}</p></section>${contentGaps.length ? `<section class="coverage-gap-list"><h4>Remaining curriculum gaps</h4><ul>${contentGaps.map((gap) => `<li>${this.escapeHtml(gap)}</li>`).join("")}</ul></section>` : '<p class="coverage-map-complete">All required curriculum outcomes, lesson practices, checkpoints, glossary links, and a final capstone are mapped.</p>'}</details>`;
 
       const lessonRows = lessons.map((lesson, lessonIndex) => {
         const lessonTopics = Array.isArray(lesson.learningTopics) ? lesson.learningTopics : [];
@@ -1693,7 +2056,7 @@ class PolyglotApp {
         const runtimeCount = evidence?.testCount || 0;
         const evidenceLabel = lesson.foundationsTopic
           ? "Concept recall check; exercise can be done on paper"
-          : lesson.knowledgeTopic
+          : lesson.knowledgeTopic && !taskCount
           ? "Recall check; optional language scratchpad has no coding grade"
           : lesson.assessmentOnly
           ? "Knowledge review; no coding checks configured"
@@ -1705,7 +2068,7 @@ class PolyglotApp {
           : "No runtime cases configured";
         const topicMarkup = lessonTopics.length
           ? `<ul>${lessonTopics.map((topic) => `<li>${this.escapeHtml(topic)}</li>`).join("")}</ul>`
-          : lesson.assessmentOnly || lesson.knowledgeTopic
+          : lesson.assessmentOnly || (lesson.knowledgeTopic && !taskCount)
             ? `<p class="coverage-no-outcomes">Assessment lesson; outcomes are in its questions.</p>`
             : taskCount
               ? `<p class="coverage-no-outcomes">Lesson outcomes are expressed through the guided task requirements.</p>`
@@ -1726,6 +2089,7 @@ class PolyglotApp {
       return `<details class="coverage-course" ${detailsOpen}>
         <summary><strong>${this.escapeHtml(course.icon || "")} ${this.escapeHtml(course.name)}</strong><span>${outcomes} outcomes | ${lessonsWithOutcomes.length} lessons | ${mappedSkills}/${skills.length} Practice skills mapped | Capstone: ${projectState}</span></summary>
         <div class="coverage-course-body">
+          ${mapMarkup}
           <div class="coverage-metrics"><div><span>Named outcomes</span><strong>${outcomes}</strong><small>Recorded on ${lessonsWithOutcomes.length} lessons</small></div><div><span>Outcomes with guided checks</span><strong>${mappedOutcomes}/${outcomes}</strong><small>Checks are attached at lesson level</small></div><div><span>Practice skills mapped</span><strong>${mappedSkills}/${skills.length}</strong><small>Each link opens its matched exercise</small></div></div>
           <div class="coverage-audit-flags"><span>${reviewCandidates} non-review lesson${reviewCandidates === 1 ? "" : "s"} need a named-outcome/check mapping review</span><span>${outcomesWithoutChecks} named outcome${outcomesWithoutChecks === 1 ? "" : "s"} have no guided code check</span></div>
           <section class="coverage-detail"><h4>Practice skill to exercise links</h4><div class="coverage-skill-list">${skillRows || '<p class="review-dashboard-empty">No tagged Practice skills are available for this language.</p>'}</div></section>
@@ -1755,7 +2119,7 @@ class PolyglotApp {
           evidence,
           sourceTaskCount: sourceTasks.length,
           passedSourceTaskCount,
-          completed: this.completedLessons.includes(lesson.id) && evidence.complete
+          completed: this.completedLessons.includes(lesson.id) && evidence.complete && this.isCapstoneReflectionComplete(lesson)
         }];
       });
     });
@@ -1854,12 +2218,10 @@ class PolyglotApp {
       ? saved[this.portfolioSelectedProjectId]
       : {};
     saved[this.portfolioSelectedProjectId] = { ...previous, [control.dataset.portfolioField]: control.value, updatedAt: new Date().toISOString() };
-    try {
-      localStorage.setItem("cc_portfolio_entries", JSON.stringify(saved));
-      if (this.domPortfolioEntryStatus) this.domPortfolioEntryStatus.textContent = "Saved automatically in this browser.";
-    } catch {
-      if (this.domPortfolioEntryStatus) this.domPortfolioEntryStatus.textContent = "Could not save; browser storage may be full.";
-    }
+    const didSave = this.progressStorage.setItem("cc_portfolio_entries", JSON.stringify(saved));
+    if (this.domPortfolioEntryStatus) this.domPortfolioEntryStatus.textContent = didSave
+      ? "Saved on this device."
+      : "Could not save this entry. Your text is still visible in this session.";
   }
 
   getPortfolioArtifact() {
@@ -1869,7 +2231,7 @@ class PolyglotApp {
     const saved = entries && typeof entries === "object" && !Array.isArray(entries) ? entries[project.lesson.id] || {} : {};
     const reflection = this.readLocalJSON(`cc_capstone_reflection_${project.lesson.id}`, {});
     const coding = this.readLocalJSON("cc_coding_evidence", {})?.[project.lesson.id] || {};
-    const code = localStorage.getItem(`cc_code_${project.lesson.id}`) ?? project.lesson.starterCode ?? "";
+    const code = this.getLessonEditorCode(project.lesson);
     return { ...project, author: String(saved.author || "").trim(), overview: String(saved.overview || "").trim(), reflection, coding, code, generatedAt: new Date().toISOString() };
   }
 
@@ -2102,11 +2464,13 @@ class PolyglotApp {
     const courses = language === "all" ? Object.values(this.courses) : [this.courses[language]].filter(Boolean);
     this.domReviewLearningPath.classList.toggle("single-track", courses.length === 1);
     const cards = courses.map((course) => {
-      const lessons = this.getFlattenedLessons(course);
+      const allLessons = this.getFlattenedLessons(course);
+      const lessons = allLessons.filter((lesson) => !lesson.supplemental);
       const savedEvidence = this.readLocalJSON("cc_coding_evidence", {});
       const statuses = lessons.map((lesson) => this.getCourseLessonMapStatus(lesson, savedEvidence));
-      const completed = statuses.filter((status) => status === "complete").length;
-      const percentage = Math.round((completed / Math.max(1, lessons.length)) * 100);
+      const trackProgress = this.getTrackProgress(course);
+      const completed = trackProgress.complete;
+      const percentage = trackProgress.percentage;
       const recommendation = this.getCoursePathRecommendation(course, lessons, statuses);
       const unitProgress = new Map();
       lessons.forEach((lesson, index) => {
@@ -2122,7 +2486,10 @@ class PolyglotApp {
 
       let recommendationMarkup;
       if (!recommendation) {
-        recommendationMarkup = `<div class="learning-path-next learning-path-finished"><span>Track complete</span><h4>All lesson checks are complete</h4><p>Keep your knowledge fresh with scheduled recall practice or revisit a capstone project.</p><button type="button" class="btn-cc" data-review-action="practice">Open Practice</button></div>`;
+        const gap = trackProgress.remaining.find((item) => item.kind === "content-gap");
+        recommendationMarkup = trackProgress.completeTrack
+          ? `<div class="learning-path-next learning-path-finished"><span>Track complete</span><h4>All required course work is complete</h4><p>All lessons, language coding practice, project checkpoints, runtime or external checks, and final capstone review requirements are complete. This records course work, not a guarantee of professional mastery.</p><button type="button" class="btn-cc" data-review-action="practice">Open Practice</button></div>`
+          : `<div class="learning-path-next"><span>${gap ? "Curriculum gap" : "Requirements remain"}</span><h4>${this.escapeHtml(gap?.label || trackProgress.remaining[0]?.label || "Course requirements remain")}</h4><p>${gap ? "The coverage map found a missing required lesson or topic. Review the gap before calling this track complete." : "Open the coverage map to locate unfinished practice, checkpoint, runtime, or capstone requirements."}</p><button type="button" class="btn-cc primary" data-review-action="coverage-open-course" data-course-id="${this.escapeHtml(course.id)}">Open coverage map</button></div>`;
       } else {
         const lesson = recommendation.lesson;
         const outcomes = lesson ? this.getLessonLearningOutcomes(lesson) : [];
@@ -2133,14 +2500,14 @@ class PolyglotApp {
           ? `<p class="learning-path-prerequisite"><strong>Recommended lead-in:</strong> ${this.escapeHtml(prerequisite.title)} · ${prerequisiteStatus === "complete" ? "complete" : "not complete yet"}</p>`
           : `<p class="learning-path-prerequisite"><strong>Recommended lead-in:</strong> none; this is the first lesson in the course.</p>`;
         const actionButton = recommendation.type === "practice"
-          ? `<button type="button" class="btn-cc primary" data-review-action="path-practice" data-question-id="${this.escapeHtml(recommendation.question.id)}">Review this skill</button>${lesson ? `<button type="button" class="btn-cc" data-review-action="path-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${recommendation.lessonIndex}">Open related lesson</button>` : ""}`
-          : `<button type="button" class="btn-cc primary" data-review-action="path-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${recommendation.lessonIndex}">Continue this track</button>`;
+          ? `<button type="button" class="btn-cc primary" data-review-action="path-practice" data-question-id="${this.escapeHtml(recommendation.question.id)}">Review this skill</button>${lesson ? `<button type="button" class="btn-cc" data-review-action="path-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${allLessons.findIndex((item) => item.id === lesson.id)}">Open related lesson</button>` : ""}`
+          : `<button type="button" class="btn-cc primary" data-review-action="path-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${allLessons.findIndex((item) => item.id === lesson?.id)}">Continue this track</button>`;
         recommendationMarkup = `<div class="learning-path-next"><span>Recommended next</span><h4>${this.escapeHtml(lesson?.title || recommendation.question?.skillName || "Review your course")}</h4><p>${this.escapeHtml(recommendation.reason)}</p>${prerequisiteMarkup}${outcomeMarkup ? `<div class="learning-path-outcomes"><strong>Skills and outcomes</strong>${outcomeMarkup}</div>` : ""}<div class="review-due-actions">${actionButton}</div></div>`;
       }
 
       return `<article class="learning-path-course">
-        <div class="learning-path-course-heading"><div><span>${this.escapeHtml(course.icon || "")}</span><h4>${this.escapeHtml(course.name)}</h4></div><strong>${completed}/${lessons.length} lessons · ${percentage}%</strong></div>
-        <div class="review-language-bar" role="progressbar" aria-label="${this.escapeHtml(course.name)} course progress" aria-valuemin="0" aria-valuemax="${lessons.length}" aria-valuenow="${completed}"><span style="width:${percentage}%"></span></div>
+        <div class="learning-path-course-heading"><div><span>${this.escapeHtml(course.icon || "")}</span><h4>${this.escapeHtml(course.name)}</h4></div><strong>${completed}/${trackProgress.total} requirements · ${percentage}%</strong></div>
+        <div class="review-language-bar" role="progressbar" aria-label="${this.escapeHtml(course.name)} required curriculum progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percentage}"><span style="width:${percentage}%"></span></div>
         <div class="learning-path-units">${unitsMarkup}</div>
         ${recommendationMarkup}
       </article>`;
@@ -2149,11 +2516,11 @@ class PolyglotApp {
   }
 
   getCourseLessonMapStatus(lesson, savedEvidence) {
-    if (lesson.assessmentOnly || lesson.knowledgeTopic) return this.completedLessons.includes(lesson.id) ? "complete" : "not-started";
+    if ((lesson.assessmentOnly || lesson.knowledgeTopic) && !lesson.tasks?.length) return this.completedLessons.includes(lesson.id) ? "complete" : "not-started";
     const evidence = this.getLessonCodingEvidence(lesson, savedEvidence);
-    if (evidence.complete) return "complete";
+    if (evidence.complete && this.completedLessons.includes(lesson.id) && (!lesson.projectFinal || this.isCapstoneReflectionComplete(lesson))) return "complete";
     if (evidence.stale) return "stale";
-    if (evidence.attempted || localStorage.getItem(`cc_code_${lesson.id}`) !== null) return "in-progress";
+    if (evidence.attempted || this.progressStorage.getItem(`cc_code_${lesson.id}`) !== null) return "in-progress";
     if (this.completedLessons.includes(lesson.id)) return "stale";
     return "not-started";
   }
@@ -2188,17 +2555,17 @@ class PolyglotApp {
           (typeof notebookEntry.confidence === "string" && notebookEntry.confidence)
         );
         if (hasNotebook) noted += 1;
-        const evidence = lesson.assessmentOnly || lesson.knowledgeTopic ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
+        const evidence = lesson.assessmentOnly || (lesson.knowledgeTopic && !lesson.tasks?.length) ? null : this.getLessonCodingEvidence(lesson, savedEvidence);
         const challengeEvidence = savedChallenges && typeof savedChallenges === "object" ? savedChallenges[lesson.id] || {} : {};
-        const challengeDraft = localStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
-        const challengeStdin = localStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
+        const challengeDraft = this.progressStorage.getItem(`cc_challenge_draft_${lesson.id}`) || "";
+        const challengeStdin = this.progressStorage.getItem(`cc_challenge_stdin_${lesson.id}`) ?? lesson.stdin ?? "";
         const challengePassed = Boolean(challengeEvidence.passed && challengeEvidence.codeFingerprint === this.independentChallengeFingerprint(challengeDraft, challengeStdin));
         const challengeLabel = lesson.foundationsTopic
           ? "Paper-based concept practice"
           : Number(challengeEvidence.attempts) > 0
           ? `Independent challenge: ${challengePassed ? "passed" : challengeEvidence.passed ? "recheck changed code" : `${challengeEvidence.attempts} attempt${challengeEvidence.attempts === 1 ? "" : "s"}`}`
           : "Independent challenge: not attempted";
-        const statusLabel = status === "complete" ? (lesson.knowledgeTopic ? "Recall check passed" : lesson.assessmentOnly ? "Completed" : "Checks passed")
+        const statusLabel = status === "complete" ? (lesson.projectCheckpoint ? "Checkpoint passed" : lesson.capstone ? "Capstone requirements complete" : lesson.knowledgeTopic ? "Recall and coding practice passed" : lesson.assessmentOnly ? "Completed" : "Checks passed")
           : status === "stale" ? "Recheck needed"
             : status === "in-progress" ? (evidence?.stale ? "Code changed · recheck" : evidence?.testCount && evidence.passedTaskCount === evidence.taskCount && !evidence.tested ? "Runtime checks need work" : `${evidence?.passedTaskCount || 0} / ${evidence?.taskCount || lesson.tasks?.length || 0} task checks`)
               : "Not started";
@@ -2211,7 +2578,7 @@ class PolyglotApp {
           ? `<button type="button" class="btn-cc" data-review-action="map-challenge" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">${Number(challengeEvidence.attempts) > 0 ? (challengePassed ? "Review challenge" : "Resume challenge") : "Try independently"}</button>`
           : "";
         return `<article class="course-map-lesson ${className}">
-          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.foundationsTopic ? "1 recall check · paper exercise" : lesson.knowledgeTopic ? "1 recall check · optional language scratchpad" : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`} · ${hasNotebook ? "Reflection saved" : "No reflection yet"}</small><small>${this.escapeHtml(challengeLabel)}</small>${detailMarkup}</div>
+          <div><span>${this.escapeHtml(lesson.unitTitle)}</span><h5>${this.escapeHtml(lesson.title)}</h5><small>${evidence?.testCount ? `${evidence.testCount} runtime checks` : lesson.externalPractice ? "External verification · learner-reported" : lesson.foundationsTopic ? "1 recall check · paper exercise" : lesson.knowledgeTopic && lesson.tasks?.length ? `${lesson.tasks.length} coding checks + recall check` : lesson.knowledgeTopic ? "1 recall check · optional language scratchpad" : lesson.assessmentOnly ? "Knowledge review" : `${lesson.tasks?.length || 0} guided checks`} · ${hasNotebook ? "Reflection saved" : "No reflection yet"}</small><small>${this.escapeHtml(challengeLabel)}</small>${detailMarkup}</div>
           <strong>${this.escapeHtml(statusLabel)}</strong>
           <div class="course-map-actions">${challengeButton}<button type="button" class="btn-cc" data-review-action="map-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">Open</button></div>
         </article>`;
@@ -2234,6 +2601,12 @@ class PolyglotApp {
       this.independentChallenge = null;
       this.closeModals();
       this.loadCourse(button.dataset.courseId, Number(button.dataset.lessonIndex));
+      return;
+    }
+    if (action === "coverage-open-course") {
+      if (this.domReviewLanguageFilter) this.domReviewLanguageFilter.value = button.dataset.courseId;
+      this.renderCurriculumCoverage(button.dataset.courseId);
+      this.domReviewCoverageMap?.scrollIntoView({ behavior:"smooth", block:"start" });
       return;
     }
     if (action === "map-challenge") {
@@ -2270,7 +2643,7 @@ class PolyglotApp {
       const skillId = this.getQuestionSkillId(question);
       if (reviews[skillId]) {
         reviews[skillId].dueAt = new Date(Date.now() + 86400000).toISOString();
-        localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+        this.progressStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
         this.renderReviewDashboard();
       }
     }
@@ -2313,7 +2686,7 @@ class PolyglotApp {
       lastReviewedAt: new Date(now).toISOString(),
       dueAt
     };
-    localStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+    this.progressStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
     this.updateReviewReminder();
     return reviews[skillId];
   }
@@ -2324,6 +2697,22 @@ class PolyglotApp {
 
   getSocraticNotes() {
     return this.readLocalJSON("cc_socratic_notes", {});
+  }
+
+  getSocraticAnswers() {
+    return this.readLocalJSON("cc_socratic_answers", {});
+  }
+
+  saveSocraticAnswer(question, answerIndex, result = "in-progress", countAttempt = false) {
+    const answers = this.getSocraticAnswers();
+    const previous = answers[question.id] || {};
+    answers[question.id] = {
+      answer: answerIndex,
+      result,
+      attempts: (Number(previous.attempts) || 0) + (countAttempt ? 1 : 0),
+      updatedAt: new Date().toISOString()
+    };
+    this.progressStorage.setItem("cc_socratic_answers", JSON.stringify(answers));
   }
 
   openSocraticModal() {
@@ -2402,6 +2791,14 @@ class PolyglotApp {
       this.socraticHintLevel = 0;
     }
     const priorAnswer = solved[question.id]?.solved && !this.socraticReviewMode ? solved[question.id] : null;
+    const savedAnswer = this.getSocraticAnswers()[question.id];
+    if (!priorAnswer && this.socraticSelectedIndex === null && Number.isInteger(savedAnswer?.answer)) {
+      if (savedAnswer.answer >= 0 && savedAnswer.answer < question.choices.length) {
+        this.socraticSelectedIndex = savedAnswer.answer;
+      } else {
+        this.progressStorage.markProblem("cc_socratic_answers", `saved answer for ${question.id} is outside its choice list`);
+      }
+    }
     const notes = this.getSocraticNotes();
     const reasoning = notes[question.id] || "";
     const typeLabel = { prediction: "Predict output", debugging: "Find the bug", design: "Choose a design" }[question.type] || "Practice";
@@ -2443,7 +2840,7 @@ class PolyglotApp {
     if (!event.target.matches("[data-socratic-reasoning]")) return;
     const notes = this.getSocraticNotes();
     notes[this.socraticCurrentId] = event.target.value;
-    localStorage.setItem("cc_socratic_notes", JSON.stringify(notes));
+    this.progressStorage.setItem("cc_socratic_notes", JSON.stringify(notes));
     const checkButton = this.domSocraticQuestionCard.querySelector('[data-socratic-action="check"]');
     if (checkButton) checkButton.disabled = this.socraticSelectedIndex === null || event.target.value.trim().length < 8;
   }
@@ -2458,6 +2855,7 @@ class PolyglotApp {
 
     if (action === "select") {
       this.socraticSelectedIndex = Number(button.dataset.choiceIndex);
+      this.saveSocraticAnswer(question, this.socraticSelectedIndex);
       this.domSocraticQuestionCard.querySelectorAll('[data-socratic-action="select"]').forEach((choice) => {
         const selected = Number(choice.dataset.choiceIndex) === this.socraticSelectedIndex;
         choice.classList.toggle("selected", selected);
@@ -2486,12 +2884,14 @@ class PolyglotApp {
       const solved = this.getSocraticSolved();
       if (this.socraticSelectedIndex === question.answer) {
         solved[question.id] = { solved: true, answer: this.socraticSelectedIndex, completedAt: new Date().toISOString() };
-        localStorage.setItem("cc_socratic_solved", JSON.stringify(solved));
+        this.progressStorage.setItem("cc_socratic_solved", JSON.stringify(solved));
+        this.saveSocraticAnswer(question, this.socraticSelectedIndex, "correct", true);
         this.recordSpacedReview(question, true, this.socraticReviewMode);
         this.socraticReviewMode = false;
         this.playSound("task_pass");
         this.renderSocraticPractice();
       } else {
+        this.saveSocraticAnswer(question, this.socraticSelectedIndex, "incorrect", true);
         this.recordSpacedReview(question, false, this.socraticReviewMode);
         const feedback = document.getElementById("socratic-feedback");
         const why = question.whyWrong[this.socraticSelectedIndex] || "Check the code's behavior and compare it with the requirement.";
@@ -2635,8 +3035,10 @@ class PolyglotApp {
     const saved = this.readLocalJSON(key, {});
     saved[control.dataset.reflectionKey] = control.value;
     saved.updatedAt = new Date().toISOString();
-    localStorage.setItem(key, JSON.stringify(saved));
+    this.progressStorage.setItem(key, JSON.stringify(saved));
     this.updateCapstoneReflectionSummary(document.getElementById("capstone-reflection"), saved);
+    this.updateProgressBar();
+    this.updateAcademicHUD();
   }
 
   updateCapstoneReflectionSummary(panel, saved) {
@@ -2670,7 +3072,7 @@ class PolyglotApp {
     `).join("");
 
     this.domLessonAssessment.innerHTML = `
-      <div class="assessment-intro">${lesson.foundationsTopic ? "No coding experience is required. Try the short exercise before answering from memory; passing records this lesson." : lesson.knowledgeTopic ? "Answer from memory, then review the explanation. Pass this recall check to record the topic; the language scratchpad is optional and ungraded." : "Answer from memory, then review the explanation for each item. You need at least 75% to pass this checkpoint."}</div>
+      <div class="assessment-intro">${lesson.foundationsTopic ? "No coding experience is required. Try the short exercise before answering from memory; passing records this lesson." : lesson.knowledgeTopic && lesson.tasks?.length ? "Answer from memory, then complete the language-specific coding practice as a separate requirement. Walkthrough tracks require you to run and verify the work with their documented external tool." : lesson.knowledgeTopic ? "Answer from memory, then review the explanation. Pass this recall check to record the topic; the language scratchpad is optional and ungraded." : "Answer from memory, then review the explanation for each item. You need at least 75% to pass this checkpoint."}</div>
       ${questionMarkup}
       <button class="btn-cc primary" id="btn-submit-assessment">${lesson.knowledgeTopic ? "Check topic answer" : "Check answers"}</button>
       <div class="assessment-result" id="assessment-result" aria-live="polite"></div>
@@ -2715,10 +3117,10 @@ class PolyglotApp {
     if (!this.domRunnerMethodNote) return;
     const lesson = this.getCurrentLesson();
     if (lesson?.foundationsTopic) {
-      this.domRunnerMethodNote.textContent = "No prior coding knowledge is needed. Complete the short practice and recall check before moving into the language lessons.";
+      this.domRunnerMethodNote.textContent = "Optional shared foundations supplement. Your selected language's own course starts first; use this section whenever a shared idea needs review.";
       return;
     }
-    if (lesson?.knowledgeTopic) {
+    if (lesson?.knowledgeTopic && !lesson.tasks?.length) {
       const runtime = this.runtimeInventory?.[this.currentCourseId];
       this.domRunnerMethodNote.textContent = runtime?.available
         ? `${runtime.label} can run this optional scratchpad. Output is not graded; pass the recall check to record the topic.`
@@ -2753,11 +3155,11 @@ class PolyglotApp {
   }
 
   getPassedTasks(lessonId) {
-    return JSON.parse(localStorage.getItem(`cc_passed_tasks_${lessonId}`) || "[]");
+    return this.readLocalJSON(`cc_passed_tasks_${lessonId}`, []);
   }
 
   setPassedTasks(lessonId, taskIds) {
-    localStorage.setItem(`cc_passed_tasks_${lessonId}`, JSON.stringify(taskIds));
+    this.progressStorage.setItem(`cc_passed_tasks_${lessonId}`, JSON.stringify(taskIds));
   }
 
   /* ---------------- EDITOR GUTTER & DRAFTS ---------------- */
@@ -2773,11 +3175,12 @@ class PolyglotApp {
   saveEditorDraft() {
     const lesson = this.getCurrentLesson();
     if (this.isIndependentChallengeFor(lesson)) {
-      localStorage.setItem(`cc_challenge_draft_${lesson.id}`, this.domCodeEditor.value);
+      this.progressStorage.setItem(`cc_challenge_draft_${lesson.id}`, this.domCodeEditor.value);
       this.renderTasks(lesson);
       this.renderIndependentChallengeSession(lesson);
     } else {
-      localStorage.setItem(`cc_code_${lesson.id}`, this.domCodeEditor.value);
+      this.progressStorage.setItem(`cc_code_${lesson.id}`, this.domCodeEditor.value);
+      this.updateProgressBar();
     }
   }
 
@@ -2789,7 +3192,7 @@ class PolyglotApp {
       : "Reset editor to starter code? Your changes will be reverted.";
     if (confirm(prompt)) {
       this.domCodeEditor.value = independentChallenge ? "" : lesson.starterCode;
-      localStorage.removeItem(`${independentChallenge ? "cc_challenge_draft" : "cc_code"}_${lesson.id}`);
+      this.progressStorage.removeItem(`${independentChallenge ? "cc_challenge_draft" : "cc_code"}_${lesson.id}`);
       this.updateGutter();
       if (independentChallenge) {
         this.renderTasks(lesson);
@@ -2858,7 +3261,7 @@ class PolyglotApp {
           if (result.stderr) this.appendTerminalLine(expectedFailure && executionMatched ? "system" : (result.ok ? "system" : "error"), result.stderr.trim());
           if (result.stdout) this.appendTerminalLine(result.ok ? "log" : "error", result.stdout.trimEnd());
           const checkName = test.name ? ` “${test.name}”` : ` ${index + 1}`;
-          if (lesson.knowledgeTopic) {
+          if (lesson.knowledgeTopic && !lesson.tasks?.length) {
             this.appendTerminalLine(passed ? "success" : "error", passed
               ? "Scratch program ran; no correctness check is configured for this optional exercise."
               : "Scratch program did not finish successfully. Review the error and try again.");
@@ -2897,7 +3300,7 @@ class PolyglotApp {
       this.domBtnRunCode.disabled = false;
     }
 
-    if (lesson.knowledgeTopic) {
+    if (lesson.knowledgeTopic && !lesson.tasks?.length) {
       this.appendTerminalLine("system", "This scratch run is optional and ungraded. Pass the recall check to record lesson progress.");
       this.domTerminalBody.scrollTop = this.domTerminalBody.scrollHeight;
       return;
@@ -3028,11 +3431,18 @@ class PolyglotApp {
   completeLesson(lesson) {
     if (!this.completedLessons.includes(lesson.id)) {
       this.completedLessons.push(lesson.id);
-      localStorage.setItem("cc_completed_lessons", JSON.stringify(this.completedLessons));
+      this.progressStorage.setItem("cc_completed_lessons", JSON.stringify(this.completedLessons));
     }
     this.playSound("lesson_complete");
     this.triggerConfetti();
-    if (lesson.assessmentOnly || lesson.knowledgeTopic) {
+    if (lesson.tasks?.length && this.getLessonCodingEvidence(lesson).complete) {
+      const heading = this.domLessonSuccessBanner.querySelector("div:nth-child(2)");
+      const description = this.domLessonSuccessBanner.querySelector("div:nth-child(3)");
+      if (heading) heading.textContent = lesson.projectCheckpoint ? "Project Checkpoint Passed!" : lesson.capstone ? "Capstone Checks Passed!" : "Coding Practice Passed!";
+      if (description) description.textContent = lesson.externalPractice
+        ? "Your external run and acceptance review are recorded as learner-reported evidence; this course did not execute the code."
+        : "The current saved code satisfies the listed course checks. Continue and reuse this work in the next project step.";
+    } else if (lesson.assessmentOnly || lesson.knowledgeTopic) {
       const heading = this.domLessonSuccessBanner.querySelector("div:nth-child(2)");
       const description = this.domLessonSuccessBanner.querySelector("div:nth-child(3)");
       if (heading) heading.textContent = "Knowledge Check Passed!";
@@ -3292,7 +3702,7 @@ class PolyglotApp {
   prevLesson() {
     if (this.currentLessonIndex > 0) {
       this.currentLessonIndex--;
-      localStorage.setItem(`cc_lesson_idx_${this.currentCourseId}`, String(this.currentLessonIndex));
+      this.progressStorage.setItem(`cc_lesson_idx_${this.currentCourseId}`, String(this.currentLessonIndex));
       this.renderCurrentLesson();
     }
   }
@@ -3301,26 +3711,103 @@ class PolyglotApp {
     const lessons = this.getFlattenedLessons();
     if (this.currentLessonIndex < lessons.length - 1) {
       this.currentLessonIndex++;
-      localStorage.setItem(`cc_lesson_idx_${this.currentCourseId}`, String(this.currentLessonIndex));
+      this.progressStorage.setItem(`cc_lesson_idx_${this.currentCourseId}`, String(this.currentLessonIndex));
       this.renderCurrentLesson();
     } else {
-      alert("🎉 Congratulations! You have completed all exercises in this course track.");
+      const progress = this.getTrackProgress();
+      alert(progress.completeTrack
+        ? `Congratulations! All required lessons, coding practices, project checkpoints, and final capstone requirements for ${this.getCurrentCourse().name} are complete.`
+        : `This is the end of the current path, but ${progress.remaining.length} required item${progress.remaining.length === 1 ? " remains" : "s remain"}. Use Learning Path or Review → Curriculum coverage to find the next requirement.`);
     }
   }
 
-  updateProgressBar() {
-    const lessons = this.getFlattenedLessons();
-    const total = lessons.length;
-    if (total === 0) return;
+  isCapstoneReflectionComplete(lesson) {
+    if (!lesson?.id) return false;
+    const reflection = this.readLocalJSON(`cc_capstone_reflection_${lesson.id}`, {});
+    const dimensions = ["correctness", "tests", "reliability", "delivery"];
+    const scoresValid = dimensions.every((dimension) => /^[0-3]$/.test(String(reflection[`score_${dimension}`] ?? "")));
+    const scoreTotal = dimensions.reduce((total, dimension) => total + (Number(reflection[`score_${dimension}`]) || 0), 0);
+    const writingComplete = ["decision", "failure", "next"].every((key) => typeof reflection[key] === "string" && reflection[key].trim().length >= 10);
+    return scoresValid && scoreTotal >= 10 && Number(reflection.score_correctness) > 0 && Number(reflection.score_tests) > 0 && writingComplete;
+  }
 
-    let completedInCourse = 0;
-    lessons.forEach(l => {
-      if (this.completedLessons.includes(l.id)) completedInCourse++;
+  getTrackProgress(course = this.getCurrentCourse()) {
+    const lessons = this.getFlattenedLessons(course).filter((lesson) => !lesson.supplemental);
+    const savedCompleted = new Set(this.completedLessons);
+    const requirements = [];
+    const evidenceById = new Map();
+    const add = (id, label, complete, kind) => requirements.push({ id, label, complete:Boolean(complete), kind });
+
+    lessons.forEach((lesson) => {
+      const hasRecall = Boolean(lesson.assessment?.length || lesson.knowledgeTopic || lesson.assessmentOnly);
+      const completed = savedCompleted.has(lesson.id);
+      add(`${lesson.id}:lesson`, `${lesson.projectCheckpoint ? "Project checkpoint" : lesson.capstone ? "Final capstone" : "Lesson"}: ${lesson.title}`,
+        completed && (!hasRecall || savedCompleted.has(lesson.id)), "lesson");
+
+      if (lesson.tasks?.length) {
+        const evidence = this.getLessonCodingEvidence(lesson);
+        evidenceById.set(lesson.id, evidence);
+        lesson.tasks.forEach((task) => {
+          add(`${lesson.id}:task:${task.id}`, `Coding practice: ${lesson.title} — ${String(task.text).replace(/<[^>]*>/g, "")}`,
+            evidence.current && evidence.passedTaskIds.includes(task.id), "practice");
+        });
+        if (evidence.testCount) {
+          add(`${lesson.id}:runtime`, `Runtime checks: ${lesson.title} (${evidence.testCount})`, evidence.tested, "runtime");
+        }
+      }
+      if (lesson.projectCheckpoint) {
+        const evidence = evidenceById.get(lesson.id) || this.getLessonCodingEvidence(lesson);
+        add(`${lesson.id}:checkpoint`, `Progressive project checkpoint ${lesson.projectNumber}: ${lesson.projectName}`,
+          completed && evidence.complete, "checkpoint");
+      }
     });
 
-    const percent = Math.round((completedInCourse / total) * 100);
-    this.domProgressBarFill.style.width = `${percent}%`;
-    this.domProgressPercentLabel.textContent = `${percent}% Complete`;
+    const finalLesson = lessons.find((lesson) => lesson.projectFinal || lesson.id === course.projectPath?.capstoneLessonId);
+    if (finalLesson) {
+      add(`${finalLesson.id}:final-review`, "Final capstone: reflection rubric and written evidence", this.isCapstoneReflectionComplete(finalLesson), "capstone");
+    }
+
+    const gaps = course.coverageMap?.gaps || {};
+    (gaps.lessons || []).forEach((gap) => add(`gap:${gap.id}`, `Curriculum gap: ${gap.reason} — ${gap.title}`, false, "content-gap"));
+    (gaps.requiredOutcomes || []).forEach((gap) => add(`gap:outcome:${gap}`, `Curriculum gap: no lesson maps ${gap}`, false, "content-gap"));
+    if (gaps.missingCapstone) add("gap:capstone", "Curriculum gap: no final capstone is mapped", false, "content-gap");
+    const completeCount = requirements.filter((item) => item.complete).length;
+    return {
+      requirements,
+      total:requirements.length,
+      complete:completeCount,
+      remaining:requirements.filter((item) => !item.complete),
+      completeTrack:requirements.length > 0 && completeCount === requirements.length,
+      percentage:requirements.length ? Math.floor((completeCount / requirements.length) * 100) : 0,
+      evidenceById
+    };
+  }
+
+  updateProgressBar() {
+    const course = this.getCurrentCourse();
+    if (!course) return;
+    const progress = this.getTrackProgress(course);
+    const percent = progress.completeTrack ? 100 : Math.min(99, progress.percentage);
+    if (this.domProgressBarFill) this.domProgressBarFill.style.width = `${percent}%`;
+    if (this.domProgressPercentLabel) this.domProgressPercentLabel.textContent = `${percent}% Complete`;
+    const track = this.domProgressBarFill?.parentElement;
+    if (track) {
+      track.setAttribute("role", "progressbar");
+      track.setAttribute("aria-label", `${course.name} required curriculum progress`);
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "100");
+      track.setAttribute("aria-valuenow", String(percent));
+      track.setAttribute("title", `${progress.complete} of ${progress.total} required items complete`);
+    }
+    if (this.domTrackRequirementsSummary) {
+      const gapCount = progress.remaining.filter((item) => item.kind === "content-gap").length;
+      const next = progress.remaining.find((item) => item.kind !== "content-gap");
+      this.domTrackRequirementsSummary.textContent = progress.completeTrack
+        ? `All ${progress.total} required items complete · the capstone self-review is included.`
+        : gapCount
+          ? `${progress.remaining.length} required items remain; ${gapCount} curriculum coverage gap${gapCount === 1 ? "" : "s"} block completion. Open Review → Curriculum coverage.`
+          : `${progress.remaining.length} of ${progress.total} required items remain${next ? ` · Next: ${next.label}` : ""}.`;
+    }
   }
 
   /* ---------------- MODALS: COURSES, SYLLABUS, CHEATSHEET ---------------- */
@@ -3481,19 +3968,21 @@ class PolyglotApp {
 
   updateAcademicHUD() {
     const allCourses = Object.values(this.courses);
-    const totalLessonsAll = allCourses.reduce((acc, c) => acc + this.getFlattenedLessons(c).length, 0);
-    const availableLessonIds = new Set(allCourses.flatMap(course => this.getFlattenedLessons(course).map(lesson => lesson.id)));
-    const totalCompleted = this.completedLessons.filter(id => availableLessonIds.has(id)).length;
-    const percent = Math.round((totalCompleted / Math.max(1, totalLessonsAll)) * 100);
-    const progressLabel = totalCompleted === totalLessonsAll ? "All course lessons complete" : "Course progress";
+    const courseProgress = allCourses.map((course) => this.getTrackProgress(course));
+    const totalRequirements = courseProgress.reduce((sum, progress) => sum + progress.total, 0);
+    const completeRequirements = courseProgress.reduce((sum, progress) => sum + progress.complete, 0);
+    const percent = courseProgress.length && courseProgress.every((progress) => progress.completeTrack)
+      ? 100
+      : Math.min(99, Math.floor((completeRequirements / Math.max(1, totalRequirements)) * 100));
+    const progressLabel = percent === 100 ? "All track requirements complete" : "Required course work";
 
-    if (this.domHudCreditsCount) this.domHudCreditsCount.textContent = `${totalCompleted} lessons`;
+    if (this.domHudCreditsCount) this.domHudCreditsCount.textContent = `${completeRequirements} requirements`;
     if (this.domHudGpaVal) this.domHudGpaVal.textContent = `${percent}% complete`;
     if (this.domHudHonorsBadge) this.domHudHonorsBadge.textContent = progressLabel;
 
-    if (this.domTranscriptCreditsVal) this.domTranscriptCreditsVal.textContent = String(totalCompleted);
-    if (this.domTranscriptLabsVal) this.domTranscriptLabsVal.textContent = `${totalCompleted} / ${totalLessonsAll}`;
-    if (this.domTranscriptStandingVal) this.domTranscriptStandingVal.textContent = totalCompleted ? `${percent}% complete` : "Keep learning";
+    if (this.domTranscriptCreditsVal) this.domTranscriptCreditsVal.textContent = String(completeRequirements);
+    if (this.domTranscriptLabsVal) this.domTranscriptLabsVal.textContent = `${completeRequirements} / ${totalRequirements}`;
+    if (this.domTranscriptStandingVal) this.domTranscriptStandingVal.textContent = completeRequirements ? `${percent}% complete` : "Keep learning";
     if (this.domTranscriptGpaDisplay) this.domTranscriptGpaDisplay.textContent = `${percent}%`;
     if (this.domTranscriptHonorsDisplay) this.domTranscriptHonorsDisplay.textContent = progressLabel;
   }

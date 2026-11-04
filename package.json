@@ -1,7 +1,7 @@
 {
   "name": "polyglot-programming-school",
   "version": "1.0.0",
-  "description": "Interactive beginner-to-advanced courses across twelve programming languages",
+  "description": "Interactive programming, query, markup, styling, and shell language courses",
   "engines": {
     "node": ">=22.13.0"
   },

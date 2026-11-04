@@ -6,6 +6,10 @@ const { spawn, spawnSync } = require("node:child_process");
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 4173);
+const COURSE_ORIGINS = new Set([
+  "http://127.0.0.1:" + PORT,
+  "http://localhost:" + PORT
+]);
 const MAX_SOURCE_BYTES = 64 * 1024;
 const MAX_REQUEST_BYTES = MAX_SOURCE_BYTES + 20 * 1024;
 const MAX_OUTPUT_BYTES = 48 * 1024;
@@ -312,7 +316,11 @@ const server = http.createServer(async (request, response) => {
   }
   if (request.url === "/api/run" && request.method === "POST") {
     const origin = request.headers.origin;
-    if (origin && !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin)) { sendJson(response, 403, { error: "Requests must come from the local course page." }); return; }
+    let hostOrigin = "";
+    try { hostOrigin = new URL("http://" + String(request.headers.host || "")).origin; } catch { /* Invalid host header. */ }
+    if (!origin || !COURSE_ORIGINS.has(origin) || origin !== hostOrigin) {
+      sendJson(response, 403, { error: "Requests must come from the configured local course origin." }); return;
+    }
     try {
       const payload = await readJson(request);
       const { language, code, filename, stdin, harness, prefix, bindings } = payload;

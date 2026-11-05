@@ -64,9 +64,61 @@ The reviewed lesson IDs are:
 - Ruby `ruby-topic-beginner-01` through `ruby-topic-beginner-03`; C `c-topic-beginner-01` through `c-topic-beginner-03`.
 - HTML, CSS, Bash, PowerShell, Kotlin, Swift, Dart, Scala, R, MATLAB, Lua, Perl, Haskell, Elixir, F#, and Objective-C: the three lessons with IDs `<track>-beginner-1` through `<track>-beginner-3`, plus `<track>-intermediate-1` through `<track>-intermediate-3`.
 
-Each registered lesson carries a `depthReview` state. The per-track `coverageMap.depthReview.reviewedLessons` lists completed IDs and batches, while `remainingLessonIds` lists authored teaching lessons still needing the depth pass. Stage quizzes and generated project checkpoints are excluded from this lesson-depth denominator. A separate `exampleReview` field records the language reviewer status and verification method (`runtime-executed` or `walkthrough-reviewed`); reviewer inspection does not imply that code ran. Of the 112 depth-reviewed lessons, 99 examples have completed language-example review: five were runtime-executed (four PowerShell examples in Windows PowerShell 5.1, including the missing-file handling example, and the JavaScript `const` behavior in Node 24.21.0) and 94 were walkthrough-reviewed. Example review is pending for 13 lessons from the first batch. The added tracks remain walkthrough-only in the course runner.
+Each registered lesson carries a `depthReview` state. The per-track `coverageMap.depthReview.reviewedLessons` lists completed IDs and batches, while `remainingLessonIds` lists authored teaching lessons still needing the depth pass. Stage quizzes and generated project checkpoints are excluded from this lesson-depth denominator. A separate `exampleReview` field records the language reviewer status and verification method (`runtime-executed` or `walkthrough-reviewed`); reviewer inspection does not imply that code ran. Of the 112 depth-reviewed lessons, 100 examples have completed language-example review: five were runtime-executed (three PowerShell examples in Windows PowerShell 5.1, JavaScript `const` behavior in Node 24.21.0, and the SQL fixture query in Node 24.21.0 `node:sqlite`) and 95 were walkthrough-reviewed. Example review is pending for 12 lessons from the first batch. The added tracks remain walkthrough-only in the course runner.
 
 “Runtime-executed” means a language reviewer ran the example in a separate runtime; it does not mean this course app's runner executed that example. Walkthrough-reviewed examples were checked without execution.
+
+## Lesson retention coverage
+
+As of 2026-11-05, `lesson-retention-curriculum.js` creates a descriptor and three lesson-scoped recall/trace/transfer review prompts for each of the **1,246 course records across 28 tracks**. It reuses the existing spaced-review scheduler and notebook; it does not create a second review or note store. Each descriptor links the selected-language practice task when one exists and records prerequisite, next-lesson, project-checkpoint, and capstone relationships.
+
+The current content audit reports:
+
+| Readiness evidence | Records | Meaning |
+|---|---:|---|
+| Recall-ready | 100 | Core explanation, mental model, worked example, trace, boundary cases, trade-offs, applied practice, pre-explanation recall, teach-back, scheduled review, and language-example review are present. |
+| Fully retention-ready | 0 | Requires recall readiness plus a language-specific alternate transfer example and reviewer-confirmed rubric. |
+| Core content needs work | 1,146 | Missing one or more core requirements, or an assessment-only record without its own instructional explanation and applied coding practice. |
+| Transfer review still needed | 100 | A subset of recall-ready records that lack an authored alternate example and reviewed rubric. |
+
+By record type, 100 of 697 instructional lessons are recall-ready and 597 still need core work. None of the 325 generated project checkpoints or 224 supplemental assessment-only records meets the current recall-ready bar; the checkpoints need their own explanatory teaching material, and the assessment-only records need standalone language-specific explanations and applied practice. There are no separate supplemental course records in this 1,246-record count.
+
+Readiness by selected language track:
+
+| Track | Recall-ready / records | Core content needs work |
+|---|---:|---:|
+| Bash | 6 / 25 | 19 |
+| C | 1 / 54 | 53 |
+| C# | 0 / 72 | 72 |
+| C++ | 0 / 75 | 75 |
+| CSS | 6 / 25 | 19 |
+| Dart | 6 / 25 | 19 |
+| Elixir | 6 / 25 | 19 |
+| F# | 6 / 25 | 19 |
+| Go | 0 / 73 | 73 |
+| Haskell | 6 / 25 | 19 |
+| HTML | 6 / 25 | 19 |
+| Java | 0 / 75 | 75 |
+| JavaScript | 1 / 73 | 72 |
+| Kotlin | 6 / 25 | 19 |
+| Lua | 6 / 25 | 19 |
+| MATLAB | 6 / 25 | 19 |
+| Objective-C | 6 / 25 | 19 |
+| Perl | 6 / 25 | 19 |
+| PHP | 0 / 75 | 75 |
+| PowerShell | 6 / 25 | 19 |
+| Python | 0 / 72 | 72 |
+| R | 6 / 25 | 19 |
+| Ruby | 1 / 54 | 53 |
+| Rust | 0 / 73 | 73 |
+| Scala | 6 / 25 | 19 |
+| SQL | 1 / 69 | 68 |
+| Swift | 6 / 25 | 19 |
+| TypeScript | 0 / 81 | 81 |
+
+These are **curriculum content** counts, not learner completion. The 100 recall-ready records are included within the total and are not added to the 1,146; likewise transfer-review work is a subset of recall-ready. A track can show the recall cycle while also displaying its missing content requirements. No record receives the full retention-ready label until all required content and transfer review are evidenced. Assessment-only prompts are not treated as instructional lessons, and generated prompts do not substitute for missing language-specific instruction or code practice. The criteria deliberately leave coverage incomplete rather than infer quality from the existence of a prompt.
+
+For learners, lesson completion, self-rated recall, coding-practice evidence, saved teach-back, and later review remain distinct. A recall attempt is saved to the existing `cc_socratic_notes`/`cc_socratic_answers` and `cc_spaced_reviews` storage, while the new per-lesson retention evidence uses `cc_lesson_retention_v1`; all remain browser-local and language-scoped. A recall answer is not automatically graded as understanding. When a learner struggles, the lesson offers a hint, a retry with a different prompt, and a link back to the explanation.
 
 ## Required completion evidence
 

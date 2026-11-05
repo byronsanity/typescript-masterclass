@@ -106,10 +106,16 @@
           <ul id="lesson-outcome-list"></ul>
         </section>
 
-        <!-- Explanatory Narrative & Code Snippets -->
-        <div class="lesson-narrative" id="lesson-narrative-content">
-          <!-- Populated dynamically by app.js -->
-        </div>
+        <!-- A language-specific retrieval attempt comes before lesson explanations. -->
+        <section class="lesson-retention" id="lesson-retention" aria-labelledby="lesson-retention-heading" hidden></section>
+
+        <!-- The explanation is inserted only after the learner records a first attempt. -->
+        <details class="lesson-explanation-disclosure" id="lesson-explanation-disclosure" hidden>
+          <summary><span id="lesson-explanation-summary">Lesson explanation</span><small id="lesson-explanation-status">Available after your first recall attempt</small></summary>
+          <div class="lesson-narrative" id="lesson-narrative-content">
+            <!-- Populated dynamically by app.js after the pre-recall attempt. -->
+          </div>
+        </details>
         <div id="lesson-assessment" class="lesson-assessment" hidden></div>
 
         <!-- Guided practice task checklist -->
@@ -573,6 +579,7 @@
   <script src="professional-language-practice.js"></script>
   <script src="deep-learning-curriculum.js"></script>
   <script src="curriculum-paths.js"></script>
+  <script src="lesson-retention-curriculum.js"></script>
   <script src="skill-runtime-checks.js"></script>
   <script src="app-hardening.js"></script>
 </body>

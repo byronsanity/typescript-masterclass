@@ -38,13 +38,13 @@
     "sql-path-first-query": {
       language:"SQL",
       mentalModel:"A query describes the result you want from a set of rows. Think of SELECT as choosing columns (projection) and FROM as naming the relation to read; the database engine decides how to retrieve that result.",
-      behavior:"The SQLite engine parses the statement, resolves the table and column names, reads qualifying rows, and returns the requested columns. With sample rows (Ada Lovelace, Manila) and (Mina, Cebu), this query returns two columns for both rows. It does not promise row order without ORDER BY.",
+      behavior:"The SQLite engine parses the statement, resolves the table and column names, reads qualifying rows, and returns the requested columns. The configured learners fixture contains Ada Lovelace | London, Grace Hopper | New York, and Alan Turing | Manchester, so this query returns those three names and cities. It does not promise row order without ORDER BY.",
       why:"Selecting only needed columns makes a query's output contract clearer and can reduce data transferred or read. SELECT * is handy for exploration, but explicit column lists are safer for application code when table schemas evolve.",
-      trace:["FROM learners identifies the table as the source.","SELECT name, city asks for those two column values from each source row.","SQLite returns Ada Lovelace | Manila and Mina | Cebu; row order is unspecified here."],
+      trace:["FROM learners identifies the table as the source.","SELECT name, city asks for those two column values from each source row.","SQLite returns Ada Lovelace | London, Grace Hopper | New York, and Alan Turing | Manchester; without ORDER BY their row order is unspecified."],
       risks:["Duplicate source rows remain duplicate result rows unless the query deliberately removes them.","An empty table produces an empty result, not an error.","A later user-provided filter must use bound parameters; concatenating untrusted text into SQL can allow injection.","Without ORDER BY, never rely on the observed order from one run."],
-      practice:"Add a filter for Cebu and then add an explicit ordering rule. State which rows should remain and why the output order is now defined.",
-      hint:"Use WHERE to restrict rows and ORDER BY to define the order. Keep the selected column list explicit.",
-      check:"The filtered result contains Mina only, and the query includes an ORDER BY expression that matches the ordering requirement.",
+      practice:"Filter the fixture to New York and Manchester, then order the results by name. Predict which two rows remain and their order before running the query.",
+      hint:"Use WHERE city IN ('New York', 'Manchester') and ORDER BY name. Keep the selected column list explicit.",
+      check:"The result contains Alan Turing | Manchester followed by Grace Hopper | New York; the filter keeps both requested cities and ORDER BY name defines their order.",
       connection:"No prior programming is required. The next lessons add conditions and aggregation; the booking-system capstone later combines filters, constraints, joins, and transactions.",
       code:"This lesson already uses the local SQLite runner; run the query against its sample table and inspect the result rows."
     },
@@ -313,6 +313,7 @@ end
   const reviewScope = ["beginner-friendly mental model", "language behavior and evaluation", "use and trade-offs", "step-by-step trace", "misconceptions and boundaries", "language-specific transfer practice", "course and project connections"];
   const reviewedExampleMethods = {
     "javascript-path-first-code":"runtime-executed",
+    "sql-path-first-query":"runtime-executed",
     "ruby-topic-beginner-03":"walkthrough-reviewed",
     "c-topic-beginner-03":"walkthrough-reviewed"
   };
@@ -347,7 +348,7 @@ end
       scope:reviewScope
     };
     lesson.exampleReview = reviewedExampleMethods[lessonId]
-      ? {status:"reviewed",verification:reviewedExampleMethods[lessonId]}
+      ? {status:"reviewed",verification:reviewedExampleMethods[lessonId],...(lessonId === "sql-path-first-query" ? {runtime:"Node 24.21.0 node:sqlite"} : {})}
       : {status:"pending"};
     lesson.practiceTask = item.practice;
     if (item.starterCode) {

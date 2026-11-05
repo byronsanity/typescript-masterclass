@@ -189,6 +189,8 @@ class PolyglotApp {
     this.socraticSelectedIndex = null;
     this.socraticHintLevel = 0;
     this.socraticReviewMode = false;
+    this.socraticFreeResponseState = null;
+    this.lessonRetentionSession = null;
     this.portfolioSelectedProjectId = null;
     this.independentChallenge = null;
 
@@ -380,6 +382,10 @@ class PolyglotApp {
     this.domLessonOutcomePanel = document.getElementById("lesson-outcome-panel");
     this.domLessonOutcomeList = document.getElementById("lesson-outcome-list");
     this.domIndependentChallenge = document.getElementById("independent-challenge-session");
+    this.domLessonRetention = document.getElementById("lesson-retention");
+    this.domLessonExplanationDisclosure = document.getElementById("lesson-explanation-disclosure");
+    this.domLessonExplanationSummary = document.getElementById("lesson-explanation-summary");
+    this.domLessonExplanationStatus = document.getElementById("lesson-explanation-status");
     this.domLessonNarrative = document.getElementById("lesson-narrative-content");
     this.domLessonAssessment = document.getElementById("lesson-assessment");
     this.domInstructions = document.getElementById("instructions-container");
@@ -538,6 +544,8 @@ class PolyglotApp {
     });
     this.domSocraticQuestionCard.addEventListener("click", (event) => this.handleSocraticClick(event));
     this.domSocraticQuestionCard.addEventListener("input", (event) => this.handleSocraticInput(event));
+    this.domLessonRetention?.addEventListener("click", (event) => this.handleLessonRetentionClick(event));
+    this.domLessonRetention?.addEventListener("input", (event) => this.handleLessonRetentionInput(event));
     this.domLessonSuccessBanner.addEventListener("input", (event) => this.handleCapstoneReflectionInput(event));
     this.domLessonSuccessBanner.addEventListener("change", (event) => this.handleCapstoneReflectionInput(event));
     this.domLessonNotebook?.addEventListener("input", (event) => this.handleLessonNotebookInput(event));
@@ -728,9 +736,16 @@ class PolyglotApp {
     this.domBreadcrumbStep.textContent = `${currentNum} / ${totalLessons}`;
     this.domLessonTypeBadge.textContent = lesson.badge || "PRACTICE";
     this.domLessonHeadline.textContent = lesson.title;
-    this.domLessonNarrative.innerHTML = lesson.narrative;
     this.renderLessonOutcomes(lesson, isIndependentChallenge);
-    this.domLessonNarrative.hidden = isIndependentChallenge;
+    this.domLessonNarrative.replaceChildren();
+    this.domLessonExplanationDisclosure.hidden = true;
+    this.domLessonExplanationDisclosure.open = false;
+    this.domLessonRetention.hidden = true;
+    this.lessonRetentionSession = null;
+    if (!isIndependentChallenge) {
+      this.startLessonRetentionSession(lesson);
+      this.renderLessonRetention(lesson);
+    }
     this.domIndependentChallenge.hidden = !isIndependentChallenge;
     this.domLessonNotebook.hidden = isIndependentChallenge;
     if (isIndependentChallenge) this.renderIndependentChallengeSession(lesson);
@@ -1043,6 +1058,507 @@ class PolyglotApp {
     if (status) status.textContent = didSave
       ? `Saved on this device · ${new Date().toLocaleTimeString()}`
       : "Could not save this note. Your text is still visible in this session.";
+    if (this.lessonRetentionSession?.lessonId === lesson.id) this.renderLessonRetention(lesson);
+  }
+
+  getLessonRetentionDescriptor(lesson) {
+    if (!lesson?.id) return null;
+    const catalog = window.POLYGLOT_LESSON_RETENTION;
+    const descriptor = catalog?.lessonsById?.[lesson.id];
+    return descriptor && typeof descriptor === "object" && !Array.isArray(descriptor) ? descriptor : null;
+  }
+
+  getRetentionQuestion(questionId) {
+    if (!questionId) return null;
+    if (!this.socraticQuestionById) this.socraticQuestionById = new Map(SOCRATIC_PRACTICE.map((question) => [question.id, question]));
+    return this.socraticQuestionById.get(questionId) || null;
+  }
+
+  getLessonRetentionPractice(lesson, descriptor, courseId = descriptor?.trackId || this.currentCourseId) {
+    const practice = descriptor?.practice || {};
+    const course = this.courses[courseId];
+    const courseLessons = course ? this.getFlattenedLessons(course) : [];
+    const practiceLessonId = practice.relatedLessonId || practice.lessonId || lesson.id;
+    const practiceLesson = courseLessons.find((item) => item.id === practiceLessonId) || null;
+    const taskIds = practice.relatedLessonId
+      ? (Array.isArray(practice.relatedTaskIds) ? practice.relatedTaskIds : [])
+      : (Array.isArray(practice.taskIds) ? practice.taskIds : []);
+    const taskSet = new Set((practiceLesson?.tasks || []).map((task) => task.id));
+    const validTaskIds = taskIds.filter((id) => typeof id === "string" && taskSet.has(id));
+    return {
+      practice,
+      lesson: practiceLesson,
+      taskIds: validTaskIds,
+      valid: Boolean(practiceLesson && taskIds.length > 0 && validTaskIds.length === taskIds.length)
+    };
+  }
+
+  getLessonRetentionReadiness(lesson, courseId = this.currentCourseId) {
+    const descriptor = this.getLessonRetentionDescriptor(lesson);
+    if (!descriptor) return {
+      descriptor: null,
+      ready: false,
+      recallReady: false,
+      transferReviewNeeded: false,
+      gaps: ["No lesson retention record is registered for this lesson."],
+      practiceRef: { lesson: null, taskIds: [], valid: false }
+    };
+
+    const gaps = Array.isArray(descriptor.gaps) ? descriptor.gaps.filter((gap) => typeof gap === "string" && gap.trim()) : [];
+    const evidence = descriptor.evidence && typeof descriptor.evidence === "object" ? descriptor.evidence : {};
+    const transferGapPattern = /alternate transfer example.*reviewer-confirmed rubric/i;
+    const coreGaps = gaps.filter((gap) => !transferGapPattern.test(gap));
+    const addCoreGap = (message) => {
+      coreGaps.push(message);
+      gaps.push(message);
+    };
+    const transferReviewComplete = evidence.transferExampleReviewed === true && evidence.transferRubricReviewed === true;
+    const transferReviewNeeded = descriptor.status === "recall-ready" || !transferReviewComplete;
+    if (transferReviewNeeded && !gaps.some((gap) => transferGapPattern.test(gap))) {
+      gaps.push("Needs an authored, language-specific alternate transfer example and reviewer-confirmed rubric before this record can be retention-ready.");
+    }
+    const practiceRef = this.getLessonRetentionPractice(lesson, descriptor, courseId);
+    const questions = Array.isArray(descriptor.scheduledReview?.questionIds)
+      ? descriptor.scheduledReview.questionIds.map((id) => this.getRetentionQuestion(id)).filter(Boolean)
+      : [];
+    const promptQuestion = this.getRetentionQuestion(descriptor.recallBefore?.questionId);
+    const alternateIds = Array.isArray(descriptor.scheduledReview?.alternateQuestionIds)
+      ? descriptor.scheduledReview.alternateQuestionIds
+      : [];
+    const expectedSkillId = descriptor.scheduledReview?.skillId;
+    const validQuestion = (question) => Boolean(question && question.course === courseId && question.lessonId === lesson.id &&
+      question.skillId === expectedSkillId && question.responseMode === "free-response" &&
+      typeof question.prompt === "string" && question.prompt.trim() &&
+      typeof question.modelAnswer === "string" && question.modelAnswer.trim() &&
+      Array.isArray(question.hints) && question.hints.length > 0);
+    const mappedQuestionIds = new Set(questions.map((question) => question.id));
+    const retentionQuestionCount = questions.filter(validQuestion).length;
+    const requiredEvidence = ["explanation", "mentalModel", "workedExample", "trace", "edgeCases", "tradeoffs", "practice", "preRecall", "teachBack", "scheduledRecall", "exampleAccuracyReviewed"];
+    const flagsMissing = requiredEvidence.filter((key) => evidence[key] !== true);
+
+    if (!descriptor.lessonId || descriptor.lessonId !== lesson.id) addCoreGap("The retention record does not match this stable lesson ID.");
+    if (!descriptor.trackId || descriptor.trackId !== courseId) addCoreGap("The retention record is missing or has the wrong language track.");
+    if (typeof lesson.narrative !== "string" || !lesson.narrative.trim() || evidence.explanation !== true) addCoreGap("A language-specific explanation is missing.");
+    if (flagsMissing.includes("mentalModel")) addCoreGap("A plain-language mental model is missing.");
+    if (flagsMissing.includes("workedExample") || flagsMissing.includes("trace")) addCoreGap("A worked example or step-by-step trace is missing.");
+    if (flagsMissing.includes("edgeCases") || flagsMissing.includes("tradeoffs")) addCoreGap("Misconceptions, edge cases, or trade-offs need review.");
+    if (flagsMissing.includes("exampleAccuracyReviewed")) addCoreGap("The language-specific example still needs reviewer confirmation.");
+    if (!practiceRef.valid || evidence.practice !== true) addCoreGap("A real task-backed, language-specific practice link is missing.");
+    if (!validQuestion(promptQuestion) || !mappedQuestionIds.has(descriptor.recallBefore?.questionId)) addCoreGap("A valid free-response prompt before the explanation is missing.");
+    if (descriptor.teachBack?.notebookKey !== "explanation" || evidence.teachBack !== true) addCoreGap("The own-words teach-back is not connected to the saved learning notebook.");
+    if (questions.length < 3 || retentionQuestionCount < 3 || alternateIds.length < 2 || alternateIds.some((id) => !mappedQuestionIds.has(id))) addCoreGap("At least two valid alternate recall prompts are required for later transfer practice.");
+    if (evidence.preRecall !== true || evidence.scheduledRecall !== true || !expectedSkillId) addCoreGap("The lesson is not connected to a scheduled later-recall skill.");
+    if (descriptor.status === "needs-work" && coreGaps.length === 0) addCoreGap("Core lesson content still needs work according to the curriculum coverage record.");
+    if (!["needs-work", "recall-ready", "retention-ready"].includes(descriptor.status)) addCoreGap("The curriculum readiness status is missing or unrecognized.");
+    const uniqueGaps = [...new Set(gaps)];
+    const recallReady = ["recall-ready", "retention-ready"].includes(descriptor.status) && coreGaps.length === 0;
+    const ready = recallReady && descriptor.status === "retention-ready" && transferReviewComplete && uniqueGaps.length === 0;
+    return { descriptor, ready, recallReady, transferReviewNeeded, gaps: uniqueGaps, practiceRef, promptQuestion, questions };
+  }
+
+  getLessonRetentionRecords() {
+    const saved = this.readLocalJSON("cc_lesson_retention_v1", {});
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  }
+
+  getLessonRetentionRecord(lessonId, records = null) {
+    const saved = records || this.getLessonRetentionRecords();
+    const entry = saved[lessonId];
+    return entry && typeof entry === "object" && !Array.isArray(entry) ? entry : {};
+  }
+
+  getUnfinishedRecallDraft(questionId) {
+    if (!questionId) return "";
+    const savedAnswer = this.getSocraticAnswers()[questionId];
+    if (savedAnswer && savedAnswer.result !== "in-progress") return "";
+    const savedNote = this.getSocraticNotes()[questionId];
+    return typeof savedNote === "string" ? savedNote : "";
+  }
+
+  saveLessonRetentionRecord(lessonId, patch) {
+    const records = this.getLessonRetentionRecords();
+    const previous = this.getLessonRetentionRecord(lessonId, records);
+    const record = { ...previous, attempts: Number.isSafeInteger(previous.attempts) && previous.attempts >= 0 ? previous.attempts : 0, ...patch, lessonId, updatedAt: new Date().toISOString() };
+    records[lessonId] = record;
+    return Boolean(this.progressStorage.setItem("cc_lesson_retention_v1", JSON.stringify(records)));
+  }
+
+  startLessonRetentionSession(lesson) {
+    const readiness = this.getLessonRetentionReadiness(lesson, this.currentCourseId);
+    const descriptor = readiness.descriptor;
+    const record = this.getLessonRetentionRecord(lesson.id);
+    const promptIds = [descriptor?.recallBefore?.questionId, ...(descriptor?.scheduledReview?.alternateQuestionIds || [])].filter(Boolean);
+    const attempts = Math.max(0, Number(record.attempts) || 0);
+    const pendingQuestionId = record.awaitingLessonSelfRating && typeof record.lastLessonQuestionId === "string"
+      ? record.lastLessonQuestionId
+      : null;
+    const promptId = pendingQuestionId || (promptIds.length
+      ? promptIds[attempts % promptIds.length]
+      : descriptor?.recallBefore?.questionId);
+    const restoredResponse = this.getUnfinishedRecallDraft(promptId);
+    this.lessonRetentionSession = {
+      lessonId: lesson.id,
+      questionId: promptId,
+      response: restoredResponse,
+      draftRestored: Boolean(restoredResponse),
+      hintLevel: 0,
+      modelRevealed: Boolean(pendingQuestionId),
+      selfRating: null,
+      attempted: Boolean(pendingQuestionId)
+    };
+  }
+
+  getLessonRetentionLaterReview(lesson, descriptor, record) {
+    const skillId = descriptor?.scheduledReview?.skillId;
+    if (!skillId) return "No later review is linked yet.";
+    const review = this.getSpacedReviews()[skillId];
+    if (!review?.dueAt) return "Not scheduled; complete a self-rated recall attempt first.";
+    const dueTime = Date.parse(review.dueAt);
+    const initialRecallTime = Date.parse(record.lastLessonSelfRatedAt || record.recalledAt || "");
+    const laterReviewTime = Date.parse(record.lastLessonLaterReviewedAt || "");
+    const laterReviewCompleted = Number.isFinite(initialRecallTime) && Number.isFinite(laterReviewTime) && laterReviewTime > initialRecallTime;
+    const dueLabel = Number.isFinite(dueTime) && dueTime <= Date.now()
+      ? "Due now"
+      : `Next ${this.formatReviewDate(review.dueAt)}`;
+    if (laterReviewCompleted) {
+      return `${review.lastResult === "correct" ? "Reviewed; learner recalled it" : "Reviewed; learner asked for another review"} · ${dueLabel}`;
+    }
+    return `Scheduled · ${dueLabel}`;
+  }
+
+  getFreeResponseAnswerPresentation(question) {
+    switch (question?.modelAnswerStatus) {
+      case "content-backed":
+        return {
+          heading: "Content-backed model answer",
+          revealLabel: "Show model answer",
+          hiddenLabel: "model answer",
+          afterReveal: "Compare your response with this content-backed model answer, then self-rate recall. The app does not grade free-response text."
+        };
+      case "guidance-only":
+        return {
+          heading: "Transfer guidance (not a model answer)",
+          revealLabel: "Show transfer guidance (not a model answer)",
+          hiddenLabel: "transfer guidance (not a model answer)",
+          afterReveal: "This is transfer guidance, not a model answer. Use it to develop a different example, then self-rate whether you recalled the idea. The app does not grade free-response text."
+        };
+      case "incomplete":
+        return {
+          heading: "Answer not authored yet (coverage gap)",
+          revealLabel: "Show answer coverage note",
+          hiddenLabel: "answer coverage note",
+          afterReveal: "A reviewed answer has not been authored for this prompt. This coverage note identifies work still needed; it does not verify your response."
+        };
+      case "corrected-pending-review":
+        return {
+          heading: "Correction awaiting review",
+          revealLabel: "Show correction awaiting review",
+          hiddenLabel: "correction awaiting review",
+          afterReveal: "This correction is awaiting review, so treat it as provisional guidance and self-rate cautiously. The app does not grade free-response text."
+        };
+      default:
+        return {
+          heading: "Unverified guidance (not a model answer)",
+          revealLabel: "Show unverified guidance",
+          hiddenLabel: "unverified guidance (not a model answer)",
+          afterReveal: "This guidance has no verified answer status, so do not treat it as a model answer. The app does not grade free-response text."
+        };
+    }
+  }
+
+  renderLessonRetention(lesson) {
+    if (!this.domLessonRetention || this.isIndependentChallengeFor(lesson)) return;
+    const readiness = this.getLessonRetentionReadiness(lesson, this.currentCourseId);
+    const descriptor = readiness.descriptor;
+    const session = this.lessonRetentionSession;
+    const record = this.getLessonRetentionRecord(lesson.id);
+    const lessonComplete = this.completedLessons.includes(lesson.id);
+    const practiceRef = readiness.practiceRef;
+    let practiceEvidence = "No task-backed practice is available.";
+    if (practiceRef.valid) {
+      const coding = this.getLessonCodingEvidence(practiceRef.lesson);
+      const passed = practiceRef.taskIds.filter((id) => coding.current && coding.passedTaskIds.includes(id)).length;
+      const externalOnly = Boolean(practiceRef.lesson.walkthroughOnly || practiceRef.lesson.externalPractice || practiceRef.practice.runnerMode === "unavailable" || practiceRef.practice.runnerMode === "guided" || this.courses[this.currentCourseId]?.catalog?.executionMode === "walkthrough");
+      const taskLabel = practiceRef.lesson.externalPractice && coding.current && coding.testedLabel.startsWith("External tool run self-reported")
+        ? `${passed}/${practiceRef.taskIds.length} requirements marked complete; external run learner-reported`
+        : externalOnly
+          ? `${passed}/${practiceRef.taskIds.length} guided source requirements marked complete; this app did not run the code`
+          : `${passed}/${practiceRef.taskIds.length} guided source checks passed`;
+      const runtimeLabel = coding.testCount
+        ? ` · local runtime: ${coding.testedLabel}`
+        : externalOnly ? "" : " · no local runtime checks configured";
+      practiceEvidence = `${taskLabel}${runtimeLabel}${coding.stale ? " · code changed, recheck" : ""}`;
+    }
+    const notebookEntry = this.getLessonNotebookEntry(lesson.id);
+    const hasTeachBack = typeof notebookEntry.explanation === "string" && notebookEntry.explanation.trim().length > 0;
+    const practiceIndex = practiceRef.lesson
+      ? this.getFlattenedLessons(this.courses[this.currentCourseId]).findIndex((item) => item.id === practiceRef.lesson.id)
+      : -1;
+    const practiceWalkthroughOnly = Boolean(practiceRef.lesson?.walkthroughOnly || practiceRef.practice.runnerMode === "guided" || practiceRef.practice.runnerMode === "unavailable" || this.courses[this.currentCourseId]?.catalog?.executionMode === "walkthrough");
+    const practiceExecutionNote = practiceWalkthroughOnly
+      ? "Walkthrough-based practice. Use the linked lesson's documented language tools; this screen does not execute that language."
+      : "The linked lesson shows whether local runtime checks are configured and available on this device.";
+    const courseLessons = this.getFlattenedLessons(this.courses[this.currentCourseId]);
+    const renderRelationLinks = (ids, emptyLabel) => {
+      const links = (Array.isArray(ids) ? ids : []).map((lessonId) => {
+        const index = courseLessons.findIndex((item) => item.id === lessonId);
+        const relatedLesson = index >= 0 ? courseLessons[index] : null;
+        return relatedLesson ? `<li><button type="button" class="lesson-retention-path-link" data-retention-action="lesson-link" data-lesson-index="${index}">${this.escapeHtml(relatedLesson.title)}</button></li>` : "";
+      }).filter(Boolean);
+      return links.length ? `<ul>${links.join("")}</ul>` : `<p>${this.escapeHtml(emptyLabel)}</p>`;
+    };
+    const relations = descriptor?.relations || {};
+    const pathMarkup = `<details class="lesson-retention-path"><summary>Where this lesson fits in ${this.escapeHtml(this.courses[this.currentCourseId]?.name || this.currentCourseId)}</summary>
+      <section><h3>Prerequisite lessons</h3>${renderRelationLinks(relations.prerequisiteLessonIds, "No prerequisite links are recorded.")}</section>
+      <section><h3>Later concepts</h3>${renderRelationLinks(relations.nextLessonIds, "No later lesson links are recorded.")}</section>
+      <section><h3>Project checkpoints</h3>${renderRelationLinks(relations.projectCheckpointIds, "No project checkpoint links are recorded.")}</section>
+      <section><h3>Final capstone</h3>${renderRelationLinks(relations.capstoneLessonId ? [relations.capstoneLessonId] : [], "No capstone link is recorded.")}</section>
+    </details>`;
+    const lastSelfRating = record.lastLessonSelfRating === "recalled"
+      ? `Previously self-rated: recalled · ${this.escapeHtml(this.formatReviewDate(record.lastLessonSelfRatedAt))}`
+      : record.lastLessonSelfRating === "again"
+        ? `Previously self-rated: needs another review · ${this.escapeHtml(this.formatReviewDate(record.lastLessonSelfRatedAt))}`
+        : Number(record.attempts) > 0 ? "A recall attempt is saved; self-rating is still needed." : "No recall attempt yet.";
+    const laterReview = this.getLessonRetentionLaterReview(lesson, descriptor, record);
+    const readinessLabel = readiness.ready
+      ? "Retention-ready"
+      : readiness.recallReady ? "Recall-ready" : "Core content needs work";
+    const readinessClass = readiness.ready ? "is-ready" : readiness.recallReady ? "is-recall-ready" : "";
+    const trackCoverage = window.POLYGLOT_LESSON_RETENTION?.summary?.byTrack?.[this.currentCourseId];
+    const trackCoverageMarkup = trackCoverage
+      ? `<p class="lesson-retention-track-coverage"><strong>Track curriculum readiness:</strong> <strong>${Number(trackCoverage.recallReadyCount) || 0} of ${Number(trackCoverage.totalRecords) || 0}</strong> records are recall-ready, including <strong>${Number(trackCoverage.retentionReadyCount) || 0}</strong> fully retention-ready; <strong>${Number(trackCoverage.coreNeedsWorkCount) || 0}</strong> still need core content work. Among recall-ready records, <strong>${Number(trackCoverage.missingTransferReviewCount) || 0}</strong> still need a reviewed transfer example and rubric. These are overlapping milestones: retention-ready is included in recall-ready, so do not add those counts. This describes curriculum coverage, not your personal completion.</p>`
+      : "";
+    const transferGapMarkup = readiness.recallReady && readiness.transferReviewNeeded
+      ? `<p class="lesson-retention-transfer-gap"><strong>Transfer-review gap:</strong> the alternate transfer example and its rubric still need reviewer confirmation before this lesson is fully retention-ready.</p>`
+      : "";
+    const question = this.getRetentionQuestion(session?.questionId);
+    const validPrompt = Boolean(question && question.responseMode === "free-response" && question.lessonId === lesson.id && question.course === this.currentCourseId);
+    const answerPresentation = this.getFreeResponseAnswerPresentation(validPrompt ? question : null);
+    const promptText = validPrompt ? question.prompt : "A recall prompt is not available for this lesson yet.";
+    const hints = validPrompt && Array.isArray(question.hints) ? question.hints : [];
+    const visibleHints = hints.slice(0, Math.min(session?.hintLevel || 0, hints.length));
+    const hintMarkup = visibleHints.length ? `<div class="lesson-retention-hint" id="lesson-retention-hint" tabindex="-1" aria-live="polite"><strong>Hint ${visibleHints.length}:</strong> ${this.escapeHtml(visibleHints[visibleHints.length - 1])}</div>` : "";
+    const modelMarkup = session?.modelRevealed && validPrompt
+      ? `<div class="lesson-retention-model-answer" id="lesson-retention-model-answer" tabindex="-1"><h4>${this.escapeHtml(answerPresentation.heading)}</h4><p>${this.escapeHtml(question.modelAnswer)}</p>${question.explanation ? `<p>${this.escapeHtml(question.explanation)}</p>` : ""}</div>`
+      : "";
+    const recallStatus = session?.saveFailed
+      ? "Your response is still available in this session, but browser storage could not confirm saving it."
+      : session?.selfRating === "recalled"
+      ? "Saved as recalled. The next free-response prompt is scheduled through Spaced Review."
+      : session?.selfRating === "again"
+        ? "Saved as needing another review. Read the hint or open the explanation, then try a different prompt."
+        : session?.draftRestored && !session?.modelRevealed
+          ? `Unfinished draft restored from this device. The ${answerPresentation.hiddenLabel} remains hidden.`
+        : session?.modelRevealed ? answerPresentation.afterReveal : `Your response is not graded automatically. Write what you remember before revealing the ${answerPresentation.hiddenLabel}.`;
+    const ratingMarkup = session?.modelRevealed && !session?.selfRating
+      ? `<div class="lesson-retention-actions"><button type="button" class="btn-cc primary" data-retention-action="rate" data-rating="recalled">I recalled it</button><button type="button" class="btn-cc" data-retention-action="rate" data-rating="again">I need another review</button></div>`
+      : session?.selfRating === "again"
+        ? `<div class="lesson-retention-actions"><button type="button" class="btn-cc primary" data-retention-action="retry">Try another prompt with a hint</button><button type="button" class="btn-cc" data-retention-action="explanation">Open the lesson explanation</button></div>`
+        : session?.selfRating === "recalled"
+          ? `<div class="lesson-retention-actions"><button type="button" class="btn-cc" data-retention-action="retry">Practice another prompt</button></div>`
+          : "";
+    const answerMarkup = validPrompt
+      ? `<label for="lesson-retention-response">Write a prediction or recall before revealing the explanation<textarea id="lesson-retention-response" data-retention-response rows="3" placeholder="Write what you remember, predict the result, or describe how the feature behaves.">${this.escapeHtml(session?.response || "")}</textarea></label>
+        <div class="lesson-retention-actions"><button type="button" class="btn-cc" data-retention-action="hint" ${session?.hintLevel >= hints.length ? "disabled" : ""}>${session?.hintLevel ? "Show another hint" : "Show a hint"}</button><button type="button" class="btn-cc primary" data-retention-action="reveal" ${String(session?.response || "").trim() ? "" : "disabled"}>${this.escapeHtml(answerPresentation.revealLabel)} and unlock explanation</button></div>
+        ${hintMarkup}${modelMarkup}${ratingMarkup}`
+      : `<p class="lesson-retention-status" role="status">${this.escapeHtml(promptText)} The explanation remains available below so you can continue studying; this lesson has a content coverage gap.</p>`;
+
+    this.domLessonRetention.hidden = false;
+    this.domLessonRetention.innerHTML = `<div class="lesson-retention-heading-row"><div><h2 id="lesson-retention-heading">Recall before explanation · ${this.escapeHtml(this.courses[this.currentCourseId]?.name || this.currentCourseId)}</h2><p>Try to retrieve the idea in this language first. Your answer is saved privately and is self-rated, never automatically graded.</p></div><span class="lesson-retention-readiness ${readinessClass}">${this.escapeHtml(readinessLabel)}</span></div>
+      ${trackCoverageMarkup}
+      ${transferGapMarkup}
+      <div class="lesson-retention-evidence" aria-label="Separate lesson learning evidence">
+        <div class="lesson-retention-evidence-item"><span>Lesson completion</span><strong>${lessonComplete ? "Completed" : "Not completed"}</strong></div>
+        <div class="lesson-retention-evidence-item"><span>Recall evidence</span><strong>${this.escapeHtml(lastSelfRating)}</strong></div>
+        <div class="lesson-retention-evidence-item"><span>Coding practice</span><strong>${this.escapeHtml(practiceEvidence)}</strong></div>
+        <div class="lesson-retention-evidence-item"><span>Own-words explanation</span><strong>${hasTeachBack ? "Saved in learning notebook" : "Not written yet"}</strong></div>
+        <div class="lesson-retention-evidence-item"><span>Later review</span><strong>${this.escapeHtml(laterReview)}</strong></div>
+      </div>
+      ${descriptor?.teachBack?.notebookKey === "explanation" ? `<div class="lesson-retention-teach-back"><strong>Explain it in your own words</strong><p>${this.escapeHtml(descriptor.teachBack.prompt || "Explain the main idea in your own words.")}</p><button type="button" class="btn-cc" data-retention-action="teach-back">${hasTeachBack ? "Review your explanation" : "Write your explanation"}</button></div>` : ""}
+      ${practiceRef.valid && practiceIndex >= 0 ? `<div class="lesson-retention-practice-link"><strong>Language-specific coding practice</strong><p>${this.escapeHtml(practiceRef.practice.prompt || `Apply this idea in ${this.courses[this.currentCourseId]?.name || this.currentCourseId}.`)} ${practiceRef.taskIds.length} linked code check${practiceRef.taskIds.length === 1 ? "" : "s"} in ${this.escapeHtml(practiceRef.lesson.title)}.</p><button type="button" class="btn-cc" data-retention-action="practice">Open coding practice</button></div>` : ""}
+      ${practiceRef.valid ? `<details class="lesson-retention-practice-guidance"><summary>Practice hint and check</summary><p><strong>Hint:</strong> ${this.escapeHtml(practiceRef.practice.hint || "Use the linked lesson's task hints.")}</p><p><strong>Check:</strong> ${this.escapeHtml(practiceRef.practice.check || "Complete the linked lesson's listed requirements.")}</p><p>${this.escapeHtml(practiceExecutionNote)}</p></details>` : ""}
+      ${pathMarkup}
+      ${readiness.gaps.length ? `<ul class="lesson-retention-gap-list" aria-label="Content readiness gaps">${readiness.gaps.map((gap) => `<li>${this.escapeHtml(gap)}</li>`).join("")}</ul>` : ""}
+      ${validPrompt ? `<div class="lesson-retention-prompt"><h3>${this.escapeHtml(question.title || "Retrieve the idea")}</h3><p>${this.escapeHtml(promptText)}</p>${answerMarkup}<p class="lesson-retention-status" id="lesson-retention-status" role="status" tabindex="-1">${this.escapeHtml(recallStatus)}</p></div>` : answerMarkup}`;
+    this.renderLessonExplanation(lesson, Boolean(session?.attempted || !validPrompt));
+  }
+
+  renderLessonExplanation(lesson, unlocked) {
+    if (!this.domLessonExplanationDisclosure || !this.domLessonNarrative) return;
+    this.domLessonExplanationDisclosure.hidden = !unlocked;
+    if (!unlocked) {
+      this.domLessonNarrative.replaceChildren();
+      if (this.domLessonExplanationStatus) this.domLessonExplanationStatus.textContent = "Available after your first recall attempt";
+      return;
+    }
+    if (!this.domLessonNarrative.childNodes.length) this.setSafeLessonNarrative(lesson.narrative);
+    if (this.domLessonExplanationSummary) this.domLessonExplanationSummary.textContent = "Open the language-specific explanation";
+    if (this.domLessonExplanationStatus) this.domLessonExplanationStatus.textContent = "Compare with your response; this does not complete coding practice";
+  }
+
+  setSafeLessonNarrative(markup) {
+    const template = document.createElement("template");
+    template.innerHTML = String(markup || "");
+    const allowedTags = new Set(["A", "ABBR", "B", "BLOCKQUOTE", "BR", "CODE", "DD", "DETAILS", "DIV", "DL", "EM", "H2", "H3", "H4", "H5", "HR", "I", "KBD", "LI", "OL", "P", "PRE", "S", "SECTION", "SMALL", "SPAN", "STRONG", "SUB", "SUMMARY", "SUP", "TABLE", "TBODY", "TD", "TH", "THEAD", "TR", "U", "UL"]);
+    const copyNode = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.nodeValue || "");
+      if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+      const source = node;
+      if (![...allowedTags].includes(source.tagName)) {
+        if (["SCRIPT", "STYLE", "IFRAME", "OBJECT", "SVG", "MATH"].includes(source.tagName)) return document.createTextNode(source.textContent || "");
+        const fragment = document.createDocumentFragment();
+        Array.from(source.childNodes).forEach((child) => fragment.append(copyNode(child)));
+        return fragment;
+      }
+      const element = document.createElement(source.tagName.toLowerCase());
+      const classes = source.getAttribute("class");
+      if (classes && /^[A-Za-z0-9 _-]{1,180}$/.test(classes)) element.className = classes;
+      if (source.tagName === "A") {
+        const href = source.getAttribute("href");
+        if (href) {
+          try {
+            const url = new URL(href, document.baseURI);
+            if (["http:", "https:", "mailto:"].includes(url.protocol)) element.setAttribute("href", href);
+          } catch { /* Invalid links are rendered as plain text. */ }
+        }
+        if (source.getAttribute("target") === "_blank") {
+          element.setAttribute("target", "_blank");
+          element.setAttribute("rel", "noopener noreferrer");
+        }
+        const ariaLabel = source.getAttribute("aria-label");
+        if (ariaLabel && ariaLabel.length <= 160) element.setAttribute("aria-label", ariaLabel);
+      }
+      if (source.tagName === "P" && source.getAttribute("aria-live") === "polite") element.setAttribute("aria-live", "polite");
+      if (["TD", "TH"].includes(source.tagName)) {
+        ["colspan", "rowspan"].forEach((attribute) => {
+          const value = source.getAttribute(attribute);
+          if (value && /^\d{1,2}$/.test(value)) element.setAttribute(attribute, value);
+        });
+      }
+      Array.from(source.childNodes).forEach((child) => element.append(copyNode(child)));
+      return element;
+    };
+    const fragment = document.createDocumentFragment();
+    Array.from(template.content.childNodes).forEach((node) => fragment.append(copyNode(node)));
+    this.domLessonNarrative.replaceChildren(fragment);
+  }
+
+  handleLessonRetentionInput(event) {
+    const response = event.target.closest("[data-retention-response]");
+    if (!response || !this.lessonRetentionSession || this.lessonRetentionSession.lessonId !== this.getCurrentLesson().id) return;
+    this.lessonRetentionSession.response = response.value;
+    this.lessonRetentionSession.draftRestored = false;
+    const records = this.getSocraticNotes();
+    records[this.lessonRetentionSession.questionId] = response.value;
+    this.lessonRetentionSession.saveFailed = !this.progressStorage.setItem("cc_socratic_notes", JSON.stringify(records));
+    const revealButton = this.domLessonRetention.querySelector('[data-retention-action="reveal"]');
+    if (revealButton) revealButton.disabled = !response.value.trim();
+  }
+
+  handleLessonRetentionClick(event) {
+    const button = event.target.closest("[data-retention-action]");
+    if (!button || button.disabled) return;
+    const lesson = this.getCurrentLesson();
+    const readiness = this.getLessonRetentionReadiness(lesson, this.currentCourseId);
+    const descriptor = readiness.descriptor;
+    const session = this.lessonRetentionSession;
+    const question = this.getRetentionQuestion(session?.questionId);
+    const action = button.dataset.retentionAction;
+    if (action === "lesson-link") {
+      const index = Number(button.dataset.lessonIndex);
+      const lessons = this.getFlattenedLessons(this.courses[this.currentCourseId]);
+      if (Number.isSafeInteger(index) && index >= 0 && index < lessons.length) this.loadCourse(this.currentCourseId, index);
+      return;
+    }
+    if (action === "practice") {
+      const practiceRef = readiness.practiceRef;
+      if (practiceRef.valid) {
+        const practiceIndex = this.getFlattenedLessons(this.courses[this.currentCourseId]).findIndex((item) => item.id === practiceRef.lesson.id);
+        if (practiceIndex >= 0) this.loadCourse(this.currentCourseId, practiceIndex);
+      }
+      return;
+    }
+    if (action === "teach-back") {
+      if (this.domLessonNotebook) {
+        this.domLessonNotebook.open = true;
+        this.domLessonNotebook.scrollIntoView({ behavior: "smooth", block: "center" });
+        this.domLessonNotebook.querySelector('[data-notebook-key="explanation"]')?.focus();
+      }
+      return;
+    }
+    if (!descriptor || !question || question.lessonId !== lesson.id || question.course !== this.currentCourseId) return;
+    if (action === "hint") {
+      session.hintLevel = Math.min(question.hints.length, session.hintLevel + 1);
+      this.renderLessonRetention(lesson);
+      this.domLessonRetention.querySelector("#lesson-retention-hint")?.focus();
+      return;
+    }
+    if (action === "reveal") {
+      if (!session.response.trim()) return;
+      session.attempted = true;
+      session.modelRevealed = true;
+      const records = this.getLessonRetentionRecords();
+      const previous = this.getLessonRetentionRecord(lesson.id, records);
+      const retentionSaved = this.saveLessonRetentionRecord(lesson.id, {
+        attempts: (Number(previous.attempts) || 0) + 1,
+        lastLessonQuestionId: question.id,
+        lastLessonAttemptAt: new Date().toISOString(),
+        lastLessonSelfRating: null,
+        awaitingLessonSelfRating: true
+      });
+      const answerSaved = this.saveSocraticFreeResponseResult(question, "in-progress", false);
+      session.saveFailed = Boolean(session.saveFailed || !retentionSaved || !answerSaved);
+      this.renderLessonRetention(lesson);
+      this.renderLessonExplanation(lesson, true);
+      this.domLessonRetention.querySelector("#lesson-retention-model-answer")?.focus();
+      return;
+    }
+    if (action === "rate") {
+      const recalled = button.dataset.rating === "recalled";
+      const reviewSaved = this.recordSpacedReview(question, recalled, false);
+      const reviewedAt = new Date().toISOString();
+      const previous = this.getLessonRetentionRecord(lesson.id);
+      const retentionSaved = this.saveLessonRetentionRecord(lesson.id, {
+        awaitingLessonSelfRating: false,
+        lastLessonSelfRating: recalled ? "recalled" : "again",
+        lastLessonSelfRatedAt: reviewedAt,
+        recalledAt: recalled ? (previous.recalledAt || reviewedAt) : previous.recalledAt || ""
+      });
+      session.saveFailed = Boolean(session.saveFailed || !reviewSaved || !retentionSaved || !this.saveSocraticFreeResponseResult(question, recalled ? "correct" : "again", true));
+      session.selfRating = recalled ? "recalled" : "again";
+      this.renderLessonRetention(lesson);
+      this.updateReviewReminder();
+      document.getElementById("lesson-retention-status")?.focus();
+      return;
+    }
+    if (action === "retry") {
+      const ids = [descriptor.recallBefore?.questionId, ...(descriptor.scheduledReview?.alternateQuestionIds || [])].filter(Boolean);
+      const currentIndex = ids.indexOf(question.id);
+      const nextId = ids.length ? ids[(currentIndex + 1 + ids.length) % ids.length] : question.id;
+      const nextQuestion = this.getRetentionQuestion(nextId);
+      if (!nextQuestion) return;
+      this.lessonRetentionSession = { lessonId: lesson.id, questionId: nextId, response: "", hintLevel: nextQuestion.hints?.length ? 1 : 0, modelRevealed: false, selfRating: null, attempted: true };
+      this.renderLessonRetention(lesson);
+      this.domLessonRetention.querySelector("#lesson-retention-response")?.focus();
+      return;
+    }
+    if (action === "explanation") {
+      this.domLessonExplanationDisclosure.hidden = false;
+      this.domLessonExplanationDisclosure.open = true;
+      this.domLessonExplanationDisclosure.querySelector("summary")?.focus();
+    }
+  }
+
+  saveSocraticFreeResponseResult(question, result, countAttempt = false) {
+    const answers = this.getSocraticAnswers();
+    const previous = answers[question.id] && typeof answers[question.id] === "object" ? answers[question.id] : {};
+    answers[question.id] = {
+      ...previous,
+      result,
+      attempts: (Number(previous.attempts) || 0) + (countAttempt ? 1 : 0),
+      updatedAt: new Date().toISOString()
+    };
+    return Boolean(this.progressStorage.setItem("cc_socratic_answers", JSON.stringify(answers)));
   }
 
   exportLearningBackup() {
@@ -1191,7 +1707,7 @@ class PolyglotApp {
     if (key === "cc_completed_lessons" || key === "cc_study_topics" || key === "polyglot_study_topics_v1" || key.startsWith("cc_passed_tasks_")) return "string-array";
     if (key === "cc_socratic_notes") return "string-map";
     if (key === "cc_diagnostic_drafts") return "diagnostic-map";
-    if (["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_socratic_answers", "cc_diagnostic_results", "cc_learning_notebook", "cc_independent_evidence", "cc_external_practice", "cc_portfolio_entries"].includes(key) || key.startsWith("cc_capstone_reflection_")) return "record-map";
+    if (["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_socratic_answers", "cc_diagnostic_results", "cc_learning_notebook", "cc_lesson_retention_v1", "cc_independent_evidence", "cc_external_practice", "cc_portfolio_entries"].includes(key) || key.startsWith("cc_capstone_reflection_")) return "record-map";
     return null;
   }
 
@@ -1230,7 +1746,22 @@ class PolyglotApp {
       let valueValid = false;
       if (kind === "string-map") valueValid = typeof value === "string";
       else if (kind === "diagnostic-map") valueValid = Array.isArray(value) && value.every((item) => item === null || (Number.isSafeInteger(item) && item >= 0));
-      else valueValid = plainObject(value);
+      else if (key === "cc_lesson_retention_v1") {
+        const allowedFields = new Set([
+          "lessonId", "attempts", "lastLessonQuestionId", "lastLessonAttemptAt", "lastLessonSelfRating",
+          "awaitingLessonSelfRating", "lastLessonSelfRatedAt", "lastLessonLaterReviewedAt", "lastLessonLaterRating", "recalledAt", "updatedAt"
+        ]);
+        const validText = (field) => value[field] === undefined || (typeof value[field] === "string" && value[field].length <= 240);
+        const validDate = (field) => !value[field] || (typeof value[field] === "string" && Number.isFinite(Date.parse(value[field])));
+        valueValid = plainObject(value) && value.lessonId === entryKey &&
+          Object.keys(value).every((field) => allowedFields.has(field)) &&
+          Number.isSafeInteger(value.attempts) && value.attempts >= 0 &&
+          ["lastLessonQuestionId", "lastLessonAttemptAt", "lastLessonSelfRatedAt", "recalledAt", "updatedAt"].every(validText) &&
+          ["lastLessonAttemptAt", "lastLessonSelfRatedAt", "lastLessonLaterReviewedAt", "recalledAt", "updatedAt"].every(validDate) &&
+          (value.lastLessonSelfRating === undefined || value.lastLessonSelfRating === null || value.lastLessonSelfRating === "" || value.lastLessonSelfRating === "recalled" || value.lastLessonSelfRating === "again") &&
+          (value.lastLessonLaterRating === undefined || value.lastLessonLaterRating === "recalled" || value.lastLessonLaterRating === "again") &&
+          (value.awaitingLessonSelfRating === undefined || typeof value.awaitingLessonSelfRating === "boolean");
+      } else valueValid = plainObject(value);
       if (!safeMapKey(entryKey) || !valueValid) {
         invalid = true;
         continue;
@@ -1273,6 +1804,7 @@ class PolyglotApp {
         cc_socratic_answers: "updatedAt",
         cc_diagnostic_results: "assessedAt",
         cc_learning_notebook: "updatedAt",
+        cc_lesson_retention_v1: "updatedAt",
         cc_portfolio_entries: "updatedAt",
         cc_independent_evidence: "updatedAt"
       };
@@ -1442,15 +1974,16 @@ class PolyglotApp {
     const course = this.courses[question.course];
     if (!course) return { course: null, lessonIndex: 0, lesson: null };
     const lessons = this.getFlattenedLessons(course);
-    const query = question.lessonQuery.toLowerCase();
-    let lessonIndex = lessons.findIndex((lesson) => lesson.title.toLowerCase().includes(query));
-    if (lessonIndex < 0) lessonIndex = lessons.findIndex((lesson) => (lesson.learningTopics || []).some((topic) => topic.toLowerCase().includes(query)));
+    let lessonIndex = typeof question.lessonId === "string" ? lessons.findIndex((lesson) => lesson.id === question.lessonId) : -1;
+    const query = String(question.lessonQuery || "").toLowerCase();
+    if (lessonIndex < 0 && query) lessonIndex = lessons.findIndex((lesson) => lesson.title.toLowerCase().includes(query));
+    if (lessonIndex < 0 && query) lessonIndex = lessons.findIndex((lesson) => (lesson.learningTopics || []).some((topic) => topic.toLowerCase().includes(query)));
     return { course, lessonIndex: lessonIndex < 0 ? 0 : lessonIndex, lesson: lessonIndex < 0 ? null : lessons[lessonIndex] };
   }
 
   getDiagnosticQuestions(courseId) {
     const levelOrder = { Beginner: 0, Intermediate: 1, Advanced: 2, Mastery: 3 };
-    return SOCRATIC_PRACTICE.filter((question) => question.course === courseId)
+    return SOCRATIC_PRACTICE.filter((question) => question.course === courseId && !question.retentionOnly && question.responseMode !== "free-response")
       .sort((left, right) => (levelOrder[left.level] ?? 0) - (levelOrder[right.level] ?? 0));
   }
 
@@ -1770,7 +2303,13 @@ class PolyglotApp {
 
   getSkillCodingEvidence(skill) {
     const question = skill.questions[0];
-    const { course, lesson } = this.getReviewLesson(question);
+    let { course, lesson } = this.getReviewLesson(question);
+    if (question.retentionOnly && lesson) {
+      const descriptor = this.getLessonRetentionDescriptor(lesson);
+      const practiceRef = this.getLessonRetentionPractice(lesson, descriptor, question.course);
+      if (practiceRef.valid) lesson = practiceRef.lesson;
+      else lesson = null;
+    }
     if (!course || !lesson || !Array.isArray(lesson.tasks) || !lesson.tasks.length) {
       return { lesson: null, course, taskCount: 0, testCount: 0, passedTaskCount: 0, implementation: "Unavailable", tested: "Unavailable", implemented: false, testsPassed: false };
     }
@@ -1845,9 +2384,37 @@ class PolyglotApp {
   }
 
   openSocraticLesson(question) {
-    const { lessonIndex } = this.getReviewLesson(question);
+    const mapping = this.getReviewLesson(question);
+    if (!mapping.course || !mapping.lesson || mapping.lessonIndex < 0) {
+      const message = "This prompt does not have a verified lesson link yet. Its lesson link was left unopened so you are not sent to an unrelated lesson.";
+      if (this.domModalSocratic?.classList.contains("active") && this.domSocraticQuestionCard) {
+        let status = this.domSocraticQuestionCard.querySelector("[data-unresolved-lesson-status]");
+        if (!status) {
+          status = document.createElement("p");
+          status.className = "socratic-free-status";
+          status.dataset.unresolvedLessonStatus = "true";
+          status.setAttribute("role", "status");
+          status.setAttribute("aria-live", "polite");
+          this.domSocraticQuestionCard.prepend(status);
+        }
+        status.textContent = message;
+      } else if (this.domModalReview?.classList.contains("active") && this.domReviewDueList) {
+        let status = this.domReviewDueList.querySelector("[data-unresolved-lesson-status]");
+        if (!status) {
+          status = document.createElement("p");
+          status.className = "review-dashboard-empty";
+          status.dataset.unresolvedLessonStatus = "true";
+          status.setAttribute("role", "status");
+          status.setAttribute("aria-live", "polite");
+          this.domReviewDueList.prepend(status);
+        }
+        status.textContent = message;
+      }
+      return false;
+    }
     this.closeModals();
-    this.loadCourse(question.course, lessonIndex);
+    this.loadCourse(question.course, mapping.lessonIndex);
+    return true;
   }
 
   updateReviewReminder() {
@@ -2696,9 +3263,9 @@ class PolyglotApp {
       lastReviewedAt: new Date(now).toISOString(),
       dueAt
     };
-    this.progressStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
+    const saved = this.progressStorage.setItem("cc_spaced_reviews", JSON.stringify(reviews));
     this.updateReviewReminder();
-    return reviews[skillId];
+    return Boolean(saved);
   }
 
   getSocraticSolved() {
@@ -2757,6 +3324,7 @@ class PolyglotApp {
     this.socraticSelectedIndex = null;
     this.socraticHintLevel = 0;
     this.socraticReviewMode = true;
+    this.socraticFreeResponseState = null;
     this.domModalSocratic.classList.add("active");
     this.domModalSocratic.setAttribute("aria-hidden", "false");
     this.renderSocraticPractice();
@@ -2768,6 +3336,7 @@ class PolyglotApp {
     const type = this.domSocraticTypeFilter.value;
     const levelOrder = { Beginner: 0, Intermediate: 1, Advanced: 2, Mastery: 3 };
     return SOCRATIC_PRACTICE.filter((question) =>
+      (!question.retentionOnly || question.id === this.socraticCurrentId) &&
       (language === "all" || question.course === language) &&
       (level === "all" || question.level === level) &&
       (type === "all" || question.type === type)
@@ -2779,14 +3348,16 @@ class PolyglotApp {
     this.socraticSelectedIndex = null;
     this.socraticHintLevel = 0;
     this.socraticReviewMode = false;
+    this.socraticFreeResponseState = null;
     this.renderSocraticPractice();
   }
 
   renderSocraticPractice() {
     const questions = this.getFilteredSocraticQuestions();
     const solved = this.getSocraticSolved();
-    const solvedCount = Object.keys(solved).filter((id) => solved[id]?.solved).length;
-    this.domSocraticProgressLabel.textContent = `${solvedCount} of ${SOCRATIC_PRACTICE.length} prompts solved`;
+    const multipleChoiceCount = SOCRATIC_PRACTICE.filter((item) => !item.retentionOnly && item.responseMode !== "free-response").length;
+    const solvedCount = Object.keys(solved).filter((id) => solved[id]?.solved && !this.getRetentionQuestion(id)?.retentionOnly).length;
+    this.domSocraticProgressLabel.textContent = `${solvedCount} of ${multipleChoiceCount} multiple-choice prompts solved · free responses are self-rated`;
     this.domSocraticFilterCount.textContent = `${questions.length} prompt${questions.length === 1 ? "" : "s"} in this view`;
     if (!questions.length) {
       this.domSocraticQuestionCard.innerHTML = `<div class="socratic-empty"><strong>No prompts match these filters.</strong><span>Try another level or practice type.</span></div>`;
@@ -2799,6 +3370,14 @@ class PolyglotApp {
       this.socraticCurrentId = question.id;
       this.socraticSelectedIndex = null;
       this.socraticHintLevel = 0;
+    }
+    if (question.retentionOnly || question.responseMode === "free-response") {
+      if (!this.socraticFreeResponseState || this.socraticFreeResponseState.questionId !== question.id) {
+        const restoredResponse = this.getUnfinishedRecallDraft(question.id);
+        this.socraticFreeResponseState = { questionId: question.id, response: restoredResponse, draftRestored: Boolean(restoredResponse), hintLevel: 0, modelRevealed: false, selfRating: null, attempted: false };
+      }
+      this.renderSocraticFreeResponse(question);
+      return;
     }
     const priorAnswer = solved[question.id]?.solved && !this.socraticReviewMode ? solved[question.id] : null;
     const savedAnswer = this.getSocraticAnswers()[question.id];
@@ -2846,7 +3425,170 @@ class PolyglotApp {
       ${resultPanel}`;
   }
 
+  renderSocraticFreeResponse(question) {
+    const state = this.socraticFreeResponseState;
+    const answerPresentation = this.getFreeResponseAnswerPresentation(question);
+    const hints = Array.isArray(question.hints) ? question.hints : [];
+    const visibleHints = hints.slice(0, Math.min(Number(state.hintLevel) || 0, hints.length));
+    const hintMarkup = visibleHints.length
+      ? `<div class="socratic-free-hint" id="socratic-free-hint" tabindex="-1" aria-live="polite"><strong>Hint ${visibleHints.length}:</strong> ${this.escapeHtml(visibleHints[visibleHints.length - 1])}</div>`
+      : "";
+    const modelMarkup = state.modelRevealed
+      ? `<section class="socratic-free-model-answer" id="socratic-free-model-answer" tabindex="-1" aria-labelledby="socratic-free-model-heading"><h4 id="socratic-free-model-heading">${this.escapeHtml(answerPresentation.heading)}</h4><p>${this.escapeHtml(question.modelAnswer || "No reviewed answer content is available for this prompt yet.")}</p>${question.explanation ? `<p>${this.escapeHtml(question.explanation)}</p>` : ""}</section>`
+      : "";
+    const reviewRecord = this.getReviewRecord(question);
+    const statusText = state.saveFailed
+      ? "Your response remains available in this session, but browser storage could not confirm saving the answer or review."
+      : state.selfRating === "recalled"
+      ? `Saved as recalled. ${reviewRecord?.dueAt ? `Next review: ${this.formatReviewDate(reviewRecord.dueAt)}.` : "The scheduler will bring this skill back later."}`
+      : state.selfRating === "again"
+        ? `Saved as needing another review. ${reviewRecord?.dueAt ? `Next attempt: ${this.formatReviewDate(reviewRecord.dueAt)}.` : "The scheduler will bring this skill back later."}`
+        : state.draftRestored && !state.modelRevealed
+          ? `Unfinished draft restored from this device. The ${answerPresentation.hiddenLabel} remains hidden.`
+        : state.modelRevealed
+          ? answerPresentation.afterReveal
+          : `Write your own prediction or recall before revealing the ${answerPresentation.hiddenLabel}. Your response is not automatically graded.`;
+    let actions = "";
+    if (!state.modelRevealed) {
+      actions = `<div class="socratic-free-actions"><button type="button" class="btn-cc" data-socratic-action="free-hint" ${state.hintLevel >= hints.length ? "disabled" : ""}>${state.hintLevel ? "Show another hint" : "Show a hint"}</button><button type="button" class="btn-cc primary" data-socratic-action="free-reveal" ${String(state.response || "").trim() ? "" : "disabled"}>${this.escapeHtml(answerPresentation.revealLabel)}</button>${state.hintLevel > 0 || String(state.response || "").trim() ? `<button type="button" class="btn-cc" data-socratic-action="free-retry">Clear response and try again</button>` : ""}</div>`;
+    } else if (!state.selfRating) {
+      actions = `<div class="socratic-free-actions"><button type="button" class="btn-cc primary" data-socratic-action="free-rate" data-rating="recalled">I recalled it</button><button type="button" class="btn-cc" data-socratic-action="free-rate" data-rating="again">I need another review</button></div>`;
+    } else {
+      actions = `<div class="socratic-free-actions"><button type="button" class="btn-cc" data-socratic-action="free-variant">Try another prompt for this lesson</button><button type="button" class="btn-cc primary" data-socratic-action="free-next">Continue to another prompt</button><button type="button" class="btn-cc" data-socratic-action="lesson">Open the related lesson</button></div>`;
+    }
+
+    this.domSocraticQuestionCard.innerHTML = `<div class="socratic-question-meta"><span>${this.escapeHtml(this.courses[question.course]?.name || question.course)}</span><span>${this.escapeHtml(question.level)}</span><span>Free-response recall</span></div>
+      <h3>${this.escapeHtml(question.title || "Retrieve this idea")}</h3>
+      <p class="socratic-topic">${this.escapeHtml(question.topic || question.skillName || "Lesson recall")}</p>
+      <p class="socratic-prompt">${this.escapeHtml(question.prompt)}</p>
+      <label class="socratic-free-response-label" for="socratic-free-response">Your prediction or recall</label>
+      <textarea id="socratic-free-response" class="socratic-free-response" data-socratic-free-response rows="4" aria-describedby="socratic-free-help" placeholder="Write what you remember before revealing the ${this.escapeHtml(answerPresentation.hiddenLabel)}.">${this.escapeHtml(state.response || "")}</textarea>
+      <p class="socratic-input-note" id="socratic-free-help">This response is saved as a note, but the course will not compare it to an answer key.</p>
+      ${hintMarkup}${modelMarkup}
+      <div class="socratic-free-status" id="socratic-free-status" role="status" aria-live="polite" tabindex="-1">${this.escapeHtml(statusText)}</div>
+      ${actions}`;
+  }
+
+  handleSocraticFreeResponseInput(event, question) {
+    const field = event.target.closest("[data-socratic-free-response]");
+    if (!field || !this.socraticFreeResponseState || this.socraticFreeResponseState.questionId !== question.id) return;
+    this.socraticFreeResponseState.response = field.value;
+    this.socraticFreeResponseState.draftRestored = false;
+    const notes = this.getSocraticNotes();
+    notes[question.id] = field.value;
+    this.socraticFreeResponseState.saveFailed = !this.progressStorage.setItem("cc_socratic_notes", JSON.stringify(notes));
+    const reveal = this.domSocraticQuestionCard.querySelector('[data-socratic-action="free-reveal"]');
+    if (reveal) reveal.disabled = !field.value.trim();
+  }
+
+  getNextFreeResponseVariant(question) {
+    const variants = SOCRATIC_PRACTICE.filter((item) => item.retentionOnly && this.getQuestionSkillId(item) === this.getQuestionSkillId(question));
+    const record = this.getReviewRecord(question);
+    const seen = new Set(Array.isArray(record?.variantsSeen) ? record.variantsSeen : []);
+    return variants.find((item) => item.id !== question.id && !seen.has(item.id))
+      || variants.find((item) => item.id !== question.id)
+      || question;
+  }
+
+  handleSocraticFreeResponseClick(action, button, question) {
+    const state = this.socraticFreeResponseState;
+    if (!state || state.questionId !== question.id) return true;
+    if (action === "free-hint") {
+      state.hintLevel = Math.min(Array.isArray(question.hints) ? question.hints.length : 0, state.hintLevel + 1);
+      this.renderSocraticPractice();
+      this.domSocraticQuestionCard.querySelector("#socratic-free-hint")?.focus();
+      return true;
+    }
+    if (action === "free-reveal") {
+      const response = this.domSocraticQuestionCard.querySelector("[data-socratic-free-response]")?.value || state.response;
+      if (!response.trim()) return true;
+      state.response = response;
+      state.attempted = true;
+      state.modelRevealed = true;
+      const answerSaved = this.saveSocraticFreeResponseResult(question, "in-progress", false);
+      state.saveFailed = Boolean(state.saveFailed || !answerSaved);
+      this.renderSocraticPractice();
+      this.domSocraticQuestionCard.querySelector("#socratic-free-model-answer")?.focus();
+      return true;
+    }
+    if (action === "free-retry") {
+      state.response = "";
+      state.draftRestored = false;
+      state.modelRevealed = false;
+      state.selfRating = null;
+      state.attempted = true;
+      const notes = this.getSocraticNotes();
+      notes[question.id] = "";
+      state.saveFailed = !this.progressStorage.setItem("cc_socratic_notes", JSON.stringify(notes));
+      this.renderSocraticPractice();
+      this.domSocraticQuestionCard.querySelector("[data-socratic-free-response]")?.focus();
+      return true;
+    }
+    if (action === "free-rate") {
+      if (!state.modelRevealed) return true;
+      const recalled = button.dataset.rating === "recalled";
+      const reviewSaved = this.recordSpacedReview(question, recalled, this.socraticReviewMode);
+      let retentionSaved = true;
+      if (question.retentionOnly && question.lessonId && this.socraticReviewMode) {
+        retentionSaved = this.saveLessonRetentionRecord(question.lessonId, {
+          lastLessonLaterReviewedAt: new Date().toISOString(),
+          lastLessonLaterRating: recalled ? "recalled" : "again"
+        });
+      }
+      state.saveFailed = Boolean(state.saveFailed || !reviewSaved || !retentionSaved || !this.saveSocraticFreeResponseResult(question, recalled ? "correct" : "again", true));
+      state.selfRating = recalled ? "recalled" : "again";
+      this.updateReviewReminder();
+      if (this.domModalReview?.classList.contains("active")) this.renderReviewDashboard();
+      this.renderSocraticPractice();
+      this.domSocraticQuestionCard.querySelector("#socratic-free-status")?.focus();
+      return true;
+    }
+    if (action === "free-variant") {
+      const next = this.getNextFreeResponseVariant(question);
+      this.socraticCurrentId = next.id;
+      this.socraticFreeResponseState = { questionId: next.id, response: "", hintLevel: 0, modelRevealed: false, selfRating: null, attempted: false };
+      this.renderSocraticPractice();
+      this.domSocraticQuestionCard.querySelector("[data-socratic-free-response]")?.focus();
+      return true;
+    }
+    if (action === "free-next") {
+      const language = this.domSocraticLanguageFilter.value || question.course;
+      const due = this.getDueReviewQuestions(this.getSpacedReviews(), language).find((item) => item.id !== question.id);
+      if (due) {
+        this.socraticCurrentId = due.id;
+        this.socraticReviewMode = true;
+        this.socraticFreeResponseState = null;
+      } else {
+        const candidates = SOCRATIC_PRACTICE.filter((item) => !item.retentionOnly && item.responseMode !== "free-response" &&
+          (language === "all" || item.course === language) &&
+          (this.domSocraticLevelFilter.value === "all" || item.level === this.domSocraticLevelFilter.value) &&
+          (this.domSocraticTypeFilter.value === "all" || item.type === this.domSocraticTypeFilter.value));
+        const next = candidates.find((item) => !this.getSocraticSolved()[item.id]?.solved) || candidates[0];
+        if (!next) {
+          const variant = this.getNextFreeResponseVariant(question);
+          this.socraticCurrentId = variant.id;
+          this.socraticFreeResponseState = { questionId: variant.id, response: "", hintLevel: 0, modelRevealed: false, selfRating: null, attempted: false };
+        } else {
+          this.socraticCurrentId = next.id;
+          this.socraticReviewMode = false;
+          this.socraticFreeResponseState = null;
+        }
+      }
+      this.socraticSelectedIndex = null;
+      this.socraticHintLevel = 0;
+      this.renderSocraticPractice();
+      this.domSocraticQuestionCard.querySelector("[data-socratic-free-response], [data-socratic-reasoning]")?.focus();
+      return true;
+    }
+    return false;
+  }
+
   handleSocraticInput(event) {
+    const activeQuestion = this.getRetentionQuestion(this.socraticCurrentId);
+    if (activeQuestion?.retentionOnly || activeQuestion?.responseMode === "free-response") {
+      this.handleSocraticFreeResponseInput(event, activeQuestion);
+      return;
+    }
     if (!event.target.matches("[data-socratic-reasoning]")) return;
     const notes = this.getSocraticNotes();
     notes[this.socraticCurrentId] = event.target.value;
@@ -2862,6 +3604,14 @@ class PolyglotApp {
     const questions = this.getFilteredSocraticQuestions();
     const question = questions.find((item) => item.id === this.socraticCurrentId);
     if (!question) return;
+
+    if (question.retentionOnly || question.responseMode === "free-response") {
+      if (action === "lesson") {
+        this.openSocraticLesson(question);
+        return;
+      }
+      if (this.handleSocraticFreeResponseClick(action, button, question)) return;
+    }
 
     if (action === "select") {
       this.socraticSelectedIndex = Number(button.dataset.choiceIndex);

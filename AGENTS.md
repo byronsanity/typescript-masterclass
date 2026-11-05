@@ -15,6 +15,7 @@ Curricula and practice prompts live in small JavaScript data modules. New langua
 - `content.js`, `expanded-curriculum.js`, `additional-language-curriculum.js`, and the other `*-curriculum.js` modules: shared and language-specific course content.
 - `professional-language-curriculum.js`: extensible registration for the 16 added tracks.
 - `professional-language-practice.js`, `additional-language-practice.js`, and `glossary-catalog.js`: track-specific practice, glossary metadata, and lesson links.
+- `lesson-retention-curriculum.js`: derives lesson recall prompts, retention readiness, language-specific practice links, and course-path relationships from registered curriculum data; it decorates existing content without changing lesson IDs or course registration.
 - `coding-foundations-curriculum.js` and `study-library*.js`: supplemental shared foundations and cross-language study material.
 - `package.json`: local commands and toolchain requirements.
 - `.github/workflows/quality.yml`: clean-checkout install, JavaScript syntax checks, and TypeScript exercise typecheck.

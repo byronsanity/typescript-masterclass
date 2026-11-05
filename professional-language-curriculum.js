@@ -41,7 +41,7 @@
       setup:"CSS is a styling language that controls document presentation, not a general-purpose programming language. Link a .css file to HTML and inspect it in browser developer tools; this runner does not render CSS.",
       stages:[
         ["CSS foundations","Beginner",[
-          S("Selectors and declarations","rule set","A CSS rule has a selector for matching elements and declarations that assign property values.",".notice {\n  color: navy;\n  padding: 1rem;\n}","The dot selects class notice; color and padding set text and inner spacing.","The browser matches elements, computes declarations, then paints the result.","Style a notice with readable color, background, and spacing.","A missing brace can make later declarations parse incorrectly.","Inspect an element matching more than one selector."),
+          S("Selectors and declarations","rule set","A CSS rule has a selector for matching elements and declarations that assign property values.",".notice {\n  color: navy;\n  padding: 1rem;\n}","The dot selects class notice; color and padding set text and inner spacing. Here 1rem is based on the computed font size of the root html element; em is based on the styled element's computed font size for padding.","The browser matches elements, computes declarations, then paints the result.","Style a notice with readable color, background, and spacing.","A missing brace can make later declarations parse incorrectly.","Inspect an element matching more than one selector."),
           S("Cascade and specificity","cascade","The cascade resolves competing declarations by priority, specificity, and source order.",".card { color: #222; }\nmain .card { color: #064; }","Both selectors match, but main .card is more specific.","The browser compares priority first, then specificity, then source order.","Remove an unnecessary override instead of adding !important.","Source order alone does not decide between selectors with different specificity.","Add a class and see which declaration wins.","cascade priority","Specificity is only one part of the cascade."),
           S("Box sizing and layout dimensions","box model","Content, padding, border, and margin make up the box model; border-box includes padding and border in a declared width.","* { box-sizing: border-box; }\n.panel { width: 20rem; padding: 1rem; border: 1px solid; }","The declared width includes content and internal spacing; margin stays outside.","The browser computes the content size from the chosen box-sizing rule.","Make two cards have the same outer width.","Without border-box, padding adds to the declared width.","Check long content at a narrow viewport.")
         ]],
@@ -95,7 +95,7 @@
         ["Commands and objects","Beginner",[
           S("Discover commands and inspect objects","cmdlet","A cmdlet commonly uses Verb-Noun naming and returns structured objects with properties.","Get-Process | Select-Object -First 2","Get-Process emits process objects; Select-Object returns a small sample.","The pipeline passes objects, not just formatted text.","Find a file-listing command and inspect properties with Get-Member.","Formatting for display too early turns useful objects into text.","Compare object properties before and after Format-Table."),
           S("Variables and string expansion","variable","PowerShell variables start with $; double-quoted strings expand values and single-quoted strings are literal.","$name = 'Mira'\n\"Hello, $name\"","The assignment stores a string; the expandable string inserts its value.","The interpreter creates the variable and outputs the greeting.","Create a message with a name and count.","Building commands from untrusted text can execute unintended input.","Try empty and apostrophe-containing strings."),
-          S("Filter and select properties","property","Where-Object filters objects by properties and Select-Object keeps selected properties.","Get-ChildItem | Where-Object Length -gt 0 | Select-Object Name, Length","Length is numeric; output remains a structured object.","Only nonempty entries flow to the final selection.","List files larger than a chosen size.","Filtering formatted display strings discards the original object shape.","Test directories and hidden files.")
+          S("Filter and select properties","property","Where-Object filters objects by properties and Select-Object keeps selected properties.","Get-ChildItem -File | Where-Object Length -gt 0 | Select-Object Name, Length","-File emits file objects only; Length is numeric, and output remains structured objects.","Get-ChildItem -File emits files from the current directory. Where-Object keeps files whose Length is greater than zero, and Select-Object passes on only Name and Length.","List files larger than a chosen size.","Filtering formatted display strings discards the original object shape.","Test empty files, directories, and hidden files.")
         ]],
         ["Functions and modules","Intermediate",[
           S("Define functions with typed parameters","parameter","A function parameter describes reusable input and can constrain its type.","function Get-Double { param([int]$Value) $Value * 2 }","param declares an integer input; the final expression is emitted to the output stream.","The call binds a value, multiplies it, and emits an integer object.","Require a positive count and reject invalid values.","PowerShell functions can emit unintended output from any command.","Test zero, negative, and nonnumeric inputs."),
@@ -142,7 +142,7 @@
     },
     {
       id:"swift", name:"Swift", kind:"Programming language", icon:"S", color:"#f05138", ext:"swift", docs:"https://developer.apple.com/swift/get-started/",
-      setup:"Install Swift on a supported system. Apple app development uses macOS and Xcode; command-line Swift also runs on other supported platforms. This course does not execute Swift.",
+      setup:"Install Swift on a supported system. Apple app development uses macOS and Xcode; command-line Swift also runs on other supported platforms. The sample uses explicit existential syntax (any Searchable), introduced in Swift 5.6 by SE-0335. Swift 6 language mode alone does not require explicit any universally; the ExistentialAny upcoming-feature flag can opt in to enforcement. This course does not execute Swift.",
       stages:[
         ["Swift values and control flow","Beginner",[
           S("Constants and variables","let","Swift uses let for a constant binding and var for a value that can change.","let course = \"Swift\"\nvar completed = 0\ncompleted += 1","The compiler infers String and Int; completed can change but course cannot be rebound.","The declarations run, then completed becomes 1.","Use let for a fixed course title and var for changing progress.","Assigning to let is a compile-time error.","Try a large integer and consider platform width."),
@@ -327,7 +327,7 @@
       setup:"Install GHC and Cabal or Stack. GHCi supports interactive exploration; these examples are explanatory and are not executed by the course runner.",
       stages:[
         ["Expressions and types","Beginner",[
-          S("Expressions and let bindings","expression","A Haskell expression denotes a value; let names a value without mutable assignment.","let greeting = \"Hello\"\nputStrLn greeting","The binding names a String; putStrLn is an IO action that prints it.","The action prints the bound text.","Name and print a message.","A let binding does not mutate a previous value.","Try empty and Unicode strings."),
+          S("Expressions and let bindings","expression","A Haskell expression denotes a value; let names a value without mutable assignment.","main :: IO ()\nmain = do\n  let greeting = \"Hello\"\n  putStrLn greeting","The signature says main is an IO action with no result value. Inside do, let binds the String greeting without an in; keyword, and putStrLn uses that value.","main enters the do block, binds greeting to Hello, then runs putStrLn. The terminal receives Hello followed by a newline.","Name and print a message.","A let binding does not mutate a previous value.","Try empty and Unicode strings."),
           S("Read typed function signatures","type signature","A type signature states a function's input and output; arrows associate to the right.","double :: Int -> Int\ndouble n = n * 2","The function accepts an Int and returns an Int.","Calling double 4 substitutes 4 and evaluates to 8.","Convert hours into minutes.","A type does not prove the business rule is correct.","Test zero and negative input."),
           S("Recursion over lists","list","A list is a homogeneous sequence; [] is empty and : splits or constructs a head and tail.","sumValues [] = 0\nsumValues (x:xs) = x + sumValues xs","The first equation is the base case; the second recurses on the tail.","The function adds each head until the list is empty.","Trace a sum of two items.","A missing base case can fail to terminate.","Test empty, singleton, and longer lists.")
         ]],
@@ -475,7 +475,7 @@
         mentalModel:"A selector is a question asked of every relevant element: which nodes should receive these style instructions? A declaration pairs one property with the value to compute for matching nodes.",
         behavior:"The browser parses a rule, matches its selector against the document tree, resolves applicable declarations through the cascade, computes values, and paints the result. A class selector beginning with a dot matches elements whose class list contains that name.",
         useTradeoff:"A class lets many elements share a reusable presentation rule. Prefer a class for a component's look over a long structural selector when markup may change. Broad selectors are convenient but can create unintended matches as a page grows.",
-        walkthrough:["Input: an element has class=\"notice\"; the rule asks for class notice.","The selector matches. The browser computes navy text and one rem of inner spacing, using the current font size for the rem unit.","Output: the matching notice is padded and colored. An element without that class receives neither declaration from this rule."],
+        walkthrough:["Input: an element has class=\"notice\"; the rule asks for class notice.","The selector matches. The browser computes navy text and padding of 1rem, based on the computed font size of the root html element. For padding, 1em would instead use the notice element's computed font size.","Output: the matching notice is padded and colored. An element without that class receives neither declaration from this rule."],
         misconception:"A CSS rule does not directly modify HTML source. The browser computes style for matched elements, and another rule may later affect the same property.",
         boundary:"A selector that matches nothing is valid but has no visible effect. A missing brace can cause following text to be parsed unexpectedly. Check text/background contrast and avoid huge universal rules on frequently changing pages unless measurements justify them.",
         connection:"Lesson 2 explains what happens when multiple matching rules set the same property. Lesson 3 explains the dimensions the matched declarations affect; later Flexbox and Grid lessons position whole components.",
@@ -573,14 +573,14 @@
       },
       {
         mentalModel:"Where-Object asks a yes-or-no question about each object; Select-Object shapes which properties remain in the output.",
-        behavior:"Get-ChildItem emits filesystem objects. Where-Object evaluates its condition for each object and passes matching objects onward. Select-Object then creates a smaller view containing Name and Length. A directory may not have a meaningful Length like a file does.",
+        behavior:"Get-ChildItem -File emits file objects and excludes directories before filtering. Where-Object evaluates its condition for each file and passes matching objects onward. Select-Object then creates a smaller view containing Name and Length. A directory therefore cannot be mistaken for a zero-length file.",
         useTradeoff:"Filtering in the pipeline is clear and works across providers, but Where-Object usually filters after data has been returned. For large file sets, a provider's native filters and -File option can reduce work earlier when supported.",
-        walkthrough:["Input: Get-ChildItem emits entries from the current directory.","Where-Object tests each entry's Length against zero; matching entries flow on. Select-Object retains only Name and Length.","Output: a compact stream of nonempty entries. Restricting to files avoids treating directories as ordinary sized files."],
+        walkthrough:["Input: Get-ChildItem -File emits file entries from the current directory and excludes directories.","Where-Object tests each file's Length against zero; matching file objects flow on. Select-Object retains only Name and Length.","Output: a compact stream of nonempty files with structured Name and Length properties."],
         misconception:"Select-Object does not sort or filter unless asked; Where-Object does not choose which fields are displayed. The shorthand condition still operates on objects, not text columns.",
         boundary:"Empty folders, access-denied entries, and provider-specific objects need deliberate handling. Length comparisons are numeric; string output from a formatted table is not a safe substitute. Avoid running broad recursive listings on untrusted paths without limits.",
         connection:"Lesson 1 introduced object pipelines and lesson 2 variable values. The next stage uses these operations for file reporting and eventually for scripts with validation, error handling, and tests.",
         requirements:["List regular files larger than a chosen size and emit only name and length.","Handle an empty directory and do not include directories in the report."],
-        hints:["Start with Get-ChildItem -File where supported, then filter Length.","Use Where-Object before Select-Object so the original Length property is still present."],
+        hints:["Start with Get-ChildItem -File, then filter Length.","Use Where-Object before Select-Object so the original Length property is still present."],
         checks:["Every reported item is a file and satisfies the numeric size threshold.","An empty directory returns an empty result without an error or fabricated row."]
       }
     ],
@@ -703,7 +703,7 @@
         mentalModel:"A val gives a name to one result and cannot be rebound; var allows rebinding. Immutability makes the history of a value easier to follow, especially when collections are transformed into new values.",
         behavior:"The compiler infers String for course and Int for count. count += 1 is assignment syntax that updates the var by calculating a new Int; course cannot be reassigned. A val reference alone does not make a mutable object immutable.",
         useTradeoff:"Use val for most names and var for deliberate stateful algorithms or loops. Immutable code is easier to reason about but can allocate intermediate results; later collection APIs offer lazy alternatives when measurement shows allocation matters.",
-        walkthrough:["Input: course is Scala and count is 0.","The increment computes 1 and rebinds count because it is a var. No new value is assigned to course.","Output: count is 1 and course remains Scala. The compiler rejects a later count = 'one' because the inferred type is Int."],
+        walkthrough:["Input: course is Scala and count is 0.","The increment computes 1 and rebinds count because it is a var. No new value is assigned to course.","Output: count is 1 and course remains Scala. The compiler rejects a later count = \"one\" because the inferred type is Int, so a String cannot be assigned to count."],
         misconception:"Scala is statically typed even when a type annotation is omitted; inference fills in the type at compile time. val makes a binding immutable, not necessarily its referenced object.",
         boundary:"Int is bounded, so a long-running counter can overflow. A mutable reference stored in val may still change, which can surprise code sharing that reference across threads.",
         connection:"Lesson 2 uses vals for expressions and function results. Lesson 3 transforms immutable collections; later case classes, options, and effect handling make value-oriented design practical in larger programs.",
@@ -891,14 +891,14 @@
     haskell: [
       {
         mentalModel:"A Haskell binding gives a name to an expression's value. You do not update that name later; you describe how a value is computed and let functions compose those descriptions.",
-        behavior:"greeting denotes a String expression. putStrLn is an IO action that writes the text and a newline when the program executes that action. Haskell is lazy, so a pure value may not be evaluated until an effect needs it.",
-        useTradeoff:"Immutable bindings make pure code easier to reason about and test. IO is kept explicit at the boundary; a tiny GHCi example is convenient for exploration, while a real project organizes actions in a main function.",
-        walkthrough:["Input: greeting is bound to the string Hello.","putStrLn receives the String and performs an output action. Evaluation of the string is demanded as the characters are written.","Output: the terminal prints Hello and a newline. No variable was mutated."],
+        behavior:"main has type IO (), an action that performs effects and returns no meaningful value. Inside its do block, let binds greeting to a pure String expression; putStrLn is the IO action that writes it and a newline. Haskell is lazy, so the text is evaluated as output demands it.",
+        useTradeoff:"Immutable bindings make pure code easier to reason about and test. Keeping IO in main makes the effect boundary visible. GHCi is useful for exploring expressions, while a small module with main is the right form to compile as a program.",
+        walkthrough:["Input: running main enters the do block and binds greeting to the string Hello.","The putStrLn greeting action receives that String; the characters are evaluated as output writes them.","Output: the terminal prints Hello and a newline. No variable was mutated."],
         misconception:"let does not print and does not create a mutable variable. putStrLn has an IO type because it interacts with the outside world; pure expressions have no such side effect.",
         boundary:"String is a list of characters, so huge text can have different performance characteristics from packed text libraries. A let binding in a do block has no in; keyword, unlike some expression contexts.",
         connection:"Lesson 2 adds explicit types to pure functions. Lesson 3 recurses over immutable lists; later IO, testing, and project design separate pure transformations from external effects.",
         requirements:["Bind a greeting and print it with putStrLn.","Write a second pure binding that adds punctuation before output."],
-        hints:["In GHCi, a let binding can be entered interactively; in do syntax, use let name = expression.","Keep printing in the IO action and string construction in a pure expression."],
+        hints:["In a module, put let greeting = ... inside the do block without in; GHCi also accepts a top-level let interactively.","Keep printing in the IO action and string construction in a pure expression."],
         checks:["The output has the expected text and newline.","The learner can identify which expression is pure and which action performs IO."]
       },
       {
@@ -1264,7 +1264,7 @@
         useTradeoff:"Protocols separate capability from concrete implementation and make fake dependencies easy to test. Keep requirements to stable behavior; overly broad protocols couple consumers. Add a method to the protocol if dynamic dispatch to each conformer's implementation is required.",
         walkthrough:["Input: FeaturedArticle conforms to Searchable with id='a-7' and defines its own logID.","A concrete FeaturedArticle call selects the type's method. Assigning that value to any Searchable erases the concrete type; logID is not a requirement, so the extension implementation is selected.","Output: the concrete call prints 'featured: a-7'; the existential call prints 'default: a-7'. To dynamically select each conformer's logger, declare logID as a protocol requirement."],
         misconception:"An extension method that is not a requirement is statically selected from the extension when used through a protocol existential. Protocol conformance also does not validate data from an external source.",
-        boundary:"Swift 5.7+ requires explicit any for many existential uses; generic constraints can preserve static type information. Avoid logging secrets in default behavior. Test both value and reference conformers where ownership behavior differs.",
+        boundary:"Explicit existential syntax using any was introduced in Swift 5.6 by SE-0335. Swift 6 language mode alone does not require explicit any universally; the ExistentialAny upcoming-feature flag can opt in to enforcement. Generic constraints can preserve static type information. Avoid logging secrets in default behavior. Test both value and reference conformers where ownership behavior differs.",
         connection:"The enum from lesson 2 describes state; protocols describe behavior available across different state/model types. Later repository and adapter work uses protocols to substitute test doubles in the capstone.",
         requirements:["Create two distinct Searchable model types and use a function that accepts the protocol contract.","Decide whether logID should be dynamically customized and declare it as a requirement if so."],
         hints:["Give each model its own id property and add conformance in the type declaration.","Compare behavior through the concrete value and through an any Searchable reference."],
@@ -1653,6 +1653,14 @@
     ]
   };
 
+  const exampleReviewOverridesByLessonId = new Map([
+    ["css-beginner-1", {status:"reviewed",verification:"walkthrough-reviewed",notes:["Language example reviewer approved the corrected rem/em explanation."]}],
+    ["powershell-beginner-3", {status:"reviewed",verification:"walkthrough-reviewed",notes:["Language example reviewer approved the -File pipeline and aligned walkthrough."]}],
+    ["scala-beginner-1", {status:"reviewed",verification:"walkthrough-reviewed",notes:["Language example reviewer approved the double-quoted String type-mismatch trace."]}],
+    ["swift-intermediate-3", {status:"reviewed",verification:"walkthrough-reviewed",notes:["Language example reviewer approved the corrected Swift 5.6 syntax and ExistentialAny enforcement explanation; walkthrough-only, not runtime-executed."]}],
+    ["haskell-beginner-1", {status:"reviewed",verification:"walkthrough-reviewed",notes:["Language example reviewer approved the standalone main module and trace."]}]
+  ]);
+
   const register = window.POLYGLOT_REGISTER_LANGUAGE_TRACK = (track) => {
     const course = CODECADEMY_COURSES[track.id] || {
       id:track.id, name:track.name, icon:track.icon || "⌘", color:track.color || "#4f46e5",
@@ -1672,6 +1680,8 @@
       title:stage[0] + " · " + stage[1],
       lessons:stage[2].map((item, lessonIndex) => {
         const id = track.id + "-" + ["beginner","intermediate","advanced","professional"][stageIndex] + "-" + (lessonIndex + 1);
+        const exampleReviewOverride = exampleReviewOverridesByLessonId.get(id);
+        const pendingExampleReview = exampleReviewOverride?.status === "pending";
         const depth = stageIndex === 0
           ? depthNotes[track.id]?.[lessonIndex]
           : stageIndex === 1 ? intermediateDepthNotes[track.id]?.[lessonIndex] : null;
@@ -1706,11 +1716,13 @@
           id, title:item.title, badge:stage[1].toUpperCase(), learningTopics:goals.concat([item.term,"debugging","testing","professional practice"]),
           ...(depth ? {
             depthReview:{
-              status:"deep-reviewed",
-              ...(stageIndex === 0 ? {batch:"beginner-foundations-2026-11",reviewedAt:"2026-11-05"} : {batch:"intermediate-foundations-2026-11",reviewedAt:"2026-11-05"}),
+              status:pendingExampleReview ? "needs-review" : "deep-reviewed",
+              ...(!pendingExampleReview ? (stageIndex === 0 ? {batch:"beginner-foundations-2026-11",reviewedAt:"2026-11-05"} : {batch:"intermediate-foundations-2026-11",reviewedAt:"2026-11-05"}) : {}),
               scope:["mental-model","runtime-behavior","why-and-trade-offs","worked-trace","misconceptions","boundaries","practice-requirements-hints-checks","course-connections"]
             },
-            exampleReview:stageIndex === 1
+            exampleReview:exampleReviewOverride
+              ? exampleReviewOverride
+              : stageIndex === 1
               ? {status:"reviewed",verification:track.id === "powershell" && lessonIndex === 1 ? "runtime-executed" : "walkthrough-reviewed",...(track.id === "powershell" && lessonIndex === 1 ? {runtime:"Windows PowerShell 5.1.26100.9818"} : {})}
               : {status:"reviewed",verification:track.id === "powershell" ? "runtime-executed" : "walkthrough-reviewed",...(track.id === "elixir" && lessonIndex === 0 ? {notes:["Clarified variable rebinding and ^ pinning after reviewer feedback."]} : {})},
             practiceRequirements:depth.requirements, practiceHints:depth.hints, practiceChecks:depth.checks

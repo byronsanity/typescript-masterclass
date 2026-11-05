@@ -2207,6 +2207,12 @@ body {
 .coverage-requirement-map > summary { padding: 2px 0; }
 .coverage-requirement-map > section { display: grid; gap: 5px; margin-top: 10px; }
 .coverage-requirement-map > section > h4 { margin: 0; color: var(--text-primary); font-size: 10px; }
+.coverage-depth-review > p { margin: 8px 0 0; color: var(--text-muted); font-size: 9px; line-height: 1.45; }
+.coverage-depth-review > section { display: grid; gap: 5px; margin-top: 10px; }
+.coverage-depth-review > section > h4 { margin: 0; color: var(--text-primary); font-size: 10px; }
+.coverage-depth-list { display: grid; gap: 4px; max-height: 32vh; margin: 0; padding: 0 0 0 17px; overflow: auto; color: var(--text-secondary); font-size: 9px; }
+.coverage-depth-list li { padding-left: 2px; }
+.coverage-depth-list small { margin-left: 5px; color: var(--text-muted); font-size: 8px; }
 .coverage-requirement-row,
 .coverage-term-row,
 .coverage-checkpoint-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, .8fr); align-items: center; gap: 6px; padding: 7px; border: 1px solid var(--border-subtle); border-radius: 6px; }

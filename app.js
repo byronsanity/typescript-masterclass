@@ -2027,6 +2027,7 @@ class PolyglotApp {
         : "No integrated project evidence is linked to this track.";
       const coverage = course.coverageMap || { outcomes:[], keyTerms:[], checkpoints:[], gaps:{ lessons:[], requiredOutcomes:[] } };
       const lessonIndexById = new Map(lessons.map((lesson, index) => [lesson.id, index]));
+      const lessonById = new Map(lessons.map((lesson) => [lesson.id, lesson]));
       const openLessonButton = (lessonId, label) => {
         const lessonIndex = lessonIndexById.get(lessonId);
         return lessonIndex === undefined ? this.escapeHtml(label) : `<button type="button" class="btn-cc" data-review-action="coverage-open-lesson" data-course-id="${this.escapeHtml(course.id)}" data-lesson-index="${lessonIndex}">${this.escapeHtml(label)}</button>`;
@@ -2047,6 +2048,14 @@ class PolyglotApp {
         ...(coverage.gaps.requiredOutcomes || []).map((gap) => `Required outcome not mapped: ${gap}`),
         ...(coverage.gaps.missingCapstone ? ["No final capstone mapped"] : [])
       ];
+      const depthReview = coverage.depthReview || { requiredLessonCount:0, reviewedLessonCount:0, remainingLessonCount:0, reviewedLessons:[], remainingLessonIds:[], exampleReviewedCount:0, runtimeExecutedExampleCount:0, walkthroughReviewedExampleCount:0, exampleReviewFollowupIds:[] };
+      const reviewedDepthRows = (depthReview.reviewedLessons || []).map((entry) => `<li>${openLessonButton(entry.id, entry.title)} <small>${this.escapeHtml(entry.batch || "Review batch")}</small></li>`).join("");
+      const remainingDepthRows = (depthReview.remainingLessonIds || []).map((lessonId) => {
+        const lesson = lessonById.get(lessonId);
+        return `<li>${openLessonButton(lessonId, lesson?.title || lessonId)}</li>`;
+      }).join("");
+      const exampleReviewStatus = `Language-example review: ${depthReview.exampleReviewedCount || 0}/${depthReview.reviewedLessonCount || 0} reviewed; ${depthReview.runtimeExecutedExampleCount || 0} executed by a reviewer in an external runtime (not this app's runner); ${depthReview.walkthroughReviewedExampleCount || 0} walkthrough-reviewed; ${(depthReview.exampleReviewFollowupIds || []).length} need reviewer follow-up.`;
+      const depthReviewMarkup = `<details class="coverage-detail coverage-depth-review"><summary>Teaching-depth review (${depthReview.reviewedLessonCount || 0}/${depthReview.requiredLessonCount || 0}; ${depthReview.remainingLessonCount || 0} remaining)</summary><p>This is a staged teaching-quality review. Language-example review and runtime execution are tracked separately.</p><p><strong>${this.escapeHtml(exampleReviewStatus)}</strong></p><section><h4>Deep-reviewed lessons</h4><ul class="coverage-depth-list">${reviewedDepthRows || '<li>No lessons have completed the depth review yet.</li>'}</ul></section><section><h4>Lessons still needing the depth review</h4><ul class="coverage-depth-list">${remainingDepthRows || '<li>All required instructional lessons have a depth-review record.</li>'}</ul></section></details>`;
       const mapMarkup = `<details class="coverage-detail coverage-requirement-map"><summary>Required outcome, term, practice, checkpoint, and capstone map (${coverage.outcomes.length} outcomes · ${coverage.keyTerms.length} terms · ${coverage.checkpoints.length} project checkpoints)</summary><section><h4>Required outcomes</h4>${requirementRows || '<p class="coverage-gap">No outcome-to-lesson map is recorded.</p>'}</section><section><h4>Key terms and lesson links</h4>${termRows || '<p class="coverage-gap">No language-specific glossary terms link to lessons.</p>'}</section><section><h4>Project progression</h4>${checkpointRows || '<p class="coverage-gap">No progressive project checkpoints are mapped.</p>'}<p><strong>Final capstone:</strong> ${coverage.capstone ? openLessonButton(coverage.capstone.lessonId, coverage.capstone.title) : "Missing"}</p></section>${contentGaps.length ? `<section class="coverage-gap-list"><h4>Remaining curriculum gaps</h4><ul>${contentGaps.map((gap) => `<li>${this.escapeHtml(gap)}</li>`).join("")}</ul></section>` : '<p class="coverage-map-complete">All required curriculum outcomes, lesson practices, checkpoints, glossary links, and a final capstone are mapped.</p>'}</details>`;
 
       const lessonRows = lessons.map((lesson, lessonIndex) => {
@@ -2089,6 +2098,7 @@ class PolyglotApp {
       return `<details class="coverage-course" ${detailsOpen}>
         <summary><strong>${this.escapeHtml(course.icon || "")} ${this.escapeHtml(course.name)}</strong><span>${outcomes} outcomes | ${lessonsWithOutcomes.length} lessons | ${mappedSkills}/${skills.length} Practice skills mapped | Capstone: ${projectState}</span></summary>
         <div class="coverage-course-body">
+          ${depthReviewMarkup}
           ${mapMarkup}
           <div class="coverage-metrics"><div><span>Named outcomes</span><strong>${outcomes}</strong><small>Recorded on ${lessonsWithOutcomes.length} lessons</small></div><div><span>Outcomes with guided checks</span><strong>${mappedOutcomes}/${outcomes}</strong><small>Checks are attached at lesson level</small></div><div><span>Practice skills mapped</span><strong>${mappedSkills}/${skills.length}</strong><small>Each link opens its matched exercise</small></div></div>
           <div class="coverage-audit-flags"><span>${reviewCandidates} non-review lesson${reviewCandidates === 1 ? "" : "s"} need a named-outcome/check mapping review</span><span>${outcomesWithoutChecks} named outcome${outcomesWithoutChecks === 1 ? "" : "s"} have no guided code check</span></div>
@@ -3337,6 +3347,13 @@ class PolyglotApp {
         this.appendTerminalLine("error", `Task ${index + 1} is not met yet.`);
       }
     });
+    const requiredBehaviorCount = lesson.runnerMode === "native" && Array.isArray(lesson.behavioralTests) ? lesson.behavioralTests.length : 0;
+    const behaviorChecksPassed = requiredBehaviorCount === 0 || (
+      Array.isArray(runResult?.behaviorResults) &&
+      runResult.behaviorResults.length === requiredBehaviorCount &&
+      runResult.behaviorResults.every((result) => result.passed)
+    );
+    const practicePassed = allPassed && behaviorChecksPassed;
     if (independentChallenge) {
       const attemptedAt = new Date().toISOString();
       const currentRecord = this.getIndependentChallengeRecord(lesson.id);
@@ -3346,7 +3363,7 @@ class PolyglotApp {
       attemptHistory.push({
         attempt: attemptNumber,
         attemptedAt,
-        passed: allPassed,
+        passed: practicePassed,
         passedTaskCount: passedTaskIds.length,
         taskCount: lesson.tasks.length,
         codeFingerprint,
@@ -3354,29 +3371,31 @@ class PolyglotApp {
       });
       this.saveIndependentChallengeRecord(lesson.id, {
         attempts: attemptNumber,
-        passed: allPassed,
-        lastAttemptPassed: allPassed,
-        reflection: allPassed ? currentRecord.reflection || "" : "",
+        passed: practicePassed,
+        lastAttemptPassed: practicePassed,
+        reflection: practicePassed ? currentRecord.reflection || "" : "",
         passedTaskIds,
         taskCount: lesson.tasks.length,
         codeFingerprint,
         lastAttemptAt: attemptedAt,
-        lastPassedAt: allPassed ? attemptedAt : currentRecord.lastPassedAt || null,
+        lastPassedAt: practicePassed ? attemptedAt : currentRecord.lastPassedAt || null,
         attemptHistory: attemptHistory.slice(-20)
       });
-      this.appendTerminalLine(allPassed ? "success" : "system", allPassed
+      this.appendTerminalLine(practicePassed ? "success" : "system", practicePassed
         ? "Independent challenge passed. This attempt is recorded separately from guided course progress."
         : "Attempt recorded. Review the checks, write a debugging reflection, then revise and run again.");
       this.renderIndependentChallengeSession(lesson);
     } else {
       this.setPassedTasks(lesson.id, passedTaskIds);
       this.recordCodingEvidence(lesson, code, passedTaskIds, allPassed, runResult);
-      if (allPassed) {
+      if (practicePassed) {
         this.completeLesson(lesson);
         this.appendTerminalLine("success", "All tasks and required behavior checks passed.");
+      } else if (allPassed && !behaviorChecksPassed) {
+        this.appendTerminalLine("system", "The guided code checks passed, but one or more required runtime behavior checks still need work.");
       }
     }
-    if (!allPassed) this.playSound("task_fail");
+    if (!practicePassed) this.playSound("task_fail");
     this.domTerminalBody.scrollTop = this.domTerminalBody.scrollHeight;
   }
 

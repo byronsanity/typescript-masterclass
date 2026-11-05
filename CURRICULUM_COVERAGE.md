@@ -9,6 +9,7 @@ This snapshot is derived from the registered lesson and glossary data by `curric
 - **Project checkpoints** are inserted after each pair of instructional lessons before the final capstone. Each links to the two preceding lessons, includes project acceptance criteria, and points forward to the capstone. Its editor can continue from the prior checkpoint's saved code.
 - **Key terms** counts distinct track glossary terms linked to at least one required lesson. It is a useful course vocabulary map, not an exhaustive dictionary.
 - **Coverage audit** verifies that each required lesson has a named outcome, starter/example, and coding practice; each checkpoint has two lesson links and acceptance criteria; required outcome domains are mapped; terms link to lessons; and a capstone is present as the last required lesson. It does not compile every example in every possible toolchain.
+- **Deep review** is a separate, staged teaching-quality audit. It checks for a mental model, language behavior, usefulness and trade-offs, a traced example, boundary or failure cases, applied practice, and course connections. Runtime/example verification is tracked separately from this content review.
 
 ## Track-by-track map
 
@@ -43,10 +44,34 @@ This snapshot is derived from the registered lesson and glossary data by `curric
 | F# | 12 | 12 | 5 | 28 | External tools; learner-reported | Capstone: process data with explicit results | Pass |
 | Objective-C | 12 | 12 | 5 | 27 | External tools; learner-reported | Capstone: design a safe data library | Pass |
 
+## Lesson-depth review status
+
+As of 2026-11-05, two deeper-review batches cover 112 of 697 authored instructional lessons across the 28 registered tracks. This is a partial quality pass; it does not mean that a whole track or every language feature is complete.
+
+Each deep-reviewed lesson adds a layered mental model, language-specific evaluation or data behavior, use cases and trade-offs, an input-to-output walkthrough, misconceptions and boundary risks, hands-on practice requirements with hints and checks, and links to prerequisite or later ideas. These sections appear inside the lesson, and the course coverage panel lists reviewed and remaining lesson IDs per track.
+
+| Track group | Lessons in scope | Deep-reviewed | Awaiting depth review |
+|---|---:|---:|---:|
+| Original ten tracks with a first-program foundation lesson | 443 | 10 | 433 |
+| Ruby and C: first three beginner lessons each | 62 | 6 | 56 |
+| 16 added tracks: first three beginner and first three intermediate lessons each | 192 | 96 | 96 |
+| **Total** | **697** | **112** | **585** |
+
+The reviewed lesson IDs are:
+
+- TypeScript `typescript-path-first-code`; Python `python-path-first-code`; SQL `sql-path-first-query`; Rust `rust-path-first-code`; Go `go-path-first-code`; JavaScript `javascript-path-first-code`.
+- Java `java-path-first-program`; PHP `php-path-first-program`; C++ `cpp-path-first-program`; C# `csharp-path-first-program`.
+- Ruby `ruby-topic-beginner-01` through `ruby-topic-beginner-03`; C `c-topic-beginner-01` through `c-topic-beginner-03`.
+- HTML, CSS, Bash, PowerShell, Kotlin, Swift, Dart, Scala, R, MATLAB, Lua, Perl, Haskell, Elixir, F#, and Objective-C: the three lessons with IDs `<track>-beginner-1` through `<track>-beginner-3`, plus `<track>-intermediate-1` through `<track>-intermediate-3`.
+
+Each registered lesson carries a `depthReview` state. The per-track `coverageMap.depthReview.reviewedLessons` lists completed IDs and batches, while `remainingLessonIds` lists authored teaching lessons still needing the depth pass. Stage quizzes and generated project checkpoints are excluded from this lesson-depth denominator. A separate `exampleReview` field records the language reviewer status and verification method (`runtime-executed` or `walkthrough-reviewed`); reviewer inspection does not imply that code ran. Of the 112 depth-reviewed lessons, 99 examples have completed language-example review: five were runtime-executed (four PowerShell examples in Windows PowerShell 5.1, including the missing-file handling example, and the JavaScript `const` behavior in Node 24.21.0) and 94 were walkthrough-reviewed. Example review is pending for 13 lessons from the first batch. The added tracks remain walkthrough-only in the course runner.
+
+“Runtime-executed” means a language reviewer ran the example in a separate runtime; it does not mean this course app's runner executed that example. Walkthrough-reviewed examples were checked without execution.
+
 ## Required completion evidence
 
 A track reaches 100% only when every required lesson is marked complete, every lesson's coding task evidence matches the learner's current code, configured runtime tests pass, every generated checkpoint is complete, the capstone coding evidence is current, and the capstone self-review is complete. The self-review requires at least 10/12 points, nonzero correctness and testing ratings, and written design-decision, failure, and next-step notes. A course with missing curriculum mappings also stays below 100% until the mapping is repaired.
 
 For the 16 walkthrough tracks, the external verification record is explicitly learner-reported. It proves that the learner recorded a check against the listed acceptance criteria; it is not proof that this app executed the program. The 12 tracks with local runner support still depend on toolchain availability and the configured checks described in the README.
 
-The current audit found no missing required lesson outcomes, coding practice links, outcome domains, checkpoint links, glossary lesson links, or final capstones in the 28 registered tracks. This is a structural coverage result, not a claim that every possible term or edge case is covered or that every example has been compiled by every language version.
+The structural coverage audit found no missing required lesson outcomes, coding practice links, outcome domains, checkpoint links, glossary lesson links, or final capstones in the 28 registered tracks. The depth-review batch remains partial as listed above. Neither result claims that every possible term or edge case is covered, that every example has been compiled by every language version, or that any course guarantees professional mastery.

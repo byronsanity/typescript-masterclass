@@ -348,11 +348,33 @@
     }));
     const missingLessons = entries.filter(({ lesson }) => !lesson.learningTopics?.length || !lesson.tasks?.length).map(({ lesson }) => ({ id:lesson.id, title:lesson.title, reason:!lesson.learningTopics?.length ? "Missing named outcome" : "Missing coding practice" }));
     const missingDomains = domains.filter((domain) => !domain.mapped).map((domain) => domain.name);
+    const depthEntries = entries.filter(({ lesson }) => !lesson.assessmentOnly && !lesson.projectCheckpoint);
+    const depthReviewed = depthEntries.filter(({ lesson }) => lesson.depthReview?.status === "deep-reviewed");
+    const exampleReview = (lesson) => {
+      const review = lesson.exampleReview ?? lesson.depthReview?.exampleReview;
+      return typeof review === "string" ? {status:review} : (review || {});
+    };
+    const exampleReviewed = depthReviewed.filter(({ lesson }) => ["reviewed","verified"].includes(exampleReview(lesson).status));
+    const runtimeExecutedExamples = exampleReviewed.filter(({ lesson }) => exampleReview(lesson).verification === "runtime-executed");
+    const walkthroughReviewedExamples = exampleReviewed.filter(({ lesson }) => exampleReview(lesson).verification === "walkthrough-reviewed");
+    const exampleNeedsFollowup = depthReviewed.filter(({ lesson }) => !["reviewed","verified"].includes(exampleReview(lesson).status));
+    const depthRemaining = depthEntries.filter(({ lesson }) => lesson.depthReview?.status !== "deep-reviewed");
     return {
       languageId:course.id, languageName:course.name,
       lessonCount:entries.filter(({ lesson }) => !lesson.projectCheckpoint).length,
       practiceLessonCount:entries.filter(({ lesson }) => !lesson.projectCheckpoint && lesson.tasks?.length).length,
       checkpointCount:checkpoints.length,
+      depthReview:{
+        requiredLessonCount:depthEntries.length,
+        reviewedLessonCount:depthReviewed.length,
+        remainingLessonCount:depthRemaining.length,
+        reviewedLessons:depthReviewed.map(({ lesson }) => ({ id:lesson.id, title:lesson.title, batch:lesson.depthReview.batch || "unspecified" })),
+        remainingLessonIds:depthRemaining.map(({ lesson }) => lesson.id),
+        exampleReviewedCount:exampleReviewed.length,
+        runtimeExecutedExampleCount:runtimeExecutedExamples.length,
+        walkthroughReviewedExampleCount:walkthroughReviewedExamples.length,
+        exampleReviewFollowupIds:exampleNeedsFollowup.map(({ lesson }) => lesson.id)
+      },
       capstone:capstone ? { lessonId:capstone.id, title:capstone.title, taskIds:(capstone.tasks || []).map((task) => task.id) } : null,
       outcomes:outcomeMap,
       keyTerms:[...keyTerms.values()],

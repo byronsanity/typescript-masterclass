@@ -241,12 +241,18 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-weight: 800;
   font-size: 16px;
+  font-family: inherit;
   cursor: pointer;
   color: var(--text-primary);
   text-decoration: none;
+  text-align: left;
 }
+.cc-logo:focus-visible { outline: 3px solid var(--accent-cyan); outline-offset: 4px; border-radius: 3px; }
 
 .cc-badge {
   background: linear-gradient(135deg, #38bdf8, #818cf8);
@@ -583,6 +589,18 @@ body {
 }
 .lesson-retention-heading-row h2 { margin: 0; color: var(--text-primary); font-size: 15px; }
 .lesson-retention-heading-row p { margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.lesson-study-guide {
+  padding: 9px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-pane-editor);
+  color: var(--text-secondary);
+}
+.lesson-study-guide > summary { color: var(--text-primary); font-size: 11px; font-weight: 800; cursor: pointer; }
+.lesson-study-guide[open] > summary { margin-bottom: 7px; }
+.lesson-study-guide ol { margin: 0; padding-left: 19px; font-size: 11px; line-height: 1.55; }
+.lesson-study-guide li + li { margin-top: 5px; }
+.lesson-study-guide strong { color: var(--text-primary); }
 .lesson-retention-track-coverage { margin: 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
 .lesson-retention-track-coverage strong { color: var(--text-primary); }
 .lesson-retention-readiness {

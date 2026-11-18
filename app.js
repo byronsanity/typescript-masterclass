@@ -1365,6 +1365,15 @@ class PolyglotApp {
 
     this.domLessonRetention.hidden = false;
     this.domLessonRetention.innerHTML = `<div class="lesson-retention-heading-row"><div><h2 id="lesson-retention-heading">Recall before explanation · ${this.escapeHtml(this.courses[this.currentCourseId]?.name || this.currentCourseId)}</h2><p>Try to retrieve the idea in this language first. Your answer is saved privately and is self-rated, never automatically graded.</p></div><span class="lesson-retention-readiness ${readinessClass}">${this.escapeHtml(readinessLabel)}</span></div>
+      <details class="lesson-study-guide">
+        <summary>A four-step routine for learning this lesson</summary>
+        <ol>
+          <li><strong>Recall:</strong> Try the prompt before opening the explanation. A partial answer helps you find what to focus on.</li>
+          <li><strong>Trace:</strong> If the explanation has an example, follow it step by step and predict how a value or decision changes. If not, note what you still need explained.</li>
+          <li><strong>Apply:</strong> Use the linked practice or starter when available, and check a typical case and a boundary case. If a check fails, inspect the first mismatch and use one hint. For walkthrough-only tracks, use the setup guide and acceptance list; if no practice is linked, open a related lesson in the course path.</li>
+          <li><strong>Teach back and revisit:</strong> Explain why your solution works in the Learning Notebook, then use Review later to retrieve the idea again.</li>
+        </ol>
+      </details>
       ${trackCoverageMarkup}
       ${transferGapMarkup}
       <div class="lesson-retention-evidence" aria-label="Separate lesson learning evidence">

@@ -144,6 +144,93 @@ function normalizeSqlBindings(value) {
   return bindings;
 }
 
+// Keep SQL text intact while separating statements, comments, literals, and bindings.
+function scanSql(sql) {
+  const source = String(sql ?? "");
+  const statements = [];
+  let statementStart = 0;
+  let withoutComments = "";
+  let code = "";
+  let parameters = new Set();
+  let state = "normal";
+  const append = (raw, visible = raw) => {
+    withoutComments += raw;
+    code += visible;
+  };
+  const finishStatement = (end) => {
+    const statement = source.slice(statementStart, end).trim();
+    if (code.trim()) statements.push({ sql: statement, withoutComments: withoutComments.trim(), code: code.trim(), parameters });
+    statementStart = end + 1;
+    withoutComments = "";
+    code = "";
+    parameters = new Set();
+  };
+
+  for (let index = 0; index < source.length;) {
+    const character = source[index];
+    const next = source[index + 1];
+    if (state === "normal") {
+      if (character === "-" && next === "-") {
+        append("  ");
+        index += 2;
+        state = "line-comment";
+      } else if (character === "/" && next === "*") {
+        append("  ");
+        index += 2;
+        state = "block-comment";
+      } else if (character === ";") {
+        finishStatement(index);
+        index += 1;
+      } else {
+        append(character, ["'", '"', "`", "["].includes(character) ? " " : character);
+        if (character === "'") state = "single-quote";
+        else if (character === '"') state = "double-quote";
+        else if (character === "`") state = "backtick-quote";
+        else if (character === "[") state = "bracket-quote";
+        else if ([":", "@", "$"].includes(character) && /[A-Za-z_]/.test(next || "")) {
+          let end = index + 2;
+          while (/[A-Za-z0-9_]/.test(source[end] || "")) end += 1;
+          parameters.add(source.slice(index, end));
+        }
+        index += 1;
+      }
+    } else if (state === "line-comment") {
+      if (character === "\n" || character === "\r") {
+        append(character);
+        state = "normal";
+      } else append(" ");
+      index += 1;
+    } else if (state === "block-comment") {
+      if (character === "*" && next === "/") {
+        append("  ");
+        index += 2;
+        state = "normal";
+      } else {
+        const visible = character === "\n" || character === "\r" ? character : " ";
+        append(visible);
+        index += 1;
+      }
+    } else {
+      const closing = state === "single-quote" ? "'"
+        : state === "double-quote" ? '"'
+          : state === "backtick-quote" ? "`" : "]";
+      append(character, " ");
+      if (character === closing) {
+        if (state !== "bracket-quote" && next === closing) {
+          append(next, " ");
+          index += 2;
+          continue;
+        }
+        state = "normal";
+      }
+      index += 1;
+    }
+  }
+  const statement = source.slice(statementStart).trim();
+  if (code.trim()) statements.push({ sql: statement, withoutComments: withoutComments.trim(), code: code.trim(), parameters });
+  return statements;
+}
+
 async function runSql(code, harness = "", prefix = "", suppliedBindings) {
   let DatabaseSync;
   try { ({ DatabaseSync } = require("node:sqlite")); }
@@ -152,10 +239,14 @@ async function runSql(code, harness = "", prefix = "", suppliedBindings) {
   try {
     const bindings = normalizeSqlBindings(suppliedBindings);
     const codeWithHarness = [prefix, code, harness].filter(Boolean).join("\n");
-    const codeWithoutComments = codeWithHarness.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    const statements = scanSql(codeWithHarness);
     db = new DatabaseSync(":memory:");
     db.exec("PRAGMA foreign_keys = ON;");
-    const creates = name => new RegExp(`\\bCREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${name}\\b`, "i").test(codeWithoutComments);
+    const creates = name => {
+      const tableName = `(?:"${name}"|'${name}'|\\x60${name}\\x60|\\[${name}\\]|${name})`;
+      const pattern = new RegExp(`^\\s*CREATE\\s+(?:(?:TEMP|TEMPORARY)\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${tableName}(?=\\s|\\(|;|$)`, "i");
+      return statements.some(statement => pattern.test(statement.withoutComments));
+    };
     if (!creates("learners")) {
       db.exec("CREATE TABLE learners (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL, gpa REAL NOT NULL);");
       db.exec("INSERT INTO learners (name, city, gpa) VALUES ('Ada Lovelace', 'London', 3.9), ('Grace Hopper', 'New York', 4.0), ('Alan Turing', 'Manchester', 3.7);");
@@ -184,28 +275,27 @@ async function runSql(code, harness = "", prefix = "", suppliedBindings) {
       db.exec("CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT, department TEXT, salary REAL, manager_id INTEGER);");
       db.exec("INSERT INTO employees VALUES (1, 'Ada', 'Engineering', 120000, NULL), (2, 'Grace', 'Engineering', 110000, 1), (3, 'Alan', 'Research', 105000, NULL), (4, 'Katherine', 'Research', 98000, 3);");
     }
-    const trimmed = codeWithoutComments.trim();
-    if (!trimmed) return { ok: false, stdout: "", stderr: "Write a SQL statement first.", exitCode: 1 };
-    const statements = trimmed.split(/;\s*/).map(statement => statement.trim()).filter(Boolean);
+    if (!statements.length) return { ok: false, stdout: "", stderr: "Write a SQL statement first.", exitCode: 1 };
     let lastRows = [];
     let returnedRows = false;
-    const bindingsFor = statement => {
+    const bindingsFor = parameters => {
       const matched = {};
       Object.entries(bindings).forEach(([name, value]) => {
-        const placeholder = statement.match(new RegExp(`([:@$])${name}(?![A-Za-z0-9_])`));
-        if (placeholder) matched[`${placeholder[1]}${name}`] = value;
+        parameters.forEach(parameter => {
+          if (parameter.slice(1) === name) matched[parameter] = value;
+        });
       });
       return matched;
     };
     statements.forEach(statement => {
-      const statementBindings = bindingsFor(statement);
-      if (/^(?:SELECT|WITH|PRAGMA|EXPLAIN)\b/i.test(statement) || /\bRETURNING\b/i.test(statement)) {
-        const prepared = db.prepare(statement);
+      const statementBindings = bindingsFor(statement.parameters);
+      if (/^(?:SELECT|WITH|PRAGMA|EXPLAIN)\b/i.test(statement.code) || /\bRETURNING\b/i.test(statement.code)) {
+        const prepared = db.prepare(statement.sql);
         lastRows = Object.keys(statementBindings).length ? prepared.all(statementBindings) : prepared.all();
         returnedRows = true;
       } else {
-        if (Object.keys(statementBindings).length) db.prepare(statement).run(statementBindings);
-        else db.exec(statement);
+        if (Object.keys(statementBindings).length) db.prepare(statement.sql).run(statementBindings);
+        else db.exec(statement.sql);
         returnedRows = false;
       }
     });

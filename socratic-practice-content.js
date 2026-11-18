@@ -105,6 +105,241 @@ SOCRATIC_PRACTICE.push(
   { id:"cs-review-linq",course:"csharp",level:"Mastery",type:"design",topic:"Deferred execution",lessonQuery:"Use LINQ with deferred execution in mind",title:"Choose a query snapshot",prompt:"A query will be used after the source list is modified, but the result must reflect the original state. What should the code do?",code:"var selected = users.Where(user => user.IsActive);",choices:["Keep the deferred query and enumerate after the change.","Materialize the query with `ToList()` before modifying the source.","Call `Where` a second time after the change.","Convert the query to `IEnumerable<User>`; that forces execution."],answer:1,whyWrong:["Deferred enumeration may observe the changed source.",null,"A second deferred query still observes the changed source.","The interface type does not cause materialization."],hints:["A deferred query is evaluated when enumerated.","The desired result is a snapshot from before the mutation.","Materialize at that point with `ToList()`, considering the extra memory."],explanation:"`ToList()` forces enumeration immediately and stores a snapshot. `IEnumerable<T>` alone does not force execution.",skillId:"csharp:deferred-execution",skillName:"Deferred execution"}
 );
 
+/* Paper-first loop traces with complete runnable versions for comparison. */
+const FOUNDATION_TRACE_CASES = [
+  {
+    course: "javascript", version: "JavaScript ES2015+ in Node.js 22.13+", filename: "main.js",
+    predictionCode: "let total = 0;\nfor (let i = 1; i < 4; i += 1) total += i;\nconsole.log(total);",
+    bugCode: "const values = [2, 3, 4];\nlet total = 0;\nfor (const value of values) {\n  total = value;\n}\nconsole.log(total);"
+  },
+  {
+    course: "typescript", version: "TypeScript 5.x or later", filename: "main.ts",
+    predictionCode: "let total: number = 0;\nfor (let i: number = 1; i < 4; i += 1) total += i;\nconsole.log(total);",
+    bugCode: "const values: number[] = [2, 3, 4];\nlet total: number = 0;\nfor (const value of values) {\n  total = value;\n}\nconsole.log(total);"
+  },
+  {
+    course: "python", version: "Python 3.8+", filename: "main.py",
+    predictionCode: "total = 0\nfor i in range(1, 4):\n    total += i\nprint(total)",
+    bugCode: "values = [2, 3, 4]\ntotal = 0\nfor value in values:\n    total = value\nprint(total)"
+  },
+  {
+    course: "go", version: "Go 1.0+", filename: "main.go",
+    predictionCode: "package main\nimport \"fmt\"\nfunc main() {\n    total := 0\n    for i := 1; i < 4; i++ { total += i }\n    fmt.Println(total)\n}",
+    bugCode: "package main\nimport \"fmt\"\nfunc main() {\n    values := []int{2, 3, 4}\n    total := 0\n    for _, value := range values { total = value }\n    fmt.Println(total)\n}"
+  },
+  {
+    course: "java", version: "Java 8+", filename: "Main.java",
+    predictionCode: "public class Main {\n    public static void main(String[] args) {\n        int total = 0;\n        for (int i = 1; i < 4; i++) total += i;\n        System.out.println(total);\n    }\n}",
+    bugCode: "public class Main {\n    public static void main(String[] args) {\n        int[] values = {2, 3, 4};\n        int total = 0;\n        for (int value : values) total = value;\n        System.out.println(total);\n    }\n}"
+  },
+  {
+    course: "php", version: "PHP 7.0+", filename: "main.php",
+    predictionCode: "<?php\n$total = 0;\nfor ($i = 1; $i < 4; $i++) $total += $i;\necho $total;",
+    bugCode: "<?php\n$values = [2, 3, 4];\n$total = 0;\nforeach ($values as $value) {\n    $total = $value;\n}\necho $total;"
+  },
+  {
+    course: "cpp", version: "C++11+", filename: "main.cpp",
+    predictionCode: "#include <iostream>\nint main() {\n    int total = 0;\n    for (int i = 1; i < 4; ++i) total += i;\n    std::cout << total << '\\n';\n}",
+    bugCode: "#include <iostream>\n#include <vector>\nint main() {\n    std::vector<int> values{2, 3, 4};\n    int total = 0;\n    for (int value : values) total = value;\n    std::cout << total << '\\n';\n}"
+  },
+  {
+    course: "csharp", version: "C# 6+", filename: "Program.cs",
+    predictionCode: "using System;\nclass Program {\n    static void Main() {\n        int total = 0;\n        for (int i = 1; i < 4; i++) total += i;\n        Console.WriteLine(total);\n    }\n}",
+    bugCode: "using System;\nclass Program {\n    static void Main() {\n        int[] values = {2, 3, 4};\n        int total = 0;\n        foreach (int value in values) total = value;\n        Console.WriteLine(total);\n    }\n}"
+  },
+  {
+    course: "rust", version: "Rust 1.53+", filename: "main.rs",
+    predictionCode: "fn main() {\n    let mut total = 0;\n    for i in 1..4 { total += i; }\n    println!(\"{}\", total);\n}",
+    bugCode: "fn main() {\n    let values = [2, 3, 4];\n    let mut total = 0;\n    for &value in values.iter() { total = value; }\n    println!(\"{}\", total);\n}"
+  },
+  {
+    course: "sql", version: "SQLite 3.8.3+", filename: "query.sql",
+    predictionCode: "WITH learners(name, score) AS (\n    VALUES ('Ana', 59), ('Ben', 60), ('Cy', 61)\n)\nSELECT name\nFROM learners\nWHERE score >= 60\nORDER BY score;",
+    expectedJson: [{ name: "Ben" }, { name: "Cy" }],
+    predictionChoices: ["Ana, Ben, and Cy", "Ben and Cy", "Ben only", "No rows"],
+    predictionWhyWrong: ["59 is below 60 and is filtered out.", null, "The inclusive boundary keeps Ben at 60 as well as Cy at 61.", "Both Ben and Cy satisfy the inclusive condition."],
+    predictionExplanation: "The predicate keeps scores greater than or equal to 60. Ana's 59 is excluded; Ben's 60 and Cy's 61 remain.",
+    bugCode: "WITH scores(score) AS (VALUES (2), (3), (4))\nSELECT MAX(score) AS total\nFROM scores;"
+  }
+];
+
+FOUNDATION_TRACE_CASES.forEach((item) => {
+  SOCRATIC_PRACTICE.push({
+    id: item.course + "-foundation-loop-prediction",
+    course: item.course,
+    level: "Beginner",
+    type: "prediction",
+    topic: "Loop boundaries and execution state",
+    skillId: item.course + ":foundation-loop-tracing",
+    skillName: "Loop boundaries and execution state",
+    lessonQuery: item.course === "sql" ? "Break a goal into a traceable algorithm" : "Trace a loop with a counter invariant",
+    title: "Predict the output before running",
+    prompt: item.version + ". Without executing, trace each pass and predict the output. For a loop, name the values used and explain why the last condition stops.",
+    code: item.predictionCode,
+    choices: item.predictionChoices || ["6", "3", "10", "The loop never terminates."],
+    answer: item.predictionChoices ? 1 : 0,
+    whyWrong: item.predictionWhyWrong || [
+      null,
+      "The number of passes is three, but the sum is 1 + 2 + 3 = 6.",
+      "The condition stops before i reaches 4, so 4 is not added.",
+      "The update increases i until the condition becomes false."
+    ],
+    hints: item.course === "sql" ? [
+      "Check the predicate separately for each row.",
+      "The operator >= includes a value equal to 60.",
+      "Ana is below the cutoff; Ben and Cy meet it."
+    ] : [
+      "Start with total = 0 and i = 1.",
+      "The body runs only while i < 4.",
+      "Add 1, then 2, then 3. At i = 4 the condition is false."
+    ],
+    explanation: item.predictionExplanation || "The loop runs with i equal to 1, 2, and 3. It adds 1 + 2 + 3, then stops when i becomes 4 because 4 < 4 is false.",
+    filename: item.filename,
+    runCode: item.predictionCode,
+    ...(item.expectedJson ? { expectedJson: item.expectedJson } : { expectedOutput: "6" })
+  });
+
+  const sqlBug = item.course === "sql";
+  SOCRATIC_PRACTICE.push({
+    id: item.course + "-foundation-debug-accumulator",
+    course: item.course,
+    level: "Beginner",
+    type: "debugging",
+    topic: "Assignment and accumulation",
+    skillId: item.course + ":foundation-accumulator-bug",
+    skillName: "Assignment and accumulation",
+    lessonQuery: sqlBug ? "Break a goal into a traceable algorithm" : "Trace a loop with a counter invariant",
+    title: "Find why the total is wrong",
+    prompt: item.version + ". This syntactically valid example is intended to total 2, 3, and 4, giving 9. Trace the state after each value and explain the repair before choosing.",
+    code: item.bugCode,
+    choices: sqlBug ? [
+      "MAX returns only the largest row; use SUM(score) to total all rows.",
+      "A VALUES list can contain only one row.",
+      "SQL cannot compute totals across rows.",
+      "The result needs ORDER BY before MAX can work."
+    ] : [
+      "The assignment replaces total on every pass, so the final result is 4; use += to accumulate and get 9.",
+      "The loop skips the final value; start at index 1.",
+      "The values are text and must be parsed before addition.",
+      "The total should be printed inside the loop instead."
+    ],
+    answer: 0,
+    whyWrong: sqlBug ? [
+      null,
+      "SQLite accepts multiple rows in this VALUES clause.",
+      "SUM and other aggregate functions compute across rows.",
+      "MAX computes the largest value without ORDER BY."
+    ] : [
+      null,
+      "The loop visits all three values; the state update is the problem.",
+      "The values are numeric in every listed language.",
+      "Printing does not change the computation; it would only display intermediate values."
+    ],
+    hints: sqlBug ? [
+      "The query runs, but its aggregate does not match the word total.",
+      "MAX selects one largest value; a total adds every value.",
+      "Replace MAX(score) with SUM(score)."
+    ] : [
+      "Write total after processing 2, then 3, then 4.",
+      "The current code uses assignment, so each value replaces the previous total.",
+      "Use an accumulating update such as total += value."
+    ],
+    explanation: sqlBug
+      ? "MAX(score) returns the largest row, 4. The requested total is 2 + 3 + 4 = 9, so use SUM(score)."
+      : "The loop visits every value, but total = value overwrites prior state. After the last pass total is 4. Use total += value to preserve and add earlier values, producing 9.",
+    filename: item.filename,
+    runCode: item.bugCode,
+    ...(item.expectedJson ? { expectedJson: [{ total: 9 }] } : { expectedOutput: "9" })
+  });
+
+  SOCRATIC_PRACTICE.push({
+    id: item.course + "-foundation-algorithm-decomposition",
+    course: item.course,
+    level: "Beginner",
+    type: "design",
+    responseMode: "free-response",
+    topic: "Algorithm decomposition and edge cases",
+    skillId: item.course + ":foundation-algorithm-decomposition",
+    skillName: "Algorithm decomposition",
+    lessonQuery: "Break a goal into a traceable algorithm",
+    title: "Plan before you write syntax",
+    prompt: "Work on paper before coding or asking for a generated solution. Given integer scores and a cutoff, plan a function that returns how many scores meet or exceed the cutoff. Draw the input/output shape, make a trace table for empty input and [59, 60, 73] at cutoff 60, write language-neutral pseudocode, and state the loop invariant and termination condition.",
+    hints: [
+      "Name the input collection, cutoff, and the one value the function returns.",
+      "Include empty input and a value exactly at the cutoff in your trace table.",
+      "Before each item, count how many passing scores have already been processed; move forward by one item per pass."
+    ],
+    modelAnswer: "Input: a list of integer scores and a cutoff. Output: one count. Edge trace: [] at cutoff 60 returns 0; [59, 60, 73] returns 2 because the boundary is inclusive. Pseudocode (not target-language syntax): count <- 0; FOR EACH score IN scores, if score >= cutoff then count <- count + 1; RETURN count. Invariant: before each item, count equals the number of passing scores in the processed prefix. Progress: one item is consumed per pass, so the finite list is exhausted. No language syntax is needed until this behavior is clear.",
+    explanation: "A trace table makes the inclusive boundary and empty-input behavior explicit. Pseudocode separates the algorithm from a language's punctuation. The invariant explains what the count means, and consuming one item per pass explains termination."
+  });
+});
+
+SOCRATIC_PRACTICE.push(
+  {
+    id: "js-foundation-predict-coercion",
+    course: "javascript",
+    level: "Beginner",
+    type: "prediction",
+    topic: "Coercion and equality",
+    skillId: "javascript:foundation-coercion-equality",
+    skillName: "Coercion and equality",
+    lessonQuery: "Name the parts of a function and its punctuation",
+    title: "Trace plus, loose equality, and strict equality",
+    prompt: "JavaScript ES2015+ in Node.js 22.13+. Predict the exact output before running. Explain what the string operand does to +, ==, and ===.",
+    code: "const value = \"5\";\nconsole.log(value + 1, value == 5, value === 5);",
+    choices: ["51 true false", "6 true true", "51 false false", "A TypeError"],
+    answer: 0,
+    whyWrong: [null, "A string operand makes + concatenate; loose and strict equality have different conversion rules.", "Loose == coerces these operands, so it is true.", "JavaScript permits string-number concatenation and comparisons here."],
+    hints: ["Evaluate value + 1 separately from both comparisons.", "A string operand makes + concatenate in this example.", "Loose equality coerces; strict equality does not."],
+    explanation: "The + expression becomes the string \"51\". Loose equality converts \"5\" to number 5 and is true; strict equality sees different types and is false. Node prints 51 true false.",
+    filename: "main.js",
+    runCode: "const value = \"5\";\nconsole.log(value + 1, value == 5, value === 5);",
+    expectedOutput: "51 true false"
+  },
+  {
+    id: "py-foundation-predict-shadowing",
+    course: "python",
+    level: "Beginner",
+    type: "prediction",
+    topic: "Function scope and shadowing",
+    skillId: "python:foundation-scope-shadowing",
+    skillName: "Function scope and shadowing",
+    lessonQuery: "Trace variables, calls, and references",
+    title: "Trace a local name and the outer name",
+    prompt: "Python 3.8+. Predict both lines of output. Write which binding each print reads and whether the function changes the outer score.",
+    code: "score = 3\ndef report():\n    score = 7\n    print(score)\nreport()\nprint(score)",
+    choices: ["7, then 3", "7, then 7", "3, then 3", "The function cannot assign score."],
+    answer: 0,
+    whyWrong: [null, "The assignment creates a local binding in report; it does not rebind the module-level name.", "Inside report, the local score is 7.", "A local assignment is valid Python; it has local scope here."],
+    hints: ["Find the indented block that contains score = 7.", "Python treats that assignment as a local binding in report.", "The final print runs at module scope and reads the original score."],
+    explanation: "The function prints its local score, 7. It does not assign to the module-level name, which remains 3 and is printed afterward.",
+    filename: "main.py",
+    runCode: "score = 3\ndef report():\n    score = 7\n    print(score)\nreport()\nprint(score)",
+    expectedOutput: "7\n3"
+  },
+  {
+    id: "ts-foundation-predict-shadowing",
+    course: "typescript",
+    level: "Beginner",
+    type: "prediction",
+    topic: "Block scope and shadowing",
+    skillId: "typescript:foundation-scope-shadowing",
+    skillName: "Block scope and shadowing",
+    lessonQuery: "Trace variables, calls, and references",
+    title: "Trace a shadowed block binding",
+    prompt: "TypeScript 5.x or later. Predict both lines before running. Explain why the inner score does not replace the outer binding.",
+    code: "let score: number = 3;\n{\n  const score: number = 7;\n  console.log(score);\n}\nconsole.log(score);",
+    choices: ["7, then 3", "7, then 7", "3, then 3", "The block redeclaration is a syntax error."],
+    answer: 0,
+    whyWrong: [null, "The const binding exists only inside the nested block.", "The inner print reads the block binding, which is 7.", "A nested block can shadow an outer let binding."],
+    hints: ["Track the outer let and inner const separately.", "The inner binding's scope is the braces.", "After the block ends, score resolves to the outer value 3."],
+    explanation: "The block-local const shadows the outer let only inside its braces. The first print is 7; after the block, the outer score remains 3.",
+    filename: "main.ts",
+    runCode: "let score: number = 3;\n{\n  const score: number = 7;\n  console.log(score);\n}\nconsole.log(score);",
+    expectedOutput: "7\n3"
+  }
+);
+
 // Each prompt receives a stable per-language skill tag. Paired scenarios share a schedule but use different questions.
 SOCRATIC_PRACTICE.forEach((question) => {
   question.skillName = question.skillName || question.topic;

@@ -379,9 +379,13 @@ class PolyglotApp {
     this.domBreadcrumbStep = document.getElementById("breadcrumb-step-badge");
     this.domLessonTypeBadge = document.getElementById("lesson-type-badge");
     this.domLessonHeadline = document.getElementById("lesson-headline");
+    this.domLessonStageTabs = document.querySelector(".lesson-stage-tabs");
+    this.domLessonStagePanels = [...document.querySelectorAll(".lesson-stage-panel")];
+    this.domStudyToolsMenu = document.querySelector(".study-tools-menu");
     this.domLessonOutcomePanel = document.getElementById("lesson-outcome-panel");
     this.domLessonOutcomeList = document.getElementById("lesson-outcome-list");
     this.domIndependentChallenge = document.getElementById("independent-challenge-session");
+    this.domPracticeEmptyNote = document.getElementById("practice-empty-note");
     this.domLessonRetention = document.getElementById("lesson-retention");
     this.domLessonExplanationDisclosure = document.getElementById("lesson-explanation-disclosure");
     this.domLessonExplanationSummary = document.getElementById("lesson-explanation-summary");
@@ -417,6 +421,7 @@ class PolyglotApp {
     this.domBtnClearTerm = document.getElementById("btn-clear-term");
     this.domTerminalBody = document.getElementById("terminal-body");
     this.domRunnerMethodNote = document.getElementById("runner-method-note");
+    this.domTerminalStatus = document.getElementById("terminal-state-badge");
 
     // Modals
     this.domModalCourses = document.getElementById("modal-courses");
@@ -499,6 +504,14 @@ class PolyglotApp {
 
   bindEvents() {
     // Header actions
+    this.domLessonStageTabs?.addEventListener("click", (event) => {
+      const tab = event.target.closest("[data-lesson-tab]");
+      if (tab) this.setLessonStage(tab.dataset.lessonTab);
+    });
+    this.domLessonStageTabs?.addEventListener("keydown", (event) => this.handleLessonStageKeydown(event));
+    this.domStudyToolsMenu?.addEventListener("click", (event) => {
+      if (event.target.closest("button")) this.domStudyToolsMenu.open = false;
+    });
     this.domCourseSelectorBtn.addEventListener("click", () => this.openCoursesModal());
     this.domLogoHomeBtn.addEventListener("click", () => this.openCoursesModal());
     this.domBtnOpenSyllabus.addEventListener("click", () => this.openSyllabusModal());
@@ -558,10 +571,13 @@ class PolyglotApp {
     this.domSoundToggleBtn.addEventListener("click", () => {
       this.soundEnabled = !this.soundEnabled;
       this.progressStorage.setItem("cc_sound", String(this.soundEnabled));
+      this.domSoundToggleBtn.setAttribute("aria-pressed", String(this.soundEnabled));
       this.domSoundIcon.textContent = this.soundEnabled ? "🔊" : "🔇";
       if (this.soundEnabled) this.playSound("task_pass");
     });
     this.domSoundIcon.textContent = this.soundEnabled ? "🔊" : "🔇";
+
+    this.domSoundToggleBtn.setAttribute("aria-pressed", String(this.soundEnabled));
 
     // Theme Toggle
     this.domThemeToggleBtn.addEventListener("click", () => {
@@ -616,7 +632,9 @@ class PolyglotApp {
 
     // Hint toggle
     this.domHintToggleBtn.addEventListener("click", () => {
-      this.domHintContentBox.classList.toggle("open");
+      const isOpen = !this.domHintContentBox.classList.contains("open");
+      this.domHintContentBox.classList.toggle("open", isOpen);
+      this.domHintToggleBtn.setAttribute("aria-expanded", String(isOpen));
       const arrow = document.getElementById("hint-arrow");
       if (arrow) arrow.textContent = this.domHintContentBox.classList.contains("open") ? "▴" : "▾";
     });
@@ -654,7 +672,42 @@ class PolyglotApp {
   }
 
   updateThemeButton() {
+    this.updateThemeButtonState();
     this.domThemeIcon.textContent = this.theme === "dark" ? "🌙" : "☀️";
+  }
+
+  updateThemeButtonState() {
+    this.domThemeToggleBtn.setAttribute("aria-pressed", String(this.theme === "dark"));
+    this.domThemeToggleBtn.setAttribute("aria-label", `Dark theme ${this.theme === "dark" ? "on" : "off"}; activate to switch theme`);
+  }
+
+  setLessonStage(stage, focusTab = false) {
+    const availableStages = ["concept", "practice", "notebook"];
+    if (!availableStages.includes(stage)) return;
+    this.activeLessonStage = stage;
+    document.querySelectorAll("[data-lesson-tab]").forEach((tab) => {
+      const selected = tab.dataset.lessonTab === stage;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      if (selected && focusTab) tab.focus();
+    });
+    this.domLessonStagePanels.forEach((panel) => {
+      panel.hidden = panel.id !== `lesson-panel-${stage}`;
+    });
+  }
+
+  handleLessonStageKeydown(event) {
+    const tabs = [...this.domLessonStageTabs.querySelectorAll("[data-lesson-tab]")];
+    const currentIndex = tabs.indexOf(event.target.closest("[data-lesson-tab]"));
+    if (currentIndex < 0) return;
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") nextIndex = (currentIndex + 1) % tabs.length;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    this.setLessonStage(tabs[nextIndex].dataset.lessonTab, true);
   }
 
   /* ---------------- COURSE & LESSON LOGIC ---------------- */
@@ -725,6 +778,7 @@ class PolyglotApp {
 
   renderCurrentLesson() {
     const lesson = this.getCurrentLesson();
+    this.setLessonStage("concept");
     const isIndependentChallenge = this.isIndependentChallengeFor(lesson);
     const challengeRecord = isIndependentChallenge ? this.getIndependentChallengeRecord(lesson.id) : null;
     const lessons = this.getFlattenedLessons();
@@ -747,13 +801,14 @@ class PolyglotApp {
       this.renderLessonRetention(lesson);
     }
     this.domIndependentChallenge.hidden = !isIndependentChallenge;
-    this.domLessonNotebook.hidden = isIndependentChallenge;
+    this.domLessonNotebook.hidden = false;
     if (isIndependentChallenge) this.renderIndependentChallengeSession(lesson);
     else this.domIndependentChallenge.innerHTML = "";
     const isAssessment = Boolean(lesson.assessmentOnly);
     const hasKnowledgeCheck = isAssessment || Boolean(lesson.knowledgeTopic);
     this.domWorkspace.classList.toggle("assessment-mode", isAssessment);
-    this.domInstructions.hidden = isAssessment;
+    this.domInstructions.hidden = isAssessment || !lesson.tasks?.length;
+    this.domPracticeEmptyNote.hidden = !isAssessment && Boolean(lesson.tasks?.length);
     if (this.domHintContainer) this.domHintContainer.hidden = isIndependentChallenge;
     this.domLessonAssessment.hidden = !hasKnowledgeCheck;
     if (hasKnowledgeCheck) this.renderAssessment(lesson);
@@ -766,6 +821,7 @@ class PolyglotApp {
 
     // Render hint
     this.domHintContentBox.classList.remove("open");
+    this.domHintToggleBtn.setAttribute("aria-expanded", "false");
     const arrow = document.getElementById("hint-arrow");
     if (arrow) arrow.textContent = "▾";
     this.renderHint(lesson);
@@ -844,6 +900,15 @@ class PolyglotApp {
       passedTasks = record.codeFingerprint === currentFingerprint ? (record.passedTaskIds || []) : [];
     }
 
+    const isIndependentChallenge = this.isIndependentChallengeFor(lesson);
+    const draftKey = isIndependentChallenge ? `cc_challenge_draft_${lesson.id}` : `cc_code_${lesson.id}`;
+    const storedDraft = this.progressStorage.getItem(draftKey);
+    const challengeRecord = isIndependentChallenge ? this.getIndependentChallengeRecord(lesson.id) : null;
+    const hasStarted = isIndependentChallenge
+      ? Boolean(challengeRecord?.begun || Number(challengeRecord?.attempts) > 0 || storedDraft?.trim())
+      : storedDraft !== null && storedDraft !== lesson.starterCode;
+    const firstIncomplete = lesson.tasks.findIndex((task) => !passedTasks.includes(task.id));
+
     let previousPhase = "";
     lesson.tasks.forEach((task, idx) => {
       if (task.phase && task.phase !== previousPhase) {
@@ -854,21 +919,34 @@ class PolyglotApp {
         previousPhase = task.phase;
       }
       const isPassed = passedTasks.includes(task.id);
+      const taskState = isPassed ? "validated" : (idx === firstIncomplete && hasStarted ? "in-progress" : "pending");
       const item = document.createElement("div");
-      item.className = `task-item ${isPassed ? "passed" : ""}`;
+      item.className = `task-item ${isPassed ? "passed" : ""} ${taskState}`;
       item.id = `task-node-${task.id}`;
+      item.dataset.taskState = taskState;
 
       item.innerHTML = `
-        <div class="task-checkbox" id="task-check-${task.id}">
+        <div class="task-checkbox" id="task-check-${this.escapeHtml(task.id)}" aria-hidden="true">
           ${isPassed ? "✓" : (idx + 1)}
         </div>
         <div class="task-body">
-          <div class="task-text">${task.text}</div>
-          <div class="task-feedback" id="task-feedback-${task.id}"></div>
+          <div class="task-text">${this.escapeHtml(task.text)}</div>
+          <span class="task-state-label" id="task-state-${this.escapeHtml(task.id)}">${taskState === "validated" ? "Validated" : taskState === "in-progress" ? "In progress" : "Pending"}</span>
+          <div class="task-feedback" id="task-feedback-${this.escapeHtml(task.id)}"></div>
         </div>
       `;
       this.domTaskChecklist.appendChild(item);
     });
+  }
+
+  updateTaskState(taskId, state) {
+    const item = document.getElementById(`task-node-${taskId}`);
+    const label = document.getElementById(`task-state-${taskId}`);
+    if (!item || !label) return;
+    item.dataset.taskState = state;
+    item.classList.toggle("passed", state === "validated");
+    item.classList.toggle("in-progress", state === "in-progress");
+    label.textContent = state === "validated" ? "Validated" : state === "in-progress" ? "In progress" : "Pending";
   }
 
   isIndependentChallengeFor(lesson) {
@@ -3916,7 +3994,7 @@ class PolyglotApp {
   renderHint(lesson) {
     const hintSnippets = lesson.tasks.map((t, idx) => `
       <div style="margin-bottom: 8px;">
-        <strong>Task ${idx + 1}:</strong> ${t.hint}
+        <strong>Task ${idx + 1}:</strong> ${this.escapeHtml(t.hint)}
       </div>
     `).join("");
 
@@ -3950,6 +4028,7 @@ class PolyglotApp {
     } else {
       this.progressStorage.setItem(`cc_code_${lesson.id}`, this.domCodeEditor.value);
       this.updateProgressBar();
+      this.renderTasks(lesson);
     }
   }
 
@@ -3989,6 +4068,7 @@ class PolyglotApp {
   async runCourseCode() {
     const lesson = this.getCurrentLesson();
     if (lesson.assessmentOnly) return;
+    if (lesson.tasks?.length) this.setLessonStage("practice");
     const independentChallenge = this.isIndependentChallengeFor(lesson);
     const challengeRecord = independentChallenge ? this.getIndependentChallengeRecord(lesson.id) : null;
     if (independentChallenge && !challengeRecord.begun) {
@@ -4003,7 +4083,9 @@ class PolyglotApp {
     const logs = [];
     let stdoutText = "";
     let runResult = null;
+    let executionFailureType = "";
     this.clearTerminal();
+    this.setTerminalStatus("running", "Running...");
     this.appendTerminalLine("prompt", `$ ${lesson.command || "run"}`);
     this.domBtnRunCode.disabled = true;
     try {
@@ -4064,12 +4146,14 @@ class PolyglotApp {
         stdoutText = logs.join("\n");
       }
     } catch (error) {
+      executionFailureType = error.name === "SyntaxError" ? "Syntax error" : "Runtime error";
       this.appendTerminalLine("error", `Runner error: ${error.message}`);
     } finally {
       this.domBtnRunCode.disabled = false;
     }
 
     if (lesson.knowledgeTopic && !lesson.tasks?.length) {
+      this.setTerminalStatus(executionFailureType ? "error" : "success", executionFailureType || "Output");
       this.appendTerminalLine("system", "This scratch run is optional and ungraded. Pass the recall check to record lesson progress.");
       this.domTerminalBody.scrollTop = this.domTerminalBody.scrollHeight;
       return;
@@ -4089,6 +4173,7 @@ class PolyglotApp {
         passedTaskIds.push(task.id);
         taskNode?.classList.add("passed");
         taskNode?.classList.remove("failed");
+        this.updateTaskState(task.id, "validated");
         if (checkNode) checkNode.textContent = "✓";
         if (feedbackNode) feedbackNode.style.display = "none";
         this.appendTerminalLine("success", `Task ${index + 1} passed.`);
@@ -4096,6 +4181,7 @@ class PolyglotApp {
         allPassed = false;
         taskNode?.classList.add("failed");
         taskNode?.classList.remove("passed");
+        this.updateTaskState(task.id, "in-progress");
         if (checkNode) checkNode.textContent = "×";
         if (feedbackNode) {
           feedbackNode.textContent = errorMessage || (independentChallenge
@@ -4113,6 +4199,12 @@ class PolyglotApp {
       runResult.behaviorResults.every((result) => result.passed)
     );
     const practicePassed = allPassed && behaviorChecksPassed;
+    const failedBehavior = runResult?.behaviorResults?.find((result) => !result.passed && !result.result?.ok);
+    const nativeFailureText = String(failedBehavior?.result?.stderr || failedBehavior?.result?.stdout || "");
+    const nativeFailureType = /syntax|parse error|compil(?:e|ation) error|unexpected token/i.test(nativeFailureText) ? "Syntax error" : "Runtime error";
+    if (practicePassed) this.setTerminalStatus("success", "Success");
+    else if (executionFailureType || failedBehavior) this.setTerminalStatus("error", executionFailureType || nativeFailureType);
+    else this.setTerminalStatus("warning", "Checks need work");
     if (independentChallenge) {
       const attemptedAt = new Date().toISOString();
       const currentRecord = this.getIndependentChallengeRecord(lesson.id);
@@ -4448,6 +4540,13 @@ class PolyglotApp {
   /* ---------------- TERMINAL HELPERS ---------------- */
   clearTerminal() {
     this.domTerminalOutputArea.innerHTML = "";
+    this.setTerminalStatus("ready", "Ready");
+  }
+
+  setTerminalStatus(state, label) {
+    if (!this.domTerminalStatus) return;
+    this.domTerminalStatus.dataset.state = state;
+    this.domTerminalStatus.textContent = label;
   }
 
   appendTerminalLine(type, text) {
@@ -4463,7 +4562,7 @@ class PolyglotApp {
       line.className = "terminal-error";
       line.style.marginTop = "4px";
     } else {
-      line.style.color = "#f8fafc";
+      line.className = type === "log" ? "terminal-log" : "terminal-system";
       line.style.marginBottom = "4px";
     }
     line.textContent = text;

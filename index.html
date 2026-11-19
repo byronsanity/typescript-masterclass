@@ -24,7 +24,7 @@
       </button>
 
       <!-- Course Track Switcher Pill -->
-      <button class="course-selector-pill" id="course-selector-btn" title="Switch Language Track">
+      <button class="course-selector-pill" id="course-selector-btn" type="button" title="Switch Language Track">
         <span id="header-lang-icon">📘</span>
         <span id="header-lang-title">TypeScript: Beginner to Mastery</span>
         <span style="font-size: 11px; opacity: 0.7;">▾</span>
@@ -48,8 +48,11 @@
       </button>
     </div>
 
-    <!-- Actions: Cheatsheet, Sound, Theme -->
+    <!-- Study and utility tools are grouped to keep the lesson path clear. -->
     <div class="cc-header-actions">
+      <details class="study-tools-menu">
+        <summary class="btn-cc study-tools-trigger"><span>Study Tools</span><span aria-hidden="true">&#9662;</span></summary>
+        <div class="study-tools-panel" aria-label="Study tools">
       <button class="btn-cc" id="btn-open-cheatsheet" title="Browse this language's terms and shared concepts">
         <span>📖</span>
         <span>Glossary</span>
@@ -68,18 +71,20 @@
       <button class="btn-cc" id="btn-open-diagnostic" title="Check your current understanding and get a study plan">
         <span>Study plan</span>
       </button>
+        </div>
+      </details>
 
-      <button class="btn-cc learning-review-launch" id="btn-open-review" title="Review due prompts and track long-term recall" aria-label="Review due prompts">
+      <button class="btn-cc learning-review-launch" id="btn-open-review" type="button" title="Review due prompts and track long-term recall" aria-label="Review due prompts">
         <span>↻</span>
         <span>Review</span>
         <span class="review-count-badge" id="review-due-count" hidden>0</span>
       </button>
 
-      <button class="btn-cc" id="sound-toggle-btn" title="Toggle Sound FX">
+      <button class="btn-cc utility-toggle" id="sound-toggle-btn" type="button" title="Toggle sound effects" aria-label="Toggle sound effects" aria-pressed="false">
         <span id="sound-icon">🔊</span>
       </button>
 
-      <button class="btn-cc" id="theme-toggle-btn" title="Toggle Dark/Light Mode">
+      <button class="btn-cc utility-toggle" id="theme-toggle-btn" type="button" title="Toggle dark or light theme" aria-label="Toggle dark or light theme" aria-pressed="true">
         <span id="theme-icon">🌙</span>
       </button>
     </div>
@@ -99,12 +104,17 @@
         <div class="lesson-tag" id="lesson-type-badge">EXERCISE</div>
         <h1 class="lesson-title" id="lesson-headline">Loading lesson...</h1>
 
-        <section class="independent-challenge" id="independent-challenge-session" hidden></section>
+        <div class="lesson-stage-tabs" role="tablist" aria-label="Lesson stages">
+          <button class="lesson-stage-tab" id="lesson-tab-concept" type="button" role="tab" aria-selected="true" aria-controls="lesson-panel-concept" tabindex="0" data-lesson-tab="concept">1. Concept &amp; Guide</button>
+          <button class="lesson-stage-tab" id="lesson-tab-practice" type="button" role="tab" aria-selected="false" aria-controls="lesson-panel-practice" tabindex="-1" data-lesson-tab="practice">2. Practice Tasks</button>
+          <button class="lesson-stage-tab" id="lesson-tab-notebook" type="button" role="tab" aria-selected="false" aria-controls="lesson-panel-notebook" tabindex="-1" data-lesson-tab="notebook">3. My Notebook</button>
+        </div>
 
-        <section class="lesson-outcome-panel" id="lesson-outcome-panel" aria-labelledby="lesson-outcome-heading" hidden>
-          <h2 id="lesson-outcome-heading">Lesson outcome</h2>
-          <ul id="lesson-outcome-list"></ul>
-        </section>
+        <section class="lesson-stage-panel" id="lesson-panel-concept" role="tabpanel" aria-labelledby="lesson-tab-concept" tabindex="0">
+          <section class="lesson-outcome-panel" id="lesson-outcome-panel" aria-labelledby="lesson-outcome-heading" hidden>
+            <h2 id="lesson-outcome-heading">Lesson outcome</h2>
+            <ul id="lesson-outcome-list"></ul>
+          </section>
 
         <!-- A language-specific retrieval attempt comes before lesson explanations. -->
         <section class="lesson-retention" id="lesson-retention" aria-labelledby="lesson-retention-heading" hidden></section>
@@ -116,10 +126,15 @@
             <!-- Populated dynamically by app.js after the pre-recall attempt. -->
           </div>
         </details>
-        <div id="lesson-assessment" class="lesson-assessment" hidden></div>
+          <div id="lesson-assessment" class="lesson-assessment" hidden></div>
+        </section>
 
-        <!-- Guided practice task checklist -->
-        <div class="instructions-card" id="instructions-container">
+        <section class="lesson-stage-panel" id="lesson-panel-practice" role="tabpanel" aria-labelledby="lesson-tab-practice" tabindex="0" hidden>
+          <p class="practice-empty-note" id="practice-empty-note" hidden>This lesson has no coding checklist. Use Concept &amp; Guide to work through its recall questions or optional code walkthrough.</p>
+          <section class="independent-challenge" id="independent-challenge-session" hidden></section>
+
+          <!-- Guided practice task checklist -->
+          <div class="instructions-card" id="instructions-container">
           <div class="instructions-title">
             <span>📋</span>
             <span>Instructions</span>
@@ -131,18 +146,20 @@
 
           <!-- Hint Drawer -->
           <div class="hint-container">
-            <div class="hint-trigger" id="hint-toggle-btn">
+            <button class="hint-trigger" id="hint-toggle-btn" type="button" aria-expanded="false" aria-controls="hint-content-box">
               <span>💡</span>
               <span id="hint-toggle-text">Stuck? Get a hint</span>
               <span id="hint-arrow">▾</span>
-            </div>
+            </button>
             <div class="hint-body" id="hint-content-box">
               <!-- Dynamically populated hint -->
             </div>
           </div>
-        </div>
+          </div>
+        </section>
 
-        <details class="lesson-notebook" id="lesson-notebook">
+        <section class="lesson-stage-panel" id="lesson-panel-notebook" role="tabpanel" aria-labelledby="lesson-tab-notebook" tabindex="0" hidden>
+        <details class="lesson-notebook" id="lesson-notebook" open>
           <summary><span>Learning notebook</span><small id="lesson-notebook-status">Saved in this browser</small></summary>
           <p>Teach the idea back to yourself before moving on. Notes are private to this browser unless you export a progress backup.</p>
           <label for="lesson-notebook-explanation">Explain the main idea in your own words<textarea id="lesson-notebook-explanation" data-notebook-key="explanation" rows="3" placeholder="What does this idea mean, and why does it work?"></textarea></label>
@@ -151,6 +168,7 @@
             <select id="lesson-notebook-confidence" data-notebook-key="confidence"><option value="">Choose a confidence level</option><option value="starting">I need another example</option><option value="practicing">I can use it with practice</option><option value="confident">I can explain and use it</option></select>
           </label>
         </details>
+        </section>
 
         <!-- Success Banner -->
         <div class="success-banner" id="lesson-success-banner">
@@ -216,6 +234,7 @@
         <button class="btn-cc primary" id="btn-run-code" title="Run and validate code (Ctrl + Enter)">
           <span style="font-size: 13px;">▶</span>
           <span>Run</span>
+          <span class="run-shortcut-badge"><kbd>Ctrl</kbd><span aria-hidden="true">+</span><kbd>Enter</kbd></span>
         </button>
         <div class="run-shortcut-hint">
           Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>
@@ -232,10 +251,11 @@
           <span class="dot green"></span>
         </div>
         <div class="terminal-title" id="terminal-window-title">Practice output &amp; checks</div>
-        <button class="btn-cc" id="btn-clear-term" style="padding: 2px 8px; font-size: 11px;">Clear</button>
+        <span class="terminal-status-badge" id="terminal-state-badge" data-state="ready" role="status" aria-live="polite">Ready</span>
+        <button class="btn-cc" id="btn-clear-term" type="button" style="padding: 2px 8px; font-size: 11px;">Clear</button>
       </div>
 
-      <div class="terminal-body" id="terminal-body">
+      <div class="terminal-body" id="terminal-body" role="log" aria-live="polite" aria-relevant="additions">
         <div class="terminal-prompt" id="terminal-initial-prompt">$ ts-node main.ts</div>
         <div class="runner-method-note" id="runner-method-note">Starting the local runtime checker…</div>
         <div id="terminal-output-area"></div>

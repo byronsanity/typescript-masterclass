@@ -136,9 +136,87 @@
     typescript: "TypeScript", python: "Python", sql: "SQL", rust: "Rust", go: "Go",
     javascript: "JavaScript", java: "Java", php: "PHP", cpp: "C++", csharp: "C#"
   };
+  const dpDerivationGuide = `
+<section class="lesson-study-card">
+  <h2>Derive the recurrence before writing a table</h2>
+  <ol>
+  <li>
+  <strong>Brute-force recurrence.</strong> Let <code>F(a)</code> be the fewest unlimited positive-denomination coins that make amount <code>a</code>. Set <code>F(0)=0</code>. For positive <code>a</code>, use <code>F(a) = min(1 + F(a-c))</code> over denominations satisfying <code>0 &lt; c &lt;= a</code>. If there are no reachable candidates, <code>F(a)</code> is unreachable. This follows from the last coin in any optimal solution: remove that coin and the remaining coins must be an optimal solution for the smaller amount.</li>
+  <li>
+  <strong>See overlap in the recursion tree.</strong> For coins <code>[1, 3, 4]</code>, <code>F(6)</code> branches to <code>F(5)</code>, <code>F(3)</code>, and <code>F(2)</code>. The <code>F(5)</code> branch itself asks for <code>F(4)</code>, <code>F(2)</code>, and <code>F(1)</code>; <code>F(4)</code> asks for <code>F(3)</code>, <code>F(1)</code>, and <code>F(0)</code>. The same amounts recur along different paths. Plain recursion repeats their work, producing an exponentially growing call tree in the worst case.</li>
+  <li>
+  <strong>Define state and bases.</strong> In the implementation, <code>dp[a]</code> means the minimum number of coins for exactly amount <code>a</code>. <code>dp[0]=0</code>. All other states begin unreachable, not zero: zero would falsely claim every amount is already solved. The input contract is integer target at least zero and strictly positive integer denominations. The runnable functions assume this contract; validate external input before table allocation in a production API.</li>
+  <li>
+  <strong>Compare memoization and tabulation.</strong> Top-down memoization applies the recurrence only when a state is first requested and caches it; bottom-up tabulation fills amounts in increasing order, so every smaller dependency is ready. For <code>[1,3,4]</code>, both yield this same value table:</li>
+  <li>
+  <strong>Inspect space before compressing.</strong> This problem already stores one dimension, <code>0…target</code>, so the normal implementation uses <code>O(target)</code> space and there is no second row to discard. Every earlier amount may be a dependency. A bounded rolling window is possible only when the maximum denomination is bounded and value-only output is enough; retaining reconstruction choices needs predecessor data too. Compression is valid only after proving no future state needs an overwritten value.</li>
+  </ol>
+  <table>
+  <thead>
+  <tr>
+  <th>Amount a</th>
+  <th>0</th>
+  <th>1</th>
+  <th>2</th>
+  <th>3</th>
+  <th>4</th>
+  <th>5</th>
+  <th>6</th>
+  </tr>
+  </thead>
+  <tbody>
+  <tr>
+  <th>dp[a]</th>
+  <td>0</td>
+  <td>1</td>
+  <td>2</td>
+  <td>1</td>
+  <td>1</td>
+  <td>2</td>
+  <td>2</td>
+  </tr>
+  <tr>
+  <th>One optimal last coin</th>
+  <td>—</td>
+  <td>1</td>
+  <td>1</td>
+  <td>3</td>
+  <td>4</td>
+  <td>1</td>
+  <td>3</td>
+  </tr>
+  </tbody>
+  </table>
+  <p>
+  <strong>Bottom-up trace:</strong> amount 0 is the base. At 1, coin 1 gives 1. At 2, <code>dp[1]+1=2</code>. At 3, coin 3 gives <code>dp[0]+1=1</code>. At 4, coin 4 gives 1. At 5, coin 1 after amount 4 gives 2. At 6, coin 3 after amount 3 gives 2. Following the stored last coin for 6 gives 6→3→0, or coins [3,3].</p>
+  <p>
+  <strong>Top-down trace:</strong> call <code>F(6)</code>; request smaller amounts; the first request for <code>F(2)</code> computes and stores 2; a later branch reads that cached value instead of expanding its subtree again. Memoization changes repeated work, not the recurrence or answer. Both approaches take <code>O(target × numberOfCoins)</code> time and <code>O(target)</code> table space. Top-down also uses call-stack depth proportional to the longest dependency chain; bottom-up avoids recursion depth.</p>
+  </section>
+  <section class="lesson-study-card">
+  <h2>Boundary traps and proof obligations</h2>
+  <ul>
+  <li>
+  <strong>Empty inputs:</strong> no denominations with target 0 returns 0; no denominations with a positive target is unreachable (<code>-1</code>). An empty input collection is not the same as a zero answer for every target.</li>
+  <li>
+  <strong>Negative or zero values:</strong> reject negative targets and non-positive/non-integer denominations at the boundary. Zero creates a self-transition; a negative denomination moves away from the smaller-state ordering and can cause invalid indexing or destroy termination. If a different DP problem permits negative costs, prove its state graph is still acyclic or handle cycles explicitly.</li>
+  <li>
+  <strong>Sentinel arithmetic:</strong> never assume an unreachable marker is safe to add to. Check that the predecessor is reachable before adding one; otherwise a maximum integer sentinel can overflow, wrap, trap, or trigger language-specific undefined behavior. Also ensure <code>target + 1</code> and table allocation fit the runtime's integer and memory limits. JavaScript's <code>Infinity + 1</code> remains infinity, but that does not make an enormous array feasible.</li>
+  <li>
+  <strong>Unreachable states:</strong> distinguish a real answer from the sentinel at every transition and at the return boundary. Test a denomination set such as <code>[2,4]</code> with target 3.</li>
+  <li>
+  <strong>Value versus path:</strong> the minimum count alone does not identify which coins were chosen. Store <code>choice[a] = c</code> whenever a candidate improves <code>dp[a]</code>; then start at the target and repeatedly subtract <code>choice[a]</code> until zero. Validate that each choice is present and that following it reaches the base. Define deterministic tie-breaking if callers expect a stable plan.</li>
+  <li>
+  <strong>Unlimited versus one-use items:</strong> this recurrence allows reusing a denomination. A 0/1 variant needs an item dimension or a carefully ordered one-dimensional update; the loop direction changes which items may be reused.</li>
+  </ul>
+  <p>
+  <strong>Transfer drill:</strong> before coding a new DP problem, write (a) the brute-force recurrence, (b) one repeated subtree, (c) a sentence defining each state and its bases, (d) a short memo/table trace, and (e) the live dependency frontier that makes a proposed compression safe. Then add empty, boundary, unreachable, and reconstruction tests before optimizing.</p>
+  </section>
+`;
   const problems = [
     { name: "greedy choice is not optimal", coins: [1, 3, 4], target: 6, expected: 2 },
     { name: "zero target", coins: [2, 5], target: 0, expected: 0 },
+    { name: "empty denominations and zero target", coins: [], target: 0, expected: 0 },
+    { name: "empty denominations and positive target", coins: [], target: 5, expected: -1 },
     { name: "unreachable target", coins: [2, 4], target: 3, expected: -1 },
     { name: "combine equal denominations", coins: [1, 4, 5], target: 8, expected: 2 },
     { name: "exact single coin", coins: [3, 7], target: 7, expected: 1 }
@@ -187,13 +265,15 @@
       sourceCheckOnly: false,
       behavioralTests: cases,
       learningTopics: [
-        "Recognize overlapping subproblems in a change-making problem.",
-        "Define dp[amount] as the minimum coins required for that amount.",
-        "Set the base state and build each answer from smaller amounts.",
-        "Represent unreachable states without confusing them with valid answers.",
-        "Explain why greedy choice can fail and estimate O(target × coin count) time."
+        "Derive a brute-force recurrence by conditioning on the last coin.",
+        "Trace overlapping recursive states and explain why memoization avoids repeated expansion.",
+        "Define dp[amount], base cases, and unreachable states precisely.",
+        "Trace top-down memoization and bottom-up tabulation for the same input.",
+        "Prove which stored states can be discarded before applying space optimization.",
+        "Test empty inputs, invalid negative values, overflow boundaries, and unreachable targets.",
+        "Store predecessor choices when the required output is an actual solution path, not only its value."
       ],
-      narrative: `<p>Given positive coin denominations and a non-negative target, return the fewest coins needed to make the target exactly, or <code>-1</code> if it cannot be made. For coins <code>[1, 3, 4]</code> and target <code>6</code>, choosing the largest coin first gives 4 + 1 + 1 (three coins), while the best answer is 3 + 3 (two coins). So a greedy choice is not always correct.</p><section class="lesson-study-card"><h2>Bottom-up dynamic programming</h2><ol><li>Define <code>dp[x]</code> as the fewest coins needed to make amount <code>x</code>.</li><li>Set the base case: <code>dp[0] = 0</code>.</li><li>Initialize every other amount as unreachable.</li><li>For each amount, try every coin no larger than it. A candidate uses <code>dp[amount - coin] + 1</code> coins.</li><li>Keep the minimum candidate. If the target remains unreachable, return <code>-1</code>.</li><li>Trace the table for target 6 before trusting the implementation.</li></ol></section><p>The table takes <code>O(target × number of denominations)</code> time and <code>O(target)</code> space. The SQL version explores reachable states with a recursive CTE and takes the minimum; it demonstrates recursive state search, but is not an efficient substitute for the iterative DP table on large targets.</p><details class="lesson-recall"><summary>Hint: what does one table cell mean?</summary><p>Write down the meaning of <code>dp[x]</code> in one sentence first. Then every transition must reach a smaller amount whose answer is already known.</p></details>`,
+      narrative: `<p>Given positive integer coin denominations and a non-negative target, return the fewest coins needed to make the target exactly, or <code>-1</code> if it cannot be made. For coins <code>[1, 3, 4]</code> and target <code>6</code>, choosing the largest coin first gives 4 + 1 + 1 (three coins), while the best answer is 3 + 3 (two coins). A greedy choice therefore needs a proof and does not work for every denomination set. The editor examples use the selected track's native runner; the recurrence and tables below are walkthrough material.</p>${dpDerivationGuide}<p>The implementation runs in <code>O(target &times; number of denominations)</code> time and <code>O(target)</code> space. The SQL version explores reachable states with a recursive CTE; it demonstrates the state relation, but is not an efficient substitute for an iterative DP table on large targets.</p><details class="lesson-recall"><summary>Hint: what does one table cell mean?</summary><p>Write down the meaning of <code>dp[x]</code> in one sentence first. Then justify why each transition moves to a smaller amount that is already solved.</p></details>`,
       starterCode: lessonData.starter,
       solutionCode: lessonData.solution,
       tasks
@@ -208,9 +288,14 @@
       assessment: [
         { prompt: "What does dp[x] represent in this solution?", choices: ["The minimum number of coins needed to make amount x.", "The largest coin smaller than x.", "The number of denominations provided.", "The total number of ways to order all coins."], answer: 0, explanation: "A precise state definition makes the recurrence and base case understandable." },
         { prompt: "Why can choosing the largest coin first give the wrong answer?", choices: ["A local choice can prevent a globally minimal combination, as coins 1, 3, 4 show for target 6.", "Coins must always be tried in ascending order.", "Dynamic programming only works when all coins are equal.", "The target amount must be prime."], answer: 0, explanation: "Greedy choice needs a proof; it is not correct for every denomination system." },
-        { prompt: "What is the running time of the bottom-up algorithm?", choices: ["O(target × number of denominations).", "O(log target) for any coin set.", "O(number of denominations) regardless of target.", "O(target squared × number of denominations) for this recurrence."], answer: 0, explanation: "The algorithm visits each amount and tries each denomination once." }
+        { prompt: "What is the running time of the bottom-up algorithm?", choices: ["O(target x number of denominations).", "O(log target) for any coin set.", "O(number of denominations) regardless of target.", "O(target squared x number of denominations) for this recurrence."], answer: 0, explanation: "The algorithm visits each amount and tries each denomination once." },
+
+        { prompt: "Why is dp[0] equal to zero while other states begin unreachable?", choices: ["Making amount zero needs no coins, while an uncomputed positive amount must not be mistaken for a valid zero-cost answer.", "Every positive amount also has a zero-coin answer until visited.", "The first denomination must always be zero.", "It allows negative targets to index the table."], answer: 0, explanation: "A state definition and base case encode the problem's contract; the sentinel distinguishes unknown or impossible states." },
+        { prompt: "What does a value-only DP table omit when asked to return an actual coin sequence?", choices: ["The predecessor choice for each improved amount; store a chosen coin or parent state and follow it back to zero.", "The target amount itself.", "The number of denominations.", "The time complexity."], answer: 0, explanation: "Optimal values do not retain which transition produced them unless choices or predecessor links are recorded." },
+        { prompt: "Why must a transition check whether its predecessor is reachable before adding one to a sentinel?", choices: ["A fixed-width sentinel may overflow or wrap, and unreachable must not become a candidate answer.", "All integer additions are prohibited in DP.", "The sentinel is always smaller than every valid answer.", "It changes an unlimited-coin recurrence into a 0/1 recurrence."], answer: 0, explanation: "Sentinel arithmetic is language- and representation-dependent; guard it and preserve the unreachable meaning." },
+        { prompt: "What should the empty-denomination cases return for this contract?", choices: ["0 for target 0 and -1 for a positive target.", "-1 for both targets.", "0 for every target.", "An arbitrary result because the table has no states."], answer: 0, explanation: "The base amount is reachable with zero coins; a positive amount cannot be made without any denomination." }
       ],
-      narrative: `<p><strong>Dynamic programming review.</strong> Explain the state, base case, recurrence, and unreachable sentinel. Then give a denomination set where greedy fails and compare the table's time and space costs.</p>`
+      narrative: `<p><strong>Dynamic programming review.</strong> Re-derive the recurrence without looking, draw one repeated subtree, define the state and bases, trace both evaluation orders, then justify any proposed compression from the dependency frontier. Explain how you would reconstruct choices and which empty, invalid, overflow, and unreachable cases your tests cover.</p>`
     };
     course.units.push({ id: unitId, title: "Algorithms: Dynamic Programming and State", lessons: [lesson, review] });
   });

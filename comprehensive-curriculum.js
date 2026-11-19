@@ -116,6 +116,146 @@
     ]
   };
 
+  const blueprintTypeScriptChapter = (entry) => ({
+    ...entry,
+    unit: entry.stage === "Intermediate" ? "Runtime boundaries and external data"
+      : entry.stage === "Advanced" ? "Platform boundaries and runtime behavior"
+      : "Service design and operations",
+    exampleCode: entry.code.join("\n"),
+    walkthrough: entry.trace,
+    mistakes: entry.risks,
+    stretch: entry.stretch,
+    recall: entry.recall,
+    answer: entry.answer,
+    goal: entry.goal,
+    starterCode: entry.starter.join("\n"),
+    solutionCode: entry.code.join("\n"),
+    checks: entry.checks,
+    exampleExecution: "walkthrough-only"
+  });
+  lessons.typescript.push(
+    blueprintTypeScriptChapter({
+      id:"blueprint-typescript-i-01", stage:"Intermediate", title:"Understand TypeScript erasure and validate runtime values",
+      concept:"TypeScript checks source before execution, then emits JavaScript. Types and interfaces do not create runtime validators, so data from JSON, files, forms, and APIs must be checked as unknown before trusted code uses it.",
+      topics:["Separate static assignability from runtime validation.","Trace the checker, emitted JavaScript, and runtime as distinct steps.","Narrow unknown values with real JavaScript checks before constructing domain data."],
+      code:["type Account = { id: number; enabled: boolean };","function parseAccount(value: unknown): Account | undefined {","  if (typeof value !== \"object\" || value === null || !(\"id\" in value) || !(\"enabled\" in value)) return;","  if (typeof value.id !== \"number\" || !Number.isInteger(value.id) || value.id <= 0) return;","  if (typeof value.enabled !== \"boolean\") return;","  return { id: value.id, enabled: value.enabled };","}","const payload: unknown = JSON.parse(\"{\\\"id\\\":7,\\\"enabled\\\":true}\");","console.log(parseAccount(payload)?.id); // 7"],
+      trace:["The compiler checks the parser's input and return contract; it does not inspect the JSON text.","At runtime the parser checks object-ness, property presence, integer range, and boolean type in order.","Only validated data becomes Account; malformed input returns undefined."],
+      risks:["A type assertion changes no runtime value and performs no check.","JSON.parse is typed as any; assign decoded data to unknown at the boundary.","The number type includes NaN and Infinity, so validate domain-specific numeric constraints."],
+      stretch:"Return a discriminated Result<Account, ParseError> with a stable code for each invalid field.",
+      recall:"After TypeScript removes an interface, what protects the application from malformed JSON?",
+      answer:"A runtime parser checks the received JavaScript value before constructing trusted domain data.",
+      goal:"Parse unknown data as Account only when id is a positive integer and enabled is boolean.",
+      starter:["type Account = { id: number; enabled: boolean };","function parseAccount(value: unknown): Account | undefined {","  // Check the runtime shape and every field before returning an Account.","}"],
+      checks:[check("Accept external data as unknown.","value: unknown",/value\s*:\s*unknown/),check("Check a non-null object and property presence.","typeof object and id in value",/typeof\s+value\s*!==\s*[\"']object[\"'][\s\S]*\"id\"\s+in\s+value/),check("Validate positive integer and boolean fields.","Number.isInteger and typeof enabled",/Number\.isInteger\s*\(\s*value\.id\s*\)[\s\S]*typeof\s+value\.enabled/),check("Return Account only after validation.","return id and enabled",/return\s*\{\s*id\s*:\s*value\.id\s*,\s*enabled\s*:\s*value\.enabled\s*\}/)],
+      glossaryTerms:[{term:"Type erasure",def:"TypeScript removes most type-only syntax when emitting JavaScript; the runtime does not retain interface checks."},{term:"Runtime validation",def:"Executable checks that verify external values before code treats them as trusted domain data."}]
+    }),
+    blueprintTypeScriptChapter({
+      id:"blueprint-typescript-i-02", stage:"Intermediate", title:"Version wire contracts without trusting payloads",
+      concept:"A wire contract is the shape of data sent between programs. Versioning and normalization let an application accept older and newer payload forms while keeping one stable internal model.",
+      topics:["Treat decoded JSON as unknown even when the sender documents a type.","Validate each supported version and convert it to one internal representation.","Reject unknown versions explicitly instead of guessing or silently dropping fields."],
+      code:["type Account = { displayName: string; active: boolean };","function parseAccount(value: unknown): Account | undefined {","  if (typeof value !== \"object\" || value === null || !(\"version\" in value)) return;","  if (value.version === 1 && \"name\" in value && \"active\" in value && typeof value.name === \"string\" && typeof value.active === \"boolean\") return { displayName: value.name, active: value.active };","  if (value.version === 2 && \"profile\" in value && \"status\" in value && typeof value.profile === \"object\" && value.profile !== null && \"displayName\" in value.profile && typeof value.profile.displayName === \"string\" && (value.status === \"active\" || value.status === \"disabled\")) return { displayName: value.profile.displayName, active: value.status === \"active\" };","  return;","}","console.log(parseAccount({ version: 1, name: \"Mina\", active: true }));"],
+      trace:["Narrow the input to a non-null object with a version field.","Validate v1 and v2 separately, then map both into displayName/active.","Unsupported and malformed payloads return undefined instead of reaching domain code."],
+      risks:["A static union does not validate network data at runtime.","Changing a field's meaning without changing the version can break old clients.","Do not expose private fields or secrets just because an internal type contains them."],
+      stretch:"Add v3 and regression tests proving v1 and v2 still normalize identically.",
+      recall:"Why normalize multiple wire versions to one internal type?",
+      answer:"Compatibility logic stays at the boundary, so domain code does not branch on transport history.",
+      goal:"Parse v1 and v2 account payloads from unknown and normalize both into Account.",
+      starter:["type Account = { displayName: string; active: boolean };","function parseAccount(value: unknown): Account | undefined {","  // Validate v1 and v2 separately and normalize both.","  // Return undefined for malformed or unsupported versions.","}"],
+      checks:[check("Keep parser input unknown.","value: unknown",/value\s*:\s*unknown/),check("Handle both version discriminants.","version 1 and version 2",/value\.version\s*===\s*1[\s\S]*value\.version\s*===\s*2/),check("Normalize both versions.","displayName and active",/displayName\s*:\s*value\.name[\s\S]*active\s*:/),check("Reject unsupported versions.","return undefined",/return\s*undefined|return\s*;/)],
+      glossaryTerms:[{term:"Wire contract versioning",def:"A compatibility strategy that identifies message formats and defines how versions are parsed and normalized."},{term:"Backward compatibility",def:"A newer service continues to accept messages produced by an older supported client."}]
+    }),
+    blueprintTypeScriptChapter({
+      id:"blueprint-typescript-a-01", stage:"Advanced", title:"Handle Unicode text and time zones deliberately",
+      concept:"JavaScript strings are indexed as UTF-16 code units, not user-perceived characters. Unicode normalization, grapheme segmentation, Unicode-aware regular expressions, and explicit time zones solve different boundary problems.",
+      topics:["Distinguish UTF-16 code units, Unicode code points, and grapheme clusters.","Normalize canonically equivalent text before matching when the domain calls for it.","Parse instants with offsets and format using an explicit IANA time zone."],
+      code:["const normalized = \"e\\u0301 café\".normalize(\"NFC\");","const letters = normalized.match(/\\p{L}+/gu) ?? [];","const segmenter = new Intl.Segmenter(\"en\", { granularity: \"grapheme\" });","const emoji = Array.from(segmenter.segment(\"👩🏽‍💻\"), part => part.segment);","const format = new Intl.DateTimeFormat(\"en-US\", { timeZone: \"America/New_York\", dateStyle: \"short\", timeStyle: \"short\" });","console.log(letters.join(\"|\"), emoji.length); // e|café 1","console.log(format.format(new Date(\"2026-03-08T07:30:00Z\")));"],
+      trace:["NFC composes e plus a combining accent into a canonical form; it does not transliterate café.","The Unicode property escape finds letter runs; Intl.Segmenter treats the emoji sequence as one grapheme.","The Z timestamp identifies an instant; Intl.DateTimeFormat displays it in New York. Locale-formatted text can vary."],
+      risks:["String.length counts UTF-16 code units, not visible graphemes.","The regex u flag does not normalize canonically equivalent strings.","A local timestamp without an offset is ambiguous near daylight-saving changes; store instants and use explicit zones."],
+      stretch:"Test composed and decomposed accents, a family emoji, and instants on both sides of a daylight-saving transition.",
+      recall:"Why is string.length not a user-facing character count?",
+      answer:"It counts UTF-16 code units, which can split supplementary symbols and do not equal grapheme clusters.",
+      goal:"Normalize multilingual text, extract Unicode letters, count graphemes, and format a UTC instant in an explicit zone.",
+      starter:["const text = \"e\\u0301 café\";","// Normalize to NFC and extract Unicode letter runs.","// Count graphemes with Intl.Segmenter.","// Format a Z-suffixed instant in America/New_York."],
+      checks:[check("Normalize to NFC.","normalize NFC",/\.normalize\s*\(\s*[\"']NFC[\"']\s*\)/),check("Use a Unicode property escape and u flag.","Unicode letter regex",/\/\\p\{L\}\+\/gu/),check("Count graphemes with Intl.Segmenter.","Intl.Segmenter",/Intl\.Segmenter/),check("Use explicit zone and offset-bearing instant.","New York and Z",/America\/New_York[\s\S]*T\d\d:\d\d:\d\dZ/)],
+      glossaryTerms:[{term:"Grapheme cluster",def:"One or more Unicode code points perceived by a user as one character."},{term:"IANA time zone",def:"A named ruleset describing civil-time offsets and daylight-saving changes."},{term:"Unicode normalization",def:"A transformation giving canonically equivalent text a consistent code-point representation."}]
+    }),
+    blueprintTypeScriptChapter({
+      id:"blueprint-typescript-a-02", stage:"Advanced", title:"Propagate cancellation and bound asynchronous work",
+      concept:"Promises represent eventual completion; AbortSignal communicates cancellation to cooperative APIs. Cancellation can stop stale work, but cannot undo work already committed by a server.",
+      topics:["Pass one AbortSignal through the full request chain.","Treat abort as expected and preserve other failures.","Use bounded queues or streaming consumers when producers can outpace downstream work."],
+      code:["async function loadReport(url: string, signal: AbortSignal): Promise<string> {","  const response = await fetch(url, { signal });","  if (!response.ok) throw new Error(\"HTTP \" + response.status);","  return response.text();","}","async function demoCancellation(): Promise<string> {","  const controller = new AbortController();","  const pending = loadReport(\"https://example.invalid/report\", controller.signal);","  controller.abort();","  try { await pending; return \"completed\"; }","  catch (error: unknown) {","    if (error instanceof DOMException && error.name === \"AbortError\") return \"cancelled\";","    throw error;","  }","}","async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {","  if (!Number.isInteger(limit) || limit < 1) throw new RangeError(\"limit must be positive\");","  const results: R[] = new Array(items.length);","  let next = 0;","  const worker = async (): Promise<void> => {","    while (true) {","      const index = next++;","      if (index >= items.length) return;","      results[index] = await work(items[index]!);","    }","  };","  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));","  return results;","}"],
+      trace:["The caller creates a controller and passes its signal to fetch.","abort() requests cancellation; the pending promise rejects asynchronously and only AbortError maps to cancelled.","mapLimited starts at most min(limit, item count) workers; each increments the shared next index before awaiting work, so a job is assigned once.","HTTP and programming errors still propagate. A worker failure rejects Promise.all, but already-started sibling work is not automatically cancelled."],
+      risks:["Client abort does not guarantee server-side rollback.","Promise.all alone does not limit work; mapLimited enforces a positive worker count but needs a separate queue policy for streaming producers.","A worker failure can reject the aggregate while sibling work continues; preserve and report that partial-progress behavior."],
+      stretch:"Build a latest-search-wins wrapper that aborts stale requests and tests abort plus ordinary failure.",
+      recall:"What does AbortController guarantee, and what can it not guarantee?",
+      answer:"It signals cancellation to cooperative APIs; it cannot reverse side effects already committed remotely.",
+      goal:"Pass AbortSignal to fetch, distinguish AbortError from other failures, and cap active work with a validated worker limit.",
+      starter:["async function loadReport(url: string, signal: AbortSignal): Promise<string> {","  // Forward the signal, check HTTP status, and return the body.","}","async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {","  // Validate limit, assign each item once, and run at most limit workers.","}"],
+      checks:[check("Forward AbortSignal to fetch.","fetch with signal",/fetch\s*\(\s*url\s*,\s*\{\s*signal\s*\}\s*\)/),check("Check HTTP status before reading body.","response.ok",/if\s*\(!response\.ok\)/),check("Handle AbortError and rethrow other failures.","AbortError and throw error",/error\.name\s*===\s*[\"']AbortError[\"'][\s\S]*throw\s+error/),check("Bound active workers by limit and item count.","Math.min(limit, items.length)",/Math\.min\s*\(\s*limit\s*,\s*items\.length\s*\)/)],
+      glossaryTerms:[{term:"AbortSignal",def:"A signal passed to cooperative asynchronous APIs so callers can request cancellation."},{term:"Backpressure",def:"Flow control that slows or bounds producers when consumers cannot keep up."},{term:"Cancellation",def:"A cooperative request for work to stop; it does not reverse completed side effects."}]
+    }),
+    blueprintTypeScriptChapter({
+      id:"blueprint-typescript-a-03", stage:"Advanced", title:"Secure configuration, authorization, and dependencies",
+      concept:"Types describe values inside a program; security depends on proving identity, permission, and input validity at runtime. Keep secrets in managed configuration, enforce authorization server-side, and review dependency trust repeatably.",
+      topics:["Validate configuration at startup and keep secrets out of logs and client bundles.","Separate authentication (who) from authorization (what they may do).","Pin and review dependencies, lockfiles, provenance, and update reports."],
+      code:["type Actor = { id: string; scopes: readonly string[] };","function canReadTask(actor: Actor, ownerId: string): boolean {","  return actor.id === ownerId && actor.scopes.includes(\"tasks:read\");","}","function requireApiKey(env: Record<string, string | undefined>): string {","  const key = env.API_KEY;","  if (!key || key.length < 32) throw new Error(\"API_KEY is missing or too short\");","  return key;","}","function safeConfigSummary(key: string): { apiKeyPresent: boolean } {","  return { apiKeyPresent: key.length > 0 }; // do not return or log the secret","}"],
+      trace:["canReadTask requires both resource ownership and the task-read scope.","requireApiKey validates configuration at the process boundary and fails early instead of starting unsafely.","safeConfigSummary reports presence without disclosing the value; auth, authorization, and config checks are distinct."],
+      risks:["An Actor annotation does not prove a request was authenticated; construct it from verified credentials.","A long API key is not automatically scoped; use least privilege and rotate exposed credentials.","Never put server secrets in client environment variables, source maps, logs, errors, or dependency metadata."],
+      stretch:"Add tenant identity and prove with tests that an authenticated actor from another tenant is denied.",
+      recall:"Why are authentication and authorization separate checks?",
+      answer:"Authentication establishes the principal; authorization decides whether it may perform this action on this resource.",
+      goal:"Check both owner and scope, validate an environment secret, and emit only a log-safe summary.",
+      starter:["type Actor = { id: string; scopes: readonly string[] };","function canReadTask(actor: Actor, ownerId: string): boolean {","  // Require ownership and tasks:read.","}","function requireApiKey(env: Record<string, string | undefined>): string {","  // Reject absent or weak secrets; never log the returned value.","}"],
+      checks:[check("Require ownership and scope.","owner and scope checks",/actor\.id\s*===\s*ownerId[\s\S]*scopes\.includes/),check("Reject absent or weak configuration.","missing and length validation",/!key[\s\S]*key\.length\s*<\s*32/),check("Keep secret content out of summaries.","apiKeyPresent",/apiKeyPresent[\s\S]*key\.length/),check("Accept environment values as strings or missing values.","Record<string, string | undefined>",/Record\s*<\s*string\s*,\s*string\s*\|\s*undefined\s*>/)],
+      glossaryTerms:[{term:"Authentication",def:"The process establishing which user, service, or workload is making a request."},{term:"Authorization",def:"A policy decision about whether a principal may perform an action on a resource."},{term:"Secret redaction",def:"Masking or removing credentials before logs, telemetry, or error reports are stored."},{term:"Dependency lockfile",def:"A record of exact dependency versions and resolution data used for repeatable installation."}]
+    }),
+    blueprintTypeScriptChapter({
+      id:"blueprint-typescript-a-04", stage:"Advanced", title:"Profile runtime work, workers, bundles, and type checks",
+      concept:"Big-O predicts how an algorithm scales; profiling measures one workload. Types disappear from JavaScript, but type-check time, bundle size, worker startup, and structured-clone costs still affect delivery and runtime performance.",
+      topics:["Benchmark realistic input sizes and separate setup from repeated lookup.","Measure worker serialization and startup before moving work off the main thread.","Inspect production artifacts and compiler diagnostics instead of guessing."],
+      code:["const values = Array.from({ length: 50_000 }, (_, index) => index);","const probes = Array.from({ length: 2_000 }, (_, index) => index * 20);","const lookup = new Set(values);","const startArray = performance.now();","const arrayHits = probes.filter(value => values.includes(value)).length;","const arrayMs = performance.now() - startArray;","const startSet = performance.now();","const setHits = probes.filter(value => lookup.has(value)).length;","const setMs = performance.now() - startSet;","console.log(arrayHits === setHits, arrayMs >= 0, setMs >= 0);"],
+      trace:["Both strategies process the same deterministic probes.","Array.includes scans each query; Set.has is designed for average-case constant-time membership after construction.","The output checks correctness and valid timer deltas; elapsed milliseconds vary by machine and runtime."],
+      risks:["A microbenchmark is not a production guarantee; warm-up, JIT, load, and input distribution matter.","Workers add startup and structured-clone or transfer overhead; small jobs may become slower.","The browser does not type-check, but declaration generation and project structure affect CI build time."],
+      stretch:"Benchmark several sizes, record medians, inspect a production bundle, and compare growth to expected complexity.",
+      recall:"Which question does Big-O answer, and which needs a profiler?",
+      answer:"Big-O describes growth with input size; a profiler identifies costs measured for a particular workload.",
+      goal:"Compare repeated array scans with Set membership, check equal results, and time both paths.",
+      starter:["const values = Array.from({ length: 50_000 }, (_, index) => index);","const probes = Array.from({ length: 2_000 }, (_, index) => index * 20);","// Measure includes() and Set.has() using performance.now().","// Confirm both strategies find the same number of values."],
+      checks:[check("Measure same probes against both structures.","includes and has",/values\.includes[\s\S]*lookup\.has/),check("Use a high-resolution timer.","performance.now",/performance\.now\s*\(\s*\)/),check("Compare results before speed.","arrayHits === setHits",/arrayHits\s*===\s*setHits/),check("Check both elapsed measurements.","arrayMs and setMs",/arrayMs\s*>=\s*0[\s\S]*setMs\s*>=\s*0/)],
+      glossaryTerms:[{term:"Big-O notation",def:"A way to describe how resource use grows as input size increases, ignoring machine-specific constants."},{term:"Microbenchmark",def:"A focused timing experiment comparing operations in a specific runtime and workload."},{term:"Structured clone",def:"The mechanism used to copy supported values across worker or message boundaries."}]
+    }),
+    blueprintTypeScriptChapter({
+      id:"blueprint-typescript-p-01", stage:"Expert", title:"Compose layered services through typed ports",
+      concept:"A production service separates domain rules from transport, storage, and clocks. A port states what the domain needs; dependency injection supplies an adapter, making behavior testable without a real database or network.",
+      topics:["Keep domain decisions in an application service rather than an HTTP handler.","Inject repository, clock, and external-service ports explicitly.","Test with fakes, then add integration tests for real adapters."],
+      code:["type Task = { id: string; title: string; createdAt: Date };","type Result<T> = { ok: true; value: T } | { ok: false; error: \"blank-title\" | \"not-found\" };","interface TaskRepository { find(id: string): Promise<Task | undefined>; save(task: Task): Promise<void> }","function createTaskService(repository: TaskRepository, now: () => Date) {","  return { async rename(id: string, title: string): Promise<Result<Task>> {","    const clean = title.trim();","    if (!clean) return { ok: false, error: \"blank-title\" };","    const task = await repository.find(id);","    if (!task) return { ok: false, error: \"not-found\" };","    const updated = { ...task, title: clean, createdAt: now() };","    await repository.save(updated);","    return { ok: true, value: updated };","  } };","}"],
+      trace:["TaskRepository is a port that describes behavior without exposing a database vendor.","The service validates the title, represents expected failures as Result variants, and receives time from an injected clock.","Tests can use an in-memory repository and fixed clock; production can use a database adapter behind the same contract."],
+      risks:["Interfaces are erased at runtime, so application wiring still needs a concrete object.","A fake repository proves service rules but not SQL constraints, transactions, or connection settings.","Avoid adding interfaces for every class when there is no real substitution boundary."],
+      stretch:"Implement in-memory and database adapters, test success/failure, and add a real-adapter rollback test.",
+      recall:"What does a typed port buy the service, and what does it not prove?",
+      answer:"It makes required behavior explicit and replaceable; it does not prove a real adapter's transaction or query behavior.",
+      goal:"Define and inject a repository port, validate a rename request, and return explicit outcomes.",
+      starter:["type Task = { id: string; title: string; createdAt: Date };","interface TaskRepository { find(id: string): Promise<Task | undefined>; save(task: Task): Promise<void> }","function createTaskService(repository: TaskRepository, now: () => Date) {","  // Implement validation, lookup, save, and typed results.","}"],
+      checks:[check("Define and inject the repository port.","TaskRepository",/interface\s+TaskRepository[\s\S]*repository\s*:\s*TaskRepository/),check("Represent blank title and missing record distinctly.","blank-title and not-found",/blank-title[\s\S]*not-found/),check("Persist through the injected adapter.","repository.save(updated)",/repository\.save\s*\(\s*updated\s*\)/),check("Represent a missing stored task explicitly.","Promise<Task | undefined>",/Promise\s*<\s*Task\s*\|\s*undefined\s*>/)],
+      glossaryTerms:[{term:"Port and adapter",def:"A port names an application capability; an adapter connects it to a concrete database, HTTP client, or queue."},{term:"Dependency injection",def:"Supplying collaborators from outside a component instead of hiding their construction inside it."},{term:"Discriminated union",def:"A union whose literal tag lets TypeScript narrow to one variant."}]
+    }),
+    blueprintTypeScriptChapter({
+      id:"blueprint-typescript-p-02", stage:"Expert", title:"Release with observability and a rollback plan",
+      concept:"A production release has a known artifact, configuration contract, health signals, and safe recovery path. Observability should explain behavior without leaking secrets, and schema changes must remain compatible throughout rollback.",
+      topics:["Emit stable correlated events without credentials or sensitive payloads.","Define startup checks, readiness signals, and deployment configuration separately.","Use expand-and-contract schema changes and rehearse rollback against a prior artifact."],
+      code:["type TaskCreatedEvent = { event: \"task.created\"; requestId: string; taskId: string; durationMs: number };","function taskCreatedEvent(requestId: string, taskId: string, durationMs: number): TaskCreatedEvent {","  return { event: \"task.created\", requestId, taskId, durationMs };","}","console.log(JSON.stringify(taskCreatedEvent(\"req-8\", \"task-42\", 12)));"],
+      trace:["The event uses stable fields for correlation and excludes request bodies, tokens, and personal data.","JSON.stringify produces a structured record that a platform can index and correlate by requestId.","A migration must remain compatible with the previous artifact during rollback; breaking changes need expand/backfill/contract."],
+      risks:["Logging raw headers, secrets, or full payloads can turn observability into a data leak.","A successful build does not prove readiness, migration compatibility, or that the prior artifact still runs.","Rollback cannot automatically reverse irreversible data changes; rehearse recovery and preserve backward-compatible schema during rollout."],
+      stretch:"Write a release checklist with artifact digest, readiness checks, migration phase, alert threshold, and rollback rehearsal.",
+      recall:"Why plan schema compatibility before a rollback-capable release?",
+      answer:"The old application may resume against the new schema, so additive changes must remain readable until rollback is no longer needed.",
+      goal:"Create a safe structured event and list evidence required before restoring a previous release.",
+      starter:["type TaskCreatedEvent = { event: \"task.created\"; requestId: string; taskId: string; durationMs: number };","// Return a structured event without credentials or raw request bodies.","// State what must be checked before restoring a previous release."],
+      checks:[check("Use a stable event name and correlation id.","task.created and requestId",/task\.created[\s\S]*requestId/),check("Keep the event limited to reviewed safe fields.","taskId and durationMs",/requestId[\s\S]*taskId[\s\S]*durationMs/),check("Include a duration field for latency analysis.","durationMs",/durationMs/),check("Serialize the event as structured JSON.","JSON.stringify",/JSON\.stringify\s*\(/)],
+      glossaryTerms:[{term:"Structured logging",def:"Writing events as named fields in a machine-readable format for filtering, correlation, and aggregation."},{term:"Readiness check",def:"A signal that an instance can safely receive traffic, distinct from merely being alive."},{term:"Expand-and-contract migration",def:"A rollout that adds compatible schema, migrates use, then removes old schema after the rollback window."}]
+    })
+  );
+
   const csharpPatternLesson = lessons.csharpCore.find((chapter) => chapter.title === "Use pattern matching for explicit states");
   csharpPatternLesson.exampleCode = `static string Describe(object value) => value switch\n{\n    int number when number >= 0 => "non-negative integer",\n    int => "negative integer",\n    string text => "text (" + text.Length + ")",\n    _ => "other"\n};`;
   csharpPatternLesson.walkthrough = ["The first arm matches an integer and applies a non-negative guard.", "The later arms handle negative integers, strings, and all remaining objects."];
@@ -152,6 +292,10 @@
   "exports": { ".": "./dist/index.js" }
 }`;
     packageContract.solutionCode = packageContract.starterCode;
+    packageContract.id = "typescript-complete-typescript-8";
+    packageContract.filename = "package.json";
+    packageContract.command = "Walkthrough-only package metadata review; no command is run.";
+    packageContract.exampleExecution = "walkthrough-only";
     lessons.typescript.push(packageContract);
   }
 
@@ -289,7 +433,7 @@
   };
 
   function buildLesson(language, chapter, index) {
-    const id = `${language}-complete-${chapter.slug}`;
+    const id = chapter.id || language + "-complete-" + chapter.slug;
     const sqlLesson = language === "sql";
     const tasks = (chapter.checks || []).map((item, taskIndex) => ({
       id: `${id}-task-${taskIndex + 1}`, text: item.text, hint: item.hint,
@@ -303,6 +447,7 @@
     });
     return {
       id, title: chapter.title, badge: chapter.stage.toUpperCase(), learningTopics: chapter.topics,
+      glossaryTerms: chapter.glossaryTerms || [], exampleExecution: chapter.exampleExecution || "walkthrough-only",
       filename: chapter.filename || ({ typescript:"main.ts", javascript:"main.js", python:"main.py", sql:"practice.sql", rust:"main.rs", go:"main.go", java:"Main.java", php:"main.php", cpp:"main.cpp", csharp:"Program.cs" })[language],
       command: chapter.command || (sqlLesson ? "SQLite sample database" : "Guided lesson checks"),
       runnerMode: sqlLesson ? "native" : "guided", sourceCheckOnly: !sqlLesson,

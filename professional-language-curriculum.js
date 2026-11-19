@@ -425,6 +425,37 @@
           S("Build and release with Xcode","framework target","An Xcode target defines source, resources, settings, and output for apps, frameworks, or tests.","xcodebuild -scheme Library build","Scheme and destination select a build configuration; SDK support depends on installed Xcode.","CI compiles against the declared Apple SDK and creates an artifact.","Document toolchain, SDK, signing, privacy, tests, and rollback.","Apple SDK integration is unavailable on all platforms.","Build on supported macOS CI and test the binary interface.")
         ]]
       ]
+    },
+    {
+      id:"laravel", name:"Laravel: Modern PHP Web Engineering", kind:"backend / framework", icon:"🔴", color:"#FF2D20", ext:"php", docs:"https://laravel.com/docs",
+      setup:"These lessons target Laravel 11 and PHP 8.2 or newer. Install PHP extensions and Composer, create a Laravel application, configure a local database and queue/cache drivers, and run examples inside that application. Keep secrets in environment configuration outside version control. The Polyglot local runner does not boot Laravel, its database, or its services, so every example is a framework-specific walkthrough rather than a runner exercise.",
+      stages:[
+        ["Foundations and architecture","Beginner",[
+          S("Artisan, app structure, and the HTTP lifecycle","HTTP request lifecycle","A Laravel application combines a Composer-managed PHP project, configuration, routes, middleware, controllers, and services. In Laravel 11, public/index.php starts an HTTP request; bootstrap/app.php configures the application and bootstrap/providers.php lists additional providers. The .env file supplies environment-specific configuration and must stay out of source control.","<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::get('/health', static fn () => response()->json(['ok' => true]));","The PHP opening tag begins the file; use imports Route; get registers a GET route; the arrow function is the handler; response()->json creates the response. Read config('app.name') in application code and keep env() reads inside configuration files.","The web server sends the request to public/index.php. Laravel boots the application and providers, applies middleware, matches /health, invokes the closure, and sends JSON. php artisan route:list displays registered routes.","Create an app, run php artisan about and php artisan route:list, then trace one web and one API request from entry point to response. Label configuration, middleware, route, and controller steps.","Committing .env can expose credentials; calling env() throughout application code can break expectations when configuration is cached.","Trace a missing route, a middleware rejection, and an exception; identify which layer produces each response.","Laravel request lifecycle, entry point","A route handler runs after bootstrap and middleware; Artisan is the command-line entry point for framework tasks."),
+          S("Define routes and controller actions","route model binding","A route maps an HTTP method and URI to an action. Groups share prefixes or middleware; named routes provide stable identifiers; typed controller parameters can receive models through implicit route model binding.","<?php\n\nuse App\\Http\\Controllers\\PostController;\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::prefix('posts')->name('posts.')->group(function (): void {\n    Route::get('/{post}', [PostController::class, 'show'])\n        ->whereNumber('post')\n        ->name('show');\n});\n\n// Controller action: public function show(Post $post): View\n$url = route('posts.show', ['post' => 12]);","Route::get takes a verb, URI, and action; PostController::class names a class; whereNumber constrains the parameter; name assigns posts.show; a typed Post $post action asks Laravel to resolve the model. Route::resource creates conventional CRUD routes, while an invokable controller has one __invoke action.","For /posts/12 Laravel matches the numeric placeholder, resolves Post, and calls show. route('posts.show', ...) builds the URL. A nonnumeric segment fails the constraint; a missing bound model returns not found.","Define index, show, store, and update routes. Inspect them with php artisan route:list and replace a hard-coded URL with a named-route call.","Route parameter names must match implicit binding arguments; embedding URLs throughout templates makes changes brittle.","Test a matching ID, a nonnumeric slug, and an ID with no matching row. Decide whether slug binding should replace the numeric constraint.","named route, implicit binding","Route model binding resolves a route value to a model; a route name is a stable identifier for URL generation."),
+          S("Compose safe Blade views","Blade escaping","Blade combines layouts, sections, and reusable components to render server-side views. Double-curly output is HTML-escaped by default; raw output bypasses escaping and is unsafe for untrusted content.","{{-- resources/views/layouts/app.blade.php --}}\n<title>@yield('title', 'Journal')</title>\n<main>@yield('content')</main>\n{{-- resources/views/posts/show.blade.php --}}\n@extends('layouts.app')\n@section('title', $post->title)\n@section('content')\n    <x-card>\n        <x-slot:heading>{{ $post->title }}</x-slot:heading>\n        <p>{{ $post->body }}</p>\n    </x-card>\n@endsection","Blade directives begin with @; @extends selects a layout; @section fills a named region exposed by @yield; x-card invokes a component; x-slot:heading supplies a named slot; {{ ... }} prints escaped data.","Laravel evaluates the layout and component, inserts the post values, and escapes HTML-sensitive characters. A title containing <script> is rendered as text when printed with double braces.","Build a layout with title and content yields, a post page that extends it, and a reusable card component. Render angle brackets and record what appears in the browser.","Using {!! $value !!} on user-controlled text can enable cross-site scripting. Blade does not make unsafe JavaScript, URL, or raw-HTML contexts safe automatically.","Test quotes, ampersands, markup-looking text, and trusted rich text separately. Keep raw output behind a reviewed sanitization boundary.","Blade layout, component slot, HTML escaping","Blade organizes templates; it does not replace authorization or output-context security checks.")
+        ]],
+        ["Eloquent and the database layer","Intermediate",[
+          S("Design reversible migrations and constraints","database migration","A migration versions a schema change in code. Schema Builder methods define columns, keys, foreign constraints, and indexes; up applies the change and down reverses it.","<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration {\n    public function up(): void\n    {\n        Schema::create('posts', function (Blueprint $table): void {\n            $table->id();\n            $table->foreignId('user_id')->constrained()->cascadeOnDelete();\n            $table->string('slug');\n            $table->unique(['user_id', 'slug']);\n            $table->timestamps();\n        });\n    }\n\n    public function down(): void\n    {\n        Schema::dropIfExists('posts');\n    }\n};","The anonymous class extends Migration; up and down are typed void methods; Schema::create receives a Blueprint callback; foreignId plus constrained creates the conventional foreign key; the composite unique index enforces a per-user slug rule.","php artisan migrate runs pending up methods. Duplicate user_id and slug values are rejected by the database; rolling this migration back drops posts and its constraints.","Create users, posts, and a pivot-table migrations. Add foreign keys and indexes implied by queries, run them on a disposable database, then verify rollback and re-apply.","A cascade delete is a data-retention decision. Changing a live schema without a compatibility and rollback plan can break deployed code.","Test duplicate slugs for one user and the same slug for another. Verify cascade behavior using the deployment database engine.","Schema Builder, foreign key, index","A migration records schema history; a seeder inserts data. A unique index enforces a rule even when requests race."),
+          S("Model records safely with Eloquent","mass assignment","Eloquent models map records to PHP objects and provide querying, persistence, timestamps, and casts. Mass-assignment rules decide which attributes create or fill may set from an array.","<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass Post extends Model\n{\n    protected $fillable = ['title', 'body', 'published_at'];\n\n    protected function casts(): array\n    {\n        return [\n            'published_at' => 'immutable_datetime',\n            'is_published' => 'boolean',\n        ];\n    }\n}","class declares Post; extends Model inherits Eloquent behavior; protected $fillable is an allowlist; casts() returns attribute-to-type rules. By convention Post maps to posts and timestamps are maintained when the table has created_at and updated_at.","Post::create($validated) persists permitted attributes. Reading published_at returns a date object and is_published is cast to bool. A cast changes PHP representation, not the stored schema type.","Add a Post model with a fillable allowlist and casts. Submit a validated array and compare PHP values before and after persistence.","Passing $request->all() to create trusts unvalidated input. An empty $guarded array allows all attributes for mass assignment and is dangerous for request data.","Test omitted nullable values, invalid dates, timestamps, and an attempt to set an administrative field.","Eloquent ORM, fillable, attribute cast","$fillable limits mass assignment; validation checks request rules; neither replaces authorization."),
+          S("Model relationships and eager loading","N+1 query","Eloquent relationship methods describe one-to-one, one-to-many, inverse, and many-to-many links. Property access lazily queries a relation; eager loading retrieves related records before iteration and can prevent N+1 query growth.","<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\nuse Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;\nuse Illuminate\\Database\\Eloquent\\Relations\\HasMany;\nuse Illuminate\\Database\\Eloquent\\Relations\\HasOne;\nuse Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany;\n\nclass Post extends Model\n{\n    public function author(): BelongsTo { return $this->belongsTo(User::class); }\n    public function comments(): HasMany { return $this->hasMany(Comment::class); }\n    public function tags(): BelongsToMany { return $this->belongsToMany(Tag::class); }\n}\n\nclass User extends Model\n{\n    public function profile(): HasOne { return $this->hasOne(Profile::class); }\n}\n\n$posts = Post::query()->with(['author', 'comments'])->latest()->get();","Relationship methods return query-capable relation objects; belongsTo points from Post to its owner; hasMany and belongsToMany describe collections. User can define profile(): HasOne. with() eager-loads before iteration.","Without with(), reading each $post->author in a loop can issue one posts query plus a relationship query per post. With author eager-loaded, Laravel fetches posts and matching authors in a small number of queries.","Add author, profile, comments, and tags relations. Render authors for 100 posts, compare query counts before and after eager loading, and select needed columns while retaining relation keys.","Eager-loading comments does not automatically load every nested relation; omitting required foreign keys from a constrained eager load can prevent matching.","Test zero posts, an absent optional relation, many posts sharing authors, and nested comments.author access.","Eloquent relationship, eager loading","hasOne/hasMany and belongsTo/belongsToMany describe relation direction and cardinality; N+1 is query growth from repeated lazy loads."),
+          S("Build predictable data with factories and seeders","model factory","A model factory defines reusable fake attributes and relationships for tests or local fixtures. A seeder coordinates data creation; factories make a requested record graph repeatable.","<?php\n\nuse App\\Models\\Post;\nuse App\\Models\\User;\n\n$user = User::factory()->create();\nPost::factory()\n    ->count(3)\n    ->for($user, 'author')\n    ->create();","factory() starts a model factory; count(3) requests three records; for attaches each Post to its author relation; create persists them. A seeder's run(): void can call the same factory deliberately.","The fixture has one persisted user and three posts whose author_id refers to that user. Database refresh traits isolate test data between cases.","Define User, Post, and Tag factories, then seed a small editorial dataset with a draft, published post, and post with no tags. Keep production seeders limited to intentional reference data.","Large random fixture graphs make failures hard to reproduce; factories do not validate real external input.","Run a seeder twice in a disposable environment and decide which data should be idempotent. Test empty relations and deleted parents.","model factory, seeder","Factories create test/development records; seeders coordinate fixture or reference-data creation.")
+        ]],
+        ["HTTP defense, validation, and security","Advanced",[
+          S("Validate input with Form Requests","Form Request","A Form Request packages request authorization and validation rules. Laravel validates it before the controller action; invalid browser forms redirect with errors, while JSON requests receive a 422 response with validation details.","<?php\n\nnamespace App\\Http\\Requests;\n\nuse Illuminate\\Foundation\\Http\\FormRequest;\n\nfinal class StorePostRequest extends FormRequest\n{\n    public function authorize(): bool\n    {\n        return $this->user() !== null;\n    }\n\n    public function rules(): array\n    {\n        return [\n            'title' => ['required', 'string', 'max:120'],\n            'body' => ['required', 'string'],\n        ];\n    }\n\n    public function messages(): array\n    {\n        return ['title.required' => 'A title is required.'];\n    }\n}","The class extends FormRequest; authorize decides whether it may proceed; rules returns field-to-rule arrays; messages overrides a default. In the controller, use $request->validated() and persist only that result.","A blank title fails before the controller action. A browser form redirects with session errors; a JSON request receives status 422 and a JSON error object.","Create a request with a required title, maximum length, and bounded tag list. Type-hint it in the controller and use only validated data.","Validation is not authorization, and client-side checks can be bypassed. A broad rule may accept values the domain cannot safely process.","Test missing, null, whitespace-only, maximum-length, over-limit, malformed, and valid values for HTML and JSON clients.","Form Request, validation error","Form Requests validate and may authorize; a Policy answers resource-specific permissions. Use validated data rather than the full request."),
+          S("Filter requests with middleware and guards","middleware","Middleware wraps request handling to apply authentication, throttling, or response headers. Guards determine how a request's user is authenticated; CORS controls which browser origins may read cross-origin responses.","<?php\n\nuse App\\Http\\Controllers\\DashboardController;\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::middleware(['auth', 'throttle:60,1'])->group(function (): void {\n    Route::get('/dashboard', DashboardController::class)->name('dashboard');\n});","middleware() attaches checks to the route group; auth uses the configured guard; throttle:60,1 limits a key to 60 requests per minute; the callback encloses protected routes.","Middleware runs before the dashboard action. A guest is redirected or rejected according to route context; an over-limit client receives a throttled response.","Protect browser routes with the intended guard, limit expensive endpoints, and configure CORS to allow only required origins, methods, and headers.","CORS is not authentication or CSRF protection. Wildcard origins with credentials are unsafe; throttling must not trust a spoofable client header as identity.","Test guest and authenticated requests, allowed and denied origins, preflight, and the rate-limit boundary.","middleware, guard, CORS","Middleware is a request pipeline stage; a guard answers how identity is established; CORS is a browser sharing policy."),
+          S("Authorize model actions with Policies","authorization policy","Authentication identifies the current user; authorization decides whether that user may perform an action. A Policy groups model-specific decisions for controllers and Blade views.","<?php\n\nnamespace App\\Policies;\n\nuse App\\Models\\Post;\nuse App\\Models\\User;\n\nfinal class PostPolicy\n{\n    public function update(User $user, Post $post): bool\n    {\n        return $post->user_id === $user->id;\n    }\n}\n\n// Controller: $this->authorize('update', $post);\n// Blade: @can('update', $post) ... @endcan","The Policy method receives the current User and target Post; its bool result is the decision. Laravel discovers conventional PostPolicy classes. Controllers can call authorize; Blade can conditionally render with @can.","An owner passes the update check; another signed-in user is denied. The controller authorization call aborts with forbidden when the policy returns false.","Write view, update, delete, and administrator cases. Authorize each mutation route and test permissions through HTTP, not by hiding a button alone.","A hidden UI button does not protect an endpoint. Ownership checks must also respect tenant boundaries.","Test owner, other user, guest, administrator, missing record, and cross-tenant record.","Gate, Policy, authorization","Authentication identifies a user; authorization checks an action against a resource or rule."),
+          S("Authenticate API clients with Sanctum","Sanctum personal access token","Sanctum supports cookie-based authentication for first-party SPAs and personal access tokens for other clients. API tokens use Bearer credentials; abilities can limit operations, but the application must still authorize each resource.","<?php\n\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Support\\Facades\\Route;\n\n$plainTextToken = $user->createToken('mobile-client', ['posts:read'])->plainTextToken;\n\nRoute::get('/profile', static fn (Request $request) =>\n    response()->json(['id' => $request->user()->id])\n)->middleware('auth:sanctum');","createToken returns a token result whose plainTextToken is shown once; auth:sanctum authenticates a session or bearer token; Request::user supplies the authenticated principal.","The client securely stores the token and sends Authorization: Bearer <token>; middleware resolves the user before the action reads the ID. Revoking the token removes its server-side credential.","Create an ability-limited token, protect a small route with auth:sanctum, and test valid, absent, revoked, and insufficient-ability credentials. Prefer the cookie/session flow for a first-party SPA.","Never log or repeatedly return the plaintext token. An ability does not replace a Policy check on a model.","Test revocation, logout, ability boundaries, and record ownership. Store credentials in a secure client credential store.","Laravel Sanctum, Bearer token","Sanctum provides first-party SPA session auth and personal tokens; choose the flow based on client trust and deployment.")
+        ]],
+        ["Enterprise internals and tested capstone","Professional",[
+          S("Bind interfaces and inject services","service container","Laravel's service container constructs classes and injects dependencies. Concrete classes can often be auto-resolved; binding an interface tells it which implementation to supply. Service providers organize application bootstrapping.","<?php\n\nuse App\\Contracts\\PaymentGateway;\nuse App\\Services\\StripePaymentGateway;\nuse Illuminate\\Support\\ServiceProvider;\n\nfinal class BillingServiceProvider extends ServiceProvider\n{\n    public function register(): void\n    {\n        $this->app->bind(PaymentGateway::class, StripePaymentGateway::class);\n    }\n}\n\nfinal class CreateInvoice\n{\n    public function __construct(private PaymentGateway $gateway) {}\n}","register binds an interface name to an implementation; ::class produces a class-name string; constructor property promotion declares and stores the dependency using PHP 8.2 syntax; the container resolves CreateInvoice.","When Laravel constructs CreateInvoice it resolves and injects StripePaymentGateway. Tests can bind a fake without changing the use case.","Create a billing interface, bind a production adapter in a provider, inject it into a use case, and replace it with a fake in a unit test. Register added providers in bootstrap/providers.php.","Binding request-specific tenant or user state as a singleton can leak it across requests or jobs. Keep register() for bindings; use boot() for setup that needs resolved services.","Compare bind, singleton, and scoped-per-request/job lifetimes. Test two scopes with different tenant context.","service container, dependency injection, service provider","An interface binding chooses an implementation; a provider is a bootstrap location; scoped lifetime prevents state crossing request/job boundaries."),
+          S("Dispatch domain events and reliable queued work","queued listener","A domain event announces a fact; listeners react without forcing its producer to know every consequence. A queued listener moves slow work to a worker, where retries and failures need operational handling.","<?php\n\nnamespace App\\Events;\n\nfinal class PostPublished\n{\n    public function __construct(public int $postId) {}\n}\n\nnamespace App\\Listeners;\n\nuse App\\Events\\PostPublished;\nuse Illuminate\\Contracts\\Queue\\ShouldQueueAfterCommit;\n\nfinal class SendPublicationNotice implements ShouldQueueAfterCommit\n{\n\n    public function handle(PostPublished $event): void\n    {\n        // Load the post and send a retry-safe notification.\n    }\n}","The event carries a stable record ID; the listener's handle parameter names its event; The ShouldQueueAfterCommit contract queues the listener only after an open transaction commits.","After the application dispatches PostPublished, the worker executes the listener. A transient mail outage can trigger a retry; a failed job remains inspectable and duplicate delivery must be safe.","Move email and image processing out of the response path. Run a queue worker, configure retries/timeouts, record failed jobs, and make the handler idempotent with a stable operation key.","A queued job may run more than once or after related records change. Dispatching before commit can let a worker read data that is not yet visible.","Test rollback, dispatch-after-commit, retry, duplicate delivery, timeout, and failed-job recovery.","domain event, queued job, idempotency","An event describes something that happened; a job is work to perform. Queue delivery is generally at least once, so handlers need retry-safe effects."),
+          S("Shape stable JSON APIs with Resources","API Resource","A JSON Resource defines the public representation of a model or collection. Pagination supplies navigation metadata; eager loading and explicit fields control query cost and accidental disclosure.","<?php\n\nnamespace App\\Http\\Resources;\n\nuse App\\Models\\Post;\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Http\\Resources\\Json\\JsonResource;\n\nfinal class PostResource extends JsonResource\n{\n    public function toArray(Request $request): array\n    {\n        return [\n            'id' => $this->id,\n            'title' => $this->title,\n            'author' => new UserResource($this->whenLoaded('author')),\n        ];\n    }\n}\n\nreturn PostResource::collection(\n    Post::query()->with('author')->latest()->paginate(20)\n);","PostResource extends JsonResource; toArray returns allowlisted fields; whenLoaded includes the nested resource only when loaded; paginate produces a paginator serialized with links and metadata.","Each page returns at most 20 posts plus pagination data. Authors are loaded ahead of serialization rather than queried once per post; unlisted model fields stay out of the response.","Build /api/v1/posts with a Resource, stable fields, bounded pagination, and an explicit error shape. Document the public representation and make a client follow next links.","Serializing an entire model can expose newly added private columns. Unbounded page sizes and request-controlled sort columns create performance or query-injection risks.","Test empty/full pages, maximum page size, omitted relationships, private fields, and a client following pagination links.","Laravel API Resource, pagination","A Resource is a representation boundary; a model is a persistence object. Pagination bounds a response and exposes continuation metadata."),
+          S("Keep writes consistent with transactions and cache","database transaction","A transaction makes related database writes commit or roll back as a unit. Cache stores derived data for faster reads; keys, expiry, invalidation, and tenant boundaries need deliberate design.","<?php\n\nuse App\\Models\\Post;\nuse Illuminate\\Support\\Facades\\Cache;\nuse Illuminate\\Support\\Facades\\DB;\n\nDB::transaction(function () use ($post, $tagIds): void {\n    $post->update(['status' => 'published']);\n    $post->tags()->sync($tagIds);\n});\n\n$popular = Cache::remember(\n    'v1:popular-posts',\n    now()->addMinutes(5),\n    fn () => Post::query()->where('status', 'published')->latest()->limit(10)->get()\n);","DB::transaction executes the callback as a unit; sync updates the pivot relation in that unit; Cache::remember returns a cached value or computes it on a miss; the arrow function delays the query.","If either database write throws, both writes roll back. A cache hit skips the query; values can be stale until expiry unless writes invalidate or refresh the key.","Wrap a multi-table publish operation in a transaction, define a versioned cache key and expiry, then invalidate or rebuild after a successful change. Measure hit rate and query count.","A transaction cannot roll back an email, payment, or external cache write already sent to another system. Shared cache keys can leak tenant data.","Test rollback, concurrent updates, cache miss/hit, invalidation, tenant isolation, and stale-data behavior.","transaction, cache invalidation","A database transaction protects writes in one database; a cache is derived state and needs an explicit freshness policy."),
+          S("Test behavior with feature tests and TDD","feature test","A feature test boots Laravel and checks behavior across routes, middleware, validation, persistence, and responses. Unit tests isolate pure logic; fakes replace external effects while preserving contracts.","<?php\n\nnamespace Tests\\Feature;\n\nuse App\\Models\\User;\nuse Illuminate\\Foundation\\Testing\\RefreshDatabase;\nuse Laravel\\Sanctum\\Sanctum;\nuse Tests\\TestCase;\n\nfinal class StorePostTest extends TestCase\n{\n    use RefreshDatabase;\n\n    public function test_invalid_title_is_rejected(): void\n    {\n        Sanctum::actingAs(User::factory()->create(), ['posts:write']);\n\n        $this->postJson('/api/v1/posts', ['title' => '', 'body' => 'Draft'])\n            ->assertUnprocessable()\n            ->assertJsonValidationErrors('title');\n    }\n}","The test extends Laravel's TestCase; RefreshDatabase isolates relational state; Sanctum::actingAs provides a test principal; postJson sends JSON; chained assertions check status and field errors.","The test runs the route and validation pipeline and fails if an empty title is accepted or the response changes. php artisan test executes the suite.","Write a failing boundary test first, implement the smallest fix, then add valid, unauthorized, duplicate, and persistence cases. Fake queues or HTTP clients instead of making real requests.","A mocked controller test cannot prove middleware, database constraints, or response serialization. Shared mutable test data can make results order-dependent.","Cover min/max lengths, absent/malformed input, authorization, rollback, job dispatch, and a regression test for each fixed bug.","TDD, feature test, test double","A feature test checks collaborating application layers; a unit test isolates logic; a fake controls an external boundary."),
+          S("Capstone: deliver a secure publishing API","production capstone","A production API composes explicit routes and resource shapes, validated input, persistence constraints, authorization, client authentication, reliable asynchronous effects, tests, and operational documentation.","<?php\n\nuse App\\Http\\Controllers\\PostController;\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::middleware('auth:sanctum')->group(function (): void {\n    Route::apiResource('posts', PostController::class)\n        ->only(['index', 'store', 'show']);\n});","The middleware boundary authenticates API callers; apiResource maps REST actions to controller methods; only exposes intended operations. Form Requests, Policies, Resources, and tests belong at their corresponding boundaries.","A client can list, create, and show posts after authentication. A complete implementation validates writes, checks ownership, enforces uniqueness, serializes allowlisted fields, and queues post-commit notices.","Write a contract and request/response examples; migrate users, posts, tags, and indexes; add models, relations, and factories; implement Form Requests, Policies, Sanctum routes, Resources, pagination, a post-commit notification, and feature tests; finish with a runbook and rollout plan.","A successful happy-path request does not prove safety. Protect secrets, prevent cross-tenant access, bound pagination/rate, make jobs retry-safe, and never log bearer tokens or private request bodies.","Demonstrate guest rejection, owner success, other-user denial, invalid input, duplicate handling, empty pagination, transaction rollback, queued retry, and a clean migration/test run before proposing release.","capstone, release engineering","A capstone tests boundaries between layers. A working local feature needs operational configuration, secret handling, monitoring, and rollback planning before release.")
+        ]]
+      ]
     }
   ];
 
@@ -1653,6 +1684,285 @@
     ]
   };
 
+  // One concrete transfer snippet per lesson. These snippets are
+  // walkthrough-only because none of these tracks is configured in the local runner.
+  const transferExamplesByTrack = {
+  "html": [
+    [
+      "<button type=\"button\" aria-expanded=\"false\" aria-controls=\"help\">Help</button>\n<div id=\"help\" hidden>Contact the guide team.</div>",
+      "<label for=\"name\">Name</label>\n<input id=\"name\" name=\"name\" maxlength=\"40\">\n<pre id=\"preview\"></pre>\n<!-- Display submitted text through textContent. -->",
+      "<link rel=\"preload\" href=\"/assets/map.woff2\" as=\"font\" type=\"font/woff2\" crossorigin>",
+      "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Walks</title></head>\n<body><header><a href=\"/\">City walks</a></header><main><h1>Choose a route</h1><article><h2>River loop</h2></article></main></body></html>",
+      "<form action=\"/feedback\" method=\"post\"><label for=\"message\">Feedback</label><textarea id=\"message\" name=\"message\" maxlength=\"500\" required></textarea><button>Send</button></form>",
+      "<link rel=\"stylesheet\" href=\"/assets/guide.css\"><a href=\"/routes/river/\">River route</a><img src=\"/assets/river.webp\" alt=\"River path map\">"
+    ]
+  ],
+  "css": [
+    [
+      ":root { --surface:#fff; --ink:#17212b; --focus:#005fcc; }\n.card { color:var(--ink); background:var(--surface); }\n.card:focus-visible { outline:3px solid var(--focus); }",
+      "@media (prefers-reduced-motion: reduce) { .notice { animation:none; scroll-behavior:auto; } }\n.notice[role=\"status\"] { border-inline-start:4px solid currentColor; }",
+      ".cover { width:100%; aspect-ratio:16 / 9; object-fit:cover; }\n.article { content-visibility:auto; contain-intrinsic-size:auto 40rem; }",
+      ":root { --space:1rem; --ink:#18212a; --surface:#fff; }\n.card { padding:var(--space); color:var(--ink); background:var(--surface); }",
+      "@layer reset, components, utilities;\n@layer components { .button { padding:.7rem 1rem; } .button:focus-visible { outline:3px solid #005fcc; } }",
+      ".cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap:1rem; }\n@media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto; } }"
+    ]
+  ],
+  "bash": [
+    [
+      "tmp=$(mktemp)\ntrap 'rm -f -- \"$tmp\"' EXIT\nprintf '%s\\n' \"$input\" >\"$tmp\"\nvalidate_report \"$tmp\"",
+      "case \"$target\" in -* ) printf 'path must not begin with a dash\\n' >&2; exit 2 ;; esac\ncp -- \"$source\" \"$target\"",
+      "bash -n ./backup.sh\nshellcheck ./backup.sh\nbats test/backup.bats",
+      "backup=$(mktemp \"${TMPDIR:-/tmp}/backup.XXXXXX\")\ntrap 'rm -f -- \"$backup\"' EXIT\ntar -czf \"$backup\" -- \"$source_dir\"\ntar -tzf \"$backup\" >/dev/null",
+      "if ! verify_archive \"$archive\"; then printf 'Restore refused\\n' >&2; exit 1; fi\nrestore_archive \"$archive\" \"$destination\"",
+      "while getopts ':s:d:h' option; do\n  case \"$option\" in s) source_dir=$OPTARG ;; d) destination=$OPTARG ;; h) usage; exit 0 ;; :) usage >&2; exit 2 ;; \\?) usage >&2; exit 2 ;; esac\ndone"
+    ]
+  ],
+  "powershell": [
+    [
+      "$report = Get-ChildItem -LiteralPath $root -File | ForEach-Object { [pscustomobject]@{ Name = $_.Name; Bytes = $_.Length } }\n$report",
+      "$rootPath = [System.IO.Path]::GetFullPath($root).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar\n$itemPath = [System.IO.Path]::GetFullPath($candidate)\nif (-not $itemPath.StartsWith($rootPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Outside approved root.' }",
+      "Describe 'Get-Inventory' { It 'returns one file' { Get-Inventory -Path $TestDrive | Should -HaveCount 1 } }",
+      "function Get-Inventory { [CmdletBinding()] param([Parameter(Mandatory)][string] $Path)\n  Get-ChildItem -LiteralPath $Path -File | ForEach-Object { [pscustomobject]@{ Name=$_.Name; Bytes=$_.Length } }\n}",
+      "Write-Verbose 'Scanning inventory'\n$result = Get-Inventory -Path $Path -ErrorAction Stop\n$result | Export-Csv -LiteralPath $OutputPath -NoTypeInformation",
+      "New-ModuleManifest -Path ./Inventory.psd1 -RootModule Inventory.psm1 -ModuleVersion '1.0.0' -FunctionsToExport @('Get-Inventory')"
+    ]
+  ],
+  "kotlin": [
+    [
+      "suspend fun loadTitle(id: Long): String {\n    val card = api.fetchCard(id)\n    return card.title\n}",
+      "suspend fun loadDashboard(): Dashboard = coroutineScope {\n  val profile = async { repository.profile() }\n  val notices = async { repository.notices() }\n  Dashboard(profile.await(), notices.await())\n}",
+      "fun displayLabel(javaName: String?): String = javaName?.trim()?.takeIf { it.isNotEmpty() } ?: \"Unknown\"",
+      "interface Catalog { suspend fun find(id: Long): Item? }\nclass CatalogService(private val catalog: Catalog) { suspend fun title(id: Long) = catalog.find(id)?.title ?: \"Missing\" }",
+      "val elapsed = measureTimeMillis { repeat(100) { service.load(it.toLong()) } }\nprintln(\"elapsedMs=$elapsed\")",
+      "class CatalogServiceTest { @Test fun missingItemHasFallback() = runTest { assertEquals(\"Missing\", CatalogService(FakeCatalog(emptyMap())).title(7)) } }"
+    ]
+  ],
+  "swift": [
+    [
+      "func loadTitle(id: Int) async throws -> String {\n    let route = try await client.load(id)\n    return route.title\n}",
+      "actor TokenStore { private var token: String?; func replace(with value: String?) { token = value }; func current() -> String? { token } }\nlet token = await store.current()",
+      "final class RefreshController { func start() { Task { [weak self] in await self?.refresh() } }; func refresh() async {} }",
+      "struct Route: Decodable, Sendable { let id: Int; let title: String }\nstruct RouteClient { func load(_ url: URL) async throws -> [Route] { let (data, _) = try await URLSession.shared.data(from: url); return try JSONDecoder().decode([Route].self, from: data) } }",
+      "let clock = ContinuousClock()\nlet start = clock.now\nlet result = try await client.load(url)\nlet elapsed = start.duration(to: clock.now)\nprint(result.count, elapsed)",
+      "// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"RouteClient\", products: [.library(name: \"RouteClient\", targets: [\"RouteClient\"])], targets: [.target(name: \"RouteClient\"), .testTarget(name: \"RouteClientTests\", dependencies: [\"RouteClient\"])])"
+    ]
+  ],
+  "dart": [
+    [
+      "class PriceTag extends StatelessWidget { const PriceTag({super.key, required this.amount}); final int amount; @override Widget build(BuildContext context) => Text('\\$$amount'); }",
+      "import 'dart:isolate';\nFuture<List<int>> parseScores(String source) => Isolate.run(() => source.split(',').map(int.parse).toList());",
+      "class FakeClock implements Clock { FakeClock(this.now); final DateTime now; DateTime current() => now; }",
+      "abstract interface class CatalogRepository { Future<Item?> find(int id); }\nclass CatalogService { CatalogService(this.repository); final CatalogRepository repository; Future<String> title(int id) async => (await repository.find(id))?.title ?? 'Missing'; }",
+      "final elapsed = Stopwatch()..start();\nawait service.loadAll(ids);\nelapsed.stop();\nprint(elapsed.elapsedMilliseconds);",
+      "test('missing item uses fallback', () async { final service = CatalogService(FakeRepository({})); expect(await service.title(7), 'Missing'); });"
+    ]
+  ],
+  "scala": [
+    [
+      "def normalizeTag(raw: String): String = raw.trim.toLowerCase.replace(' ', '-')",
+      "import scala.concurrent.{ExecutionContext, Future}\ndef pair[A, B](left: Future[A], right: Future[B])(using ExecutionContext): Future[(A, B)] = left.zip(right)",
+      "val started = System.nanoTime()\nval bytes = totalBytes(files)\nval elapsedMillis = (System.nanoTime() - started) / 1000000\nprintln(bytes, elapsedMillis)",
+      "import scala.concurrent.{ExecutionContext, Future}\nfinal case class Event(id: Long, kind: String)\ntrait EventStore:\n  def save(event: Event): Future[Unit]\nfinal class EventService(store: EventStore)(using ExecutionContext):\n  def accept(event: Event): Future[Unit] = store.save(event)",
+      "import org.scalacheck.Prop.forAll\nval distinctIsIdempotent = forAll { values: List[Int] =>\n  values.distinct.distinct == values.distinct\n}",
+      "ThisBuild / scalaVersion := \"3.3.6\"\nlibraryDependencies += \"org.scalameta\" %% \"munit\" % \"1.1.1\" % Test"
+    ]
+  ],
+  "r": [
+    [
+      "fit <- lm(dist ~ speed, data = cars)\nplot(fit, which = 1)\nsummary(fit)",
+      "set.seed(42)\nboot_means <- replicate(200, mean(sample(values, replace = TRUE)))\nquantile(boot_means, c(0.025, 0.975))",
+      "testthat::test_that(\"normalization preserves row count\", { result <- normalize_scores(data.frame(score = c(2, 4))); testthat::expect_equal(nrow(result), 2) })",
+      "summarize <- function(data) { stopifnot(all(c(\"id\", \"score\") %in% names(data))); aggregate(score ~ id, data = data, FUN = mean) }",
+      "started <- proc.time()\nsummary <- summarize(records)\nelapsed <- (proc.time() - started)[[\"elapsed\"]]\nmessage(\"rows=\", nrow(summary), \" elapsed_s=\", elapsed)",
+      "renv::snapshot(prompt = FALSE)\nrenv::status()"
+    ]
+  ],
+  "matlab": [
+    [
+      "normalized = (signal - mean(signal)) ./ std(signal);\nassert(all(isfinite(normalized)))",
+      "x = A \\ b;\nrelativeResidual = norm(A*x - b) / max(norm(b), eps);\nassert(relativeResidual < 1e-8)",
+      "function tests = testSummarizeSignal\n    tests = functiontests(localfunctions);\nend\nfunction testEmptyRejected(testCase)\n    verifyError(testCase, @() summarizeSignal([]), 'MATLAB:expectedNonempty');\nend",
+      "function result = summarizeSignal(signal)\n    validateattributes(signal, {'double'}, {'vector', 'finite'});\n    result.mean = mean(signal);\n    result.rms = sqrt(mean(signal.^2));\nend",
+      "started = tic;\nresult = summarizeSignal(signal);\nelapsedSeconds = toc(started);\nfprintf('samples=%d elapsed=%.4f s\\n', numel(signal), elapsedSeconds);",
+      "function tests = testSummarizeSignal\n    tests = functiontests(localfunctions);\nend\nfunction testMean(testCase)\n    result = summarizeSignal([1 3]);\n    verifyEqual(testCase, result.mean, 2);\nend"
+    ]
+  ],
+  "lua": [
+    [
+      "local api = { version = 1, lookup = function(id) return store:get(id) end }\nlocal chunk, err = load(source, \"report-plugin\", \"t\", { api = api })\nif not chunk then return nil, err end\nreturn chunk()",
+      "local safeEnv = { math = { abs = math.abs }, string = { len = string.len } }\nlocal chunk, err = load(source, \"untrusted-plugin\", \"t\", safeEnv)\nif not chunk then return nil, err end\nreturn pcall(chunk)",
+      "local function fake_store(value) return { get = function(_) return value end } end\nlocal store = fake_store(\"ready\")\nassert(store:get() == \"ready\")",
+      "local function create_plugin(api) return { run = function(input) assert(type(input.name) == \"string\"); return api.lookup(input.name) end } end",
+      "local beforeKb = collectgarbage(\"count\")\nlocal started = os.clock()\nlocal ok, value = pcall(plugin.run, {name = key})\nlocal elapsed = os.clock() - started\nlocal afterKb = collectgarbage(\"count\")\nlog_metrics(elapsed, afterKb - beforeKb, ok)",
+      "local supportedApi = 2\nif config.api_version ~= supportedApi then\n  return nil, \"unsupported plugin API version\"\nend\nreturn create_plugin(host_api)"
+    ]
+  ],
+  "perl": [
+    [
+      "open my $in, '<', $path or die \"open input: $!\";\nwhile (my $line = <$in>) { chomp $line; process_record($line); }\nclose $in or die \"close input: $!\";",
+      "use Test::More;\nis(parse_count('12'), 12, 'parses a valid count');\nis(parse_count(''), undef, 'rejects an empty count');\ndone_testing();",
+      "my %counts;\nwhile (my $line = <>) { my ($key) = $line =~ /\\A([A-Z0-9_-]+)\\s/; next unless defined $key; ++$counts{$key}; }",
+      "sub summarize_file { my ($path) = @_; open my $fh, '<', $path or die \"open: $!\"; my $count = 0; ++$count while <$fh>; close $fh or die \"close: $!\"; return $count; }",
+      "my $started = time;\nmy $count = summarize_file($path);\nprintf \"records=%d elapsed=%.3f\\n\", $count, time - $started;",
+      "# cpanfile\nrequires 'Text::CSV_XS', '1.49';"
+    ]
+  ],
+  "haskell": [
+    [
+      "main :: IO ()\nmain = do\n  contents <- readFile \"scores.txt\"\n  print (length (lines contents))",
+      "renderAll :: Show a => [a] -> [String]\nrenderAll = map show\n\nrendered :: [String]\nrendered = renderAll [3, 8, 13]",
+      "import Test.QuickCheck\n\nprop_reverseTwice :: [Int] -> Bool\nprop_reverseTwice values = reverse (reverse values) == values",
+      "data RowError = MissingField String | InvalidScore String deriving (Eq, Show)\nparseRow :: [String] -> Either RowError Int\nparseRow [name, raw]\n  | null name = Left (MissingField \"name\")\n  | otherwise = case reads raw of\n      [(score, \"\")] | score >= 0 -> Right score\n      _ -> Left (InvalidScore raw)\nparseRow _ = Left (MissingField \"columns\")",
+      "import qualified Data.ByteString as BS\nmain :: IO ()\nmain = do\n  bytes <- BS.readFile \"events.bin\"\n  print (BS.length bytes)",
+      "import Data.List (foldl')\nstrictTotal :: [Int] -> Int\nstrictTotal = foldl' (+) 0"
+    ]
+  ],
+  "elixir": [
+    [
+      "send(worker, {:refresh, item_id})\nreceive do\n  {:refreshed, ^item_id} -> :ok\n  {:error, reason} -> {:error, reason}\nafter\n  2_000 -> {:error, :timeout}\nend",
+      "children = [%{id: FeedWorker, start: {FeedWorker, :start_link, [config]}, restart: :transient}]\nSupervisor.start_link(children, strategy: :one_for_one)",
+      "Task.Supervisor.async_stream(ReportTasks, ids, &build_report/1, max_concurrency: 8, timeout: 5_000, on_timeout: :kill_task) |> Enum.to_list()",
+      "defmodule RouteEventSupervisor do\n  use Supervisor\n  def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)\n  @impl true\n  def init(_opts), do: Supervisor.init([{RouteEventWorker, []}], strategy: :one_for_one)\nend",
+      "def handle_event(event) do\n  Logger.metadata(request_id: event.request_id)\n  :telemetry.execute([:route, :processed], %{count: 1}, %{kind: event.kind})\nend",
+      "def project do\n  [app: :route_api, version: \"1.0.0\",\n   releases: [route_api: [include_executables_for: [:unix]]]]\nend"
+    ]
+  ],
+  "fsharp": [
+    [
+      "let loadSummary id = task {\n    let! profile = profileClient.Get id\n    let! orders = orderClient.GetRecent id\n    return { Profile = profile; Orders = orders }\n}",
+      "let toDomain (external: ExternalUser) : Result<User, string> =\n    if String.IsNullOrWhiteSpace external.Id then Error \"missing user id\"\n    else Ok { Id = external.Id; Name = external.DisplayName }",
+      "[<Fact>]\nlet invalidPortsAreRejected () =\n    Assert.Equal(Error \"port must be in 1..65535\", parsePort \"70000\")",
+      "let processRow row =\n    parseRow row |> Result.map renderRow",
+      "let measureLoad ids = task {\n    let started = System.Diagnostics.Stopwatch.StartNew()\n    let! result = service.LoadBatch ids\n    started.Stop()\n    printfn \"items=%d elapsed=%O\" result.Length started.Elapsed\n    return result\n}",
+      "let packageVersion = typeof<Service>.Assembly.GetName().Version\nprintfn \"release assembly version: %O\" packageVersion\n// CI packages this project with dotnet pack."
+    ]
+  ],
+  "objectivec": [
+    [
+      "SEL refresh = @selector(refresh);\nif ([service respondsToSelector:refresh]) {\n    [service performSelector:refresh];\n}",
+      "dispatch_queue_t writes = dispatch_queue_create(\"com.example.cache-write\", DISPATCH_QUEUE_SERIAL);\ndispatch_async(writes, ^{ [cache updateIndex]; });",
+      "id<ProfileStore> store = [[FakeProfileStore alloc] initWithProfile:expectedProfile];\nProfilePresenter *presenter = [[ProfilePresenter alloc] initWithStore:store];\nXCTAssertEqualObjects([presenter title], @\"Avery\");",
+      "@protocol RouteStore <NSObject>\n- (nullable Route *)routeForID:(NSNumber *)identifier;\n@end\n@interface RouteService : NSObject\n- (instancetype)initWithStore:(id<RouteStore>)store;\n@end",
+      "__weak typeof(self) weakSelf = self;\n[self.client loadProfileWithCompletion:^(Profile *profile) {\n    [weakSelf renderProfile:profile];\n}];\n// Do not log the profile payload or access token.",
+      "if (@available(iOS 17.0, *)) {\n    [store loadCurrentFormat];\n} else {\n    [store loadCompatibleFormat];\n}\n// CI verifies: xcodebuild -scheme Library -configuration Release build."
+    ]
+  ]
+};
+
+  const runtimeProfiles = {
+    html:{mechanics:"The browser parser builds a DOM; accessibility APIs expose semantics separately, while resource fetching, style calculation, layout, and paint have distinct failure points.",advanced:"Treat DOM semantics, accessibility-tree state, URL context, and user-controlled text as separate boundaries.",professional:"Release checks include direct-route and resource checks, privacy review, keyboard and assistive-technology checks, and evidence across browsers and viewports.",tradeoff:"Native semantics and browser validation are low-cost defaults; custom interaction or raw content requires explicit keyboard, state, and output-context work.",failure:"A plausible visual result can still expose a wrong accessible name, broken deep link, or executable markup."},
+    css:{mechanics:"The cascade resolves origin, importance, layers, specificity, and source order before computed values feed layout and paint; one change can trigger multiple rendering stages.",advanced:"Measure style, layout, paint, compositing, and cumulative movement separately instead of assuming a short selector is fast.",professional:"Ship reusable tokens and components with documented ownership, accessibility states, viewport coverage, and visual evidence.",tradeoff:"Tokens and layers make ownership clearer but add indirection; avoid specificity escalation and performance hints without profiling.",failure:"A contrast token can be overridden, while content-visibility, animation, or containment can alter focus, sizing, or rendering."},
+    bash:{mechanics:"Bash expands parameters and substitutions before word splitting and pathname expansion; quoting preserves one argument, while pipelines and command substitutions may run in subshell environments.",advanced:"Treat expansions as argument-vector boundaries, exit statuses as data, and temp paths as resources that must be cleaned on every exit.",professional:"A durable CLI needs explicit input grammar, stable exit codes, idempotent backups, verified recovery, stderr diagnostics, and an operator-tested rollback.",tradeoff:"Strict options expose many failures but are not a substitute for explicit checks: errexit has context-sensitive exceptions and pipeline failures need pipefail or direct handling.",failure:"Unquoted paths split or glob, set -e can miss expected contexts, pipeline state may live in a subshell, and a trap can delete an unintended file."},
+    powershell:{mechanics:"The pipeline passes .NET objects between commands; success, error, and native-command streams differ, and scope or remoting boundaries affect visible state.",advanced:"Validate canonical paths and identity before privileged changes; distinguish non-terminating from terminating errors and check native exit codes.",professional:"A module contract includes exported commands, structured output, predictable diagnostics, compatibility, Pester coverage, and versioned release artifacts.",tradeoff:"Object pipelines preserve types but can materialize large results; stream or filter early and use LiteralPath for untrusted paths.",failure:"A path can escape an approved root, a non-terminating error can let a script continue, or formatting can discard object data."},
+    kotlin:{mechanics:"A suspend function is compiled to resumable state-machine machinery; a coroutine suspends without owning a thread, while its dispatcher schedules work on threads.",advanced:"A scope owns child lifetimes; cancellation is cooperative, dispatcher choice is separate from lifecycle, and Java platform types can introduce unchecked null assumptions.",professional:"A service needs injected interfaces, deterministic coroutine tests, latency/allocation evidence, dependency pinning, and a reproducible Gradle build.",tradeoff:"Concurrency can overlap independent I/O but adds cancellation, ordering, and back-pressure obligations; threads and coroutines are different resource models.",failure:"Detached scopes outlive callers, blocking calls still block a thread, sibling failure can cancel structured work, and Java nulls can violate Kotlin expectations."},
+    swift:{mechanics:"ARC retains class instances through strong references; async tasks suspend and resume, actor isolation serializes access to actor state, and Sendable checks values crossing concurrency domains.",advanced:"Actors prevent unsynchronized access to isolated state but await is a reentrancy point; ARC and concurrency are separate concerns.",professional:"A reliable client models transport failures, decoding, cancellation, Sendable boundaries, Instruments evidence, package tests, and supported SDKs.",tradeoff:"Actors and value types clarify ownership and sharing, but actor hops and copies cost time and do not make business operations automatically atomic.",failure:"A strong closure capture can form a retain cycle; actor state can change across await; unchecked Sendable shifts proof to the author."},
+    dart:{mechanics:"An isolate owns its memory and event loop; messages cross isolate boundaries, Futures represent eventual completion, and Streams represent sequences over time.",advanced:"Keep CPU work separate from UI scheduling, pass isolate-safe data, and distinguish immutable widget configuration from mutable application state.",professional:"A resilient client needs repository boundaries, deterministic fakes, offline policy, frame/memory measurements, and a tested release.",tradeoff:"Isolates can use parallel CPU execution but add startup, message, and lifecycle costs; Futures do not themselves imply parallel execution.",failure:"CPU work on the UI isolate drops frames, unbounded streams accumulate work, and fakes can conceal serialization or offline-state defects."},
+    scala:{mechanics:"Scala compiles for the JVM; generic types may erase, collections allocate, and Future computations start when created using an ExecutionContext.",advanced:"Make effect boundaries explicit, reason about eager Future scheduling and failures, then measure allocations and GC on representative JVM workloads.",professional:"A service exposes typed contracts, property-based invariants, pinned sbt builds, structured observability, and load-based latency evidence.",tradeoff:"Immutable transformations simplify reasoning but may allocate; Futures compose asynchronous work but do not provide structured cancellation by themselves.",failure:"Blocking an ExecutionContext starves work, eager Futures start early, and erased generic assumptions can fail at runtime."},
+    r:{mechanics:"R evaluates expressions in environments; vectors are atomic and often vectorized, while data-frame operations may copy or recycle values by length.",advanced:"A statistical result depends on data provenance, missingness, model assumptions, random state, and diagnostics as well as syntax.",professional:"A reproducible analysis records input contracts, lock state, seeds where needed, tests, session information, and uncertainty.",tradeoff:"Vectorization can improve speed and clarity but large intermediate vectors consume memory; profile and chunk when data outgrows RAM.",failure:"NA propagation, silent recycling, factor levels, leakage, and unrecorded random sampling can undermine output."},
+    matlab:{mechanics:"MATLAB arrays are one-based and column-major; numerical operations use optimized libraries, while copy-on-write and temporaries affect cost.",advanced:"Vectorize when it improves the numerical kernel, but inspect dimensions, conditioning, residuals, and allocations; a small residual is not universal proof.",professional:"Record units, provenance, numerical assumptions, tolerance choices, fixtures, environment, and reproducible figures.",tradeoff:"Vectorization often uses optimized kernels but can allocate large temporaries; a loop may be clearer or lower-memory for streaming work.",failure:"Implicit expansion or dimension mismatch changes calculations, ill-conditioned systems magnify error, and empty/nonfinite inputs propagate invalid values."},
+    lua:{mechanics:"Lua tables are reference values with sequence and keyed access; embedded Lua shares a process with its host, which must define API, lifetime, and trust boundaries.",advanced:"A restricted environment removes capabilities only when every path is covered; instruction limits do not bound memory, native calls, or host side effects.",professional:"A plugin contract needs versioned capabilities, validated data, error translation, quotas, compatibility tests, and host observability.",tradeoff:"Small embedded runtimes and table APIs are flexible, but loose contracts and unrestricted globals can expose host privileges.",failure:"A metatable or global may leak capabilities, a cycle defeats naïve traversal, and an instruction hook cannot stop a blocking native call."},
+    perl:{mechanics:"Perl context changes expression behavior, references make nested data explicit, regex matching can backtrack, and file lifetime needs deliberate handling.",advanced:"Use lexical handles, explicit validation, bounded regex/input sizes, and data structures whose cost matches the workload.",professional:"A robust CLI streams large inputs, emits minimal sensitive output, has deterministic tests, declares dependencies, and documents failure codes.",tradeoff:"Concise operators speed text work but context-sensitive coercions and compact regexes can hide assumptions.",failure:"Regex backtracking can become superlinear, global variables leak state, unchecked open failures corrupt results, and slurping can exhaust memory."},
+    haskell:{mechanics:"Pure expressions are lazy values; IO actions describe effects sequenced by main, and Either bind passes Right values onward while short-circuiting at Left.",advanced:"Separate parsing and domain validation, choose strict folds for large accumulations, and preserve actionable context when composing errors.",professional:"An ingestion service needs typed parse failures, bounded memory, explicit IO, invariant tests, dependency control, and operational metrics.",tradeoff:"Laziness enables compositional pipelines but can retain thunks; strictness reduces space leaks but may compute otherwise-unused values.",failure:"A lazy accumulator can retain input, partial functions crash on malformed data, and broad errors lose field or source context."},
+    elixir:{mechanics:"BEAM processes have isolated heaps and exchange copied messages; a GenServer serializes callbacks, while supervisors restart children by child specs and strategy.",advanced:"A restart rebuilds process-local state, mailboxes can grow without bound, and supervision restores availability only when dependencies and restart policy are sound.",professional:"An OTP service needs supervision topology, idempotent handling, bounded task concurrency, telemetry, release configuration, and failure drills.",tradeoff:"Process isolation makes crashes local and concurrency cheap, but state is not durable and delivery is not exactly once.",failure:"A crash erases volatile state, a hot loop exhausts restart intensity, and an unbounded mailbox causes memory pressure."},
+    fsharp:{mechanics:"F# compiles to .NET; immutable values and discriminated unions make state explicit, while task computation expressions compose asynchronous operations.",advanced:"Model expected failure as Result or Option, reserve exceptions for exceptional boundaries, and distinguish task cancellation from domain failure.",professional:"Use narrow interfaces, deterministic tests, pinned packages and SDKs, structured logs, and measured tail latency.",tradeoff:"Immutable models simplify concurrency and tests, while conversions at .NET boundaries may allocate or lose domain meaning.",failure:"Blocking inside async code harms throughput, unhandled exceptions fault tasks, and option/result cases may be collapsed."},
+    objectivec:{mechanics:"Objective-C sends a selector to a receiver and the runtime resolves an implementation dynamically; ARC tracks strong references, and dispatch queues schedule blocks.",advanced:"A serial queue orders only work submitted to that queue; ARC cannot collect a strong cycle, and nullability is part of cross-language API contracts.",professional:"A library needs a small documented header, protocol-based dependencies, ownership/nullability review, XCTest coverage, SDK compatibility, and a reproducible Xcode build.",tradeoff:"Runtime flexibility and Foundation interoperability help, while dynamic calls and broad mutable APIs reduce static guarantees.",failure:"A block can retain self indefinitely, synchronous re-entry can deadlock, and nil or SDK-availability assumptions can break callers."},
+    laravel:{mechanics:"Laravel boots through the HTTP kernel and configured providers; the container resolves bindings, middleware forms a request pipeline, and Eloquent relations compile into SQL.",advanced:"Validation, authentication, authorization, CSRF, CORS, and output escaping protect different boundaries; one does not substitute for another.",professional:"Measure SQL and cache behavior, include tenant identity in every query and key, commit writes before queue side effects, and verify behavior with tests and logs.",tradeoff:"Conventions and facades speed delivery, while explicit bindings, policies, query budgets, and transaction boundaries improve tests and operations.",failure:"Missing tenant scope exposes another customer's rows, lazy relations multiply queries, cache keys leak across contexts, and queued work may see uncommitted or repeated effects."}
+  };
+
+  const laravelTransferExamples = [
+    [
+      "<?php\n\nuse Illuminate\\Support\\Facades\\Route;\nRoute::get('/status', static fn () => response()->json(['service' => 'catalog']));",
+      "<?php\n\nuse App\\Http\\Controllers\\ShowArticleController;\nuse Illuminate\\Support\\Facades\\Route;\nRoute::get('/articles/{article}', ShowArticleController::class)->whereNumber('article');",
+      "@extends('layouts.app')\n@section('title', 'Comment')\n@section('content')<p>{{ $comment->body }}</p>@endsection"
+    ],
+    [
+      "<?php\nSchema::create('orders', function (Blueprint $table): void { $table->id(); $table->foreignId('account_id')->constrained()->cascadeOnDelete(); $table->string('reference'); $table->unique(['account_id', 'reference']); $table->timestamps(); });",
+      "<?php\nclass Order extends Model { protected $fillable = ['reference', 'placed_at']; protected function casts(): array { return ['placed_at' => 'immutable_datetime']; } }",
+      "<?php\n$orders = Order::query()->with(['account', 'lines.product'])->latest()->paginate(25);",
+      "<?php\nAccount::factory()->has(Order::factory()->count(2))->create();"
+    ],
+    [
+      "<?php\npublic function rules(): array { return ['slug' => ['required', 'alpha_dash', 'max:80'], 'tags' => ['array', 'max:8']]; }",
+      "<?php\nRoute::middleware(['auth:sanctum', 'throttle:30,1'])->get('/account', AccountController::class);",
+      "<?php\n$this->authorize('update', $article);\n$article->update($request->validated());",
+      "<?php\nRoute::middleware('auth:sanctum')->get('/profile', static fn (Request $request) => $request->user());"
+    ],
+    [
+      "<?php\nfinal class CreateInvoice { public function __construct(private InvoiceGateway $gateway) {} public function handle(array $input): Invoice { return $this->gateway->create($input); } }",
+      "<?php\nSendReceipt::dispatch($order->id)->afterCommit();",
+      "<?php\nreturn InvoiceResource::collection(Invoice::query()->latest()->paginate());",
+      "<?php\nDB::transaction(function () use ($order): void { $order->update(['status' => 'paid']); PaymentLedger::create(['order_id' => $order->id]); });\nCache::forget('account:'.$order->account_id.':summary');",
+      "<?php\n$this->actingAs($user)->getJson('/api/invoices')->assertOk()->assertJsonPath('data.0.status', 'open');",
+      "<?php\n$response = $this->actingAs($owner)->postJson('/api/articles', $validPayload);\n$response->assertCreated()->assertJsonPath('data.title', $validPayload['title']);\n$this->assertDatabaseHas('articles', ['user_id' => $owner->id, 'title' => $validPayload['title']]);"
+    ]
+  ];
+
+  const buildDepthNotes = (stageIndex, stageName, examples, allowedTrackIds) =>
+    Object.fromEntries(data.filter((track) => allowedTrackIds.includes(track.id)).map((track) => [
+      track.id,
+      track.stages[stageIndex][2].map((item, lessonIndex) => {
+        const profile = runtimeProfiles[track.id];
+        const sample = examples[track.id][lessonIndex];
+        const stageModel = stageIndex === 3
+          ? profile.professional
+          : stageIndex === 2
+            ? profile.advanced
+            : track.id === "laravel" && stageIndex === 0
+              ? "Trace the HTTP request from the public entry point through bootstrap, middleware, route matching, controller or closure, response creation, and error handling."
+              : track.id === "laravel" && stageIndex === 1
+                ? "Think in database rows and query plans: constraints protect invariants, model relations describe traversal, and eager loading changes how many queries a request performs."
+                : profile.mechanics;
+        const rubric = [
+          "The alternate example is valid in " + track.name + " and solves its distinct transfer scenario.",
+          "A line-by-line trace accounts for state changes, observable output, and the named failure path.",
+          "At least one ordinary case and one boundary case have a repeatable check.",
+          "The explanation identifies a concrete performance, security, reliability, or maintenance trade-off."
+        ];
+        return {
+          mentalModel:item.definition + " For a human trace, record each binding, state transition, and observable effect before the next operation. " + stageModel,
+          behavior:item.annotation + " " + profile.mechanics + " Apply the documented execution rules at the call site rather than inferring behavior from a tool or framework name.",
+          useTradeoff:profile.tradeoff + " Choose based on workload, trust boundary, and failure-recovery requirements, not style alone.",
+          walkthrough:[
+            "Write the initial input and state from the original example into a trace table; include only values that can change or affect the result.",
+            "Execute one operation at a time: " + item.annotation,
+            "Compare the final observable result with the lesson trace: " + item.trace,
+            "Failure trace: inject the named mistake, " + item.pitfall + " Stop at the first invalid state or failed contract and identify the cause.",
+            "Boundary trace: test " + item.edge + " Record whether execution returns a fallback, reports an error, omits a result, or leaves state changed."
+          ],
+          misconception:item.pitfall + " Also avoid this runtime assumption: " + profile.failure,
+          boundary:item.edge + " Production boundary: " + profile.failure + " " + profile.professional,
+          connection:stageIndex === 0
+            ? "This " + stageName + " lesson establishes the first mental model for " + item.term + ". Reuse its trace and boundary checks as later layers add state and framework behavior."
+            : "This " + stageName + " lesson extends " + item.term + " from earlier work. Carry its trace and boundary checks into the release and capstone.",
+          requirements:[
+            item.practice + " Before running or submitting, write pseudocode, a state or ownership table, and a normal-case trace.",
+            "Implement the distinct alternate scenario shown below, then check empty, malformed, minimum, or maximum inputs where they apply.",
+            "Document one failure response, its owning boundary, and a regression signal such as a test, assertion, log, metric, browser inspection, or profiler."
+          ],
+          hints:[
+            "Predict the next state before reading the next statement; mark values as copied, shared, mutated, queued, or derived.",
+            "Use the documented toolchain only after predicting the result, then inspect the first divergence instead of patching the final output.",
+            "Turn " + item.edge + " into a specific test input and write the exact expected outcome."
+          ],
+          checks:[
+            "The trace predicts the result without hidden state or unstated input.",
+            "The implementation meets the task requirements and deliberately handles the listed boundary.",
+            "A repeatable check fails before a fix and passes after it; the explanation names a real trade-off."
+          ],
+          alternateExample:sample,
+          rubric,
+          transferReview:{status:"pending",alternateExample:sample,rubric,exampleReview:"pending",rubricReview:"pending"}
+        };
+      })
+    ]));
+
+  const extendedTrackIds = ["html","css","bash","powershell","kotlin","swift","dart","scala","r","matlab","lua","perl","haskell","elixir","fsharp","objectivec"];
+  const advancedDepthNotes = buildDepthNotes(2, "Advanced", Object.fromEntries(extendedTrackIds.map((id) => [id, transferExamplesByTrack[id][0].slice(0, 3)])), extendedTrackIds);
+  const professionalDepthNotes = buildDepthNotes(3, "Professional", Object.fromEntries(extendedTrackIds.map((id) => [id, transferExamplesByTrack[id][0].slice(3, 6)])), extendedTrackIds);
+  const laravelDepthNotes = [0,1,2,3].map((stageIndex) =>
+    buildDepthNotes(stageIndex, ["Beginner","Intermediate","Advanced","Professional"][stageIndex], {laravel:laravelTransferExamples[stageIndex]}, ["laravel"]).laravel
+  );
+
   const exampleReviewOverridesByLessonId = new Map([
     ["css-beginner-1", {status:"reviewed",verification:"walkthrough-reviewed",notes:["Language example reviewer approved the corrected rem/em explanation."]}],
     ["powershell-beginner-3", {status:"reviewed",verification:"walkthrough-reviewed",notes:["Language example reviewer approved the -File pipeline and aligned walkthrough."]}],
@@ -1681,11 +1991,20 @@
       lessons:stage[2].map((item, lessonIndex) => {
         const id = track.id + "-" + ["beginner","intermediate","advanced","professional"][stageIndex] + "-" + (lessonIndex + 1);
         const exampleReviewOverride = exampleReviewOverridesByLessonId.get(id);
-        const pendingExampleReview = exampleReviewOverride?.status === "pending";
-        const depth = stageIndex === 0
-          ? depthNotes[track.id]?.[lessonIndex]
-          : stageIndex === 1 ? intermediateDepthNotes[track.id]?.[lessonIndex] : null;
-        const isCapstone = stageIndex === 3 && lessonIndex === 0;
+        const newlyAuthoredDepth = stageIndex >= 2 || track.id === "laravel";
+        const pendingExampleReview = exampleReviewOverride?.status === "pending" || newlyAuthoredDepth;
+        const depth = track.id === "laravel"
+          ? laravelDepthNotes[stageIndex]?.[lessonIndex]
+          : stageIndex === 0
+            ? depthNotes[track.id]?.[lessonIndex]
+            : stageIndex === 1
+              ? intermediateDepthNotes[track.id]?.[lessonIndex]
+              : stageIndex === 2
+                ? advancedDepthNotes[track.id]?.[lessonIndex]
+                : professionalDepthNotes[track.id]?.[lessonIndex];
+        const isCapstone = stageIndex === 3 && (track.id === "laravel"
+          ? /^Capstone:/i.test(item.title)
+          : lessonIndex === 0);
         const goals = [
           "Understand " + item.term + " in " + track.name + ".",
           "Trace the example and explain its result.",
@@ -1705,6 +2024,8 @@
             detailList("Coding practice requirements", depth.requirements) +
             detailList("Hints", depth.hints) +
             detailList("Check your work", depth.checks) +
+            "<p><strong>Transfer example (walkthrough-only):</strong></p><pre><code>" + esc(depth.transferReview?.alternateExample || depth.alternateExample || "") + "</code></pre>" +
+            detailList("Transfer self-check rubric", depth.transferReview?.rubric || depth.rubric || []) +
             "<p><strong>Where this connects next:</strong> " + esc(depth.connection) + "</p>" +
             "<p><strong>Execution availability:</strong> This example is a language-specific walkthrough. The Polyglot local runner is not configured to execute " + esc(track.name) + "; use the setup guidance and a suitable local toolchain for execution.</p></section>"
           : "";
@@ -1718,10 +2039,13 @@
             depthReview:{
               status:pendingExampleReview ? "needs-review" : "deep-reviewed",
               ...(!pendingExampleReview ? (stageIndex === 0 ? {batch:"beginner-foundations-2026-11",reviewedAt:"2026-11-05"} : {batch:"intermediate-foundations-2026-11",reviewedAt:"2026-11-05"}) : {}),
-              scope:["mental-model","runtime-behavior","why-and-trade-offs","worked-trace","misconceptions","boundaries","practice-requirements-hints-checks","course-connections"]
+              scope:["mental-model","runtime-behavior","why-and-trade-offs","worked-trace","misconceptions","boundaries","practice-requirements-hints-checks","course-connections",...(depth.transferReview ? ["transfer-review-pending"] : [])],
+              ...(depth.transferReview ? {transferReview:depth.transferReview} : {})
             },
             exampleReview:exampleReviewOverride
               ? exampleReviewOverride
+              : newlyAuthoredDepth
+              ? {status:"pending",verification:"walkthrough-only",notes:["Newly authored transfer example awaits language-example review."]}
               : stageIndex === 1
               ? {status:"reviewed",verification:track.id === "powershell" && lessonIndex === 1 ? "runtime-executed" : "walkthrough-reviewed",...(track.id === "powershell" && lessonIndex === 1 ? {runtime:"Windows PowerShell 5.1.26100.9818"} : {})}
               : {status:"reviewed",verification:track.id === "powershell" ? "runtime-executed" : "walkthrough-reviewed",...(track.id === "elixir" && lessonIndex === 0 ? {notes:["Clarified variable rebinding and ^ pinning after reviewer feedback."]} : {})},

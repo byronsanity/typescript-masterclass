@@ -193,6 +193,14 @@ class PolyglotApp {
     this.lessonRetentionSession = null;
     this.portfolioSelectedProjectId = null;
     this.independentChallenge = null;
+    this.challengeCatalog = Array.isArray(window.POLYGLOT_CODING_CHALLENGES) ? window.POLYGLOT_CODING_CHALLENGES : [];
+    this.challengeSelectedId = null;
+    this.challengeHintLevels = Object.create(null);
+    this.challengeEditorialRevealed = new Set();
+    this.challengeExternalConfirmations = new Map();
+    this.challengeLastResults = Object.create(null);
+    this.challengeRunning = false;
+    this.challengeReturnFocus = null;
 
     // Audio setup
     this.audioCtx = null;
@@ -500,6 +508,59 @@ class PolyglotApp {
     this.domBtnCloseDiagnostic = document.getElementById("btn-close-diagnostic");
     this.domDiagnosticLanguageFilter = document.getElementById("diagnostic-language-filter");
     this.domDiagnosticContent = document.getElementById("diagnostic-content");
+
+    // Coding challenge catalog and solve workspace
+    this.domBtnOpenChallenges = document.getElementById("btn-open-challenges");
+    this.domChallengeSolvedCount = document.getElementById("challenge-solved-count");
+    this.domModalChallenges = document.getElementById("modal-challenges");
+    this.domBtnCloseChallenges = document.getElementById("btn-close-challenges");
+    this.domBtnChallengeBackToLesson = document.getElementById("btn-challenge-back-to-lesson");
+    this.domChallengeTrackFilter = document.getElementById("challenge-track-filter");
+    this.domChallengeDifficultyFilter = document.getElementById("challenge-difficulty-filter");
+    this.domChallengeTopicFilter = document.getElementById("challenge-topic-filter");
+    this.domChallengeStatusFilter = document.getElementById("challenge-status-filter");
+    this.domChallengeSearch = document.getElementById("challenge-search");
+    this.domChallengeTrackStats = document.getElementById("challenge-track-stats");
+    this.domChallengeRuntimeNote = document.getElementById("challenge-runtime-note");
+    this.domChallengeFilterCount = document.getElementById("challenge-filter-count");
+    this.domChallengeProblemList = document.getElementById("challenge-problem-list");
+    this.domChallengeModeTrack = document.getElementById("challenge-mode-track");
+    this.domChallengeProblemTitle = document.getElementById("challenge-problem-title");
+    this.domChallengeProblemBadges = document.getElementById("challenge-problem-badges");
+    this.domChallengeTopicTags = document.getElementById("challenge-topic-tags");
+    this.domChallengeStatement = document.getElementById("challenge-statement");
+    this.domChallengeConstraints = document.getElementById("challenge-constraints");
+    this.domChallengeInputFormat = document.getElementById("challenge-input-format");
+    this.domChallengeOutputFormat = document.getElementById("challenge-output-format");
+    this.domChallengeSamples = document.getElementById("challenge-samples");
+    this.domChallengeRelatedLessons = document.getElementById("challenge-related-lessons");
+    this.domChallengeExternalPanel = document.getElementById("challenge-external-panel");
+    this.domChallengeExternalInstructions = document.getElementById("challenge-external-instructions");
+    this.domChallengeExternalCommand = document.getElementById("challenge-external-command");
+    this.domChallengeExternalDocs = document.getElementById("challenge-external-docs");
+    this.domChallengeExternalAcceptance = document.getElementById("challenge-external-acceptance");
+    this.domChallengeExternalCheckbox = document.getElementById("challenge-external-checkbox");
+    this.domBtnChallengeExternalVerify = document.getElementById("btn-challenge-external-verify");
+    this.domChallengeExternalStatus = document.getElementById("challenge-external-status");
+    this.domChallengeHintsDisclosure = document.getElementById("challenge-hints-disclosure");
+    this.domChallengeHintsSummary = document.getElementById("challenge-hints-summary");
+    this.domChallengeHintsList = document.getElementById("challenge-hints-list");
+    this.domBtnChallengeNextHint = document.getElementById("btn-challenge-next-hint");
+    this.domChallengeEditorial = document.getElementById("challenge-editorial-section");
+    this.domChallengeSubmissionHistory = document.getElementById("challenge-submission-history");
+    this.domChallengeEditorLanguage = document.getElementById("challenge-editor-language");
+    this.domChallengeCodeEditor = document.getElementById("challenge-code-editor");
+    this.domChallengeCustomInputLabel = document.getElementById("challenge-custom-input-label");
+    this.domChallengeCustomInputCaption = document.getElementById("challenge-custom-input-caption");
+    this.domChallengeCustomInput = document.getElementById("challenge-custom-input");
+    this.domChallengeCustomInputHelp = document.getElementById("challenge-custom-input-help");
+    this.domChallengeRunnerState = document.getElementById("challenge-runner-state");
+    this.domChallengeRunnerGuidance = document.getElementById("challenge-runner-guidance");
+    this.domBtnChallengeReset = document.getElementById("btn-challenge-reset");
+    this.domBtnChallengeRunSamples = document.getElementById("btn-challenge-run-samples");
+    this.domBtnChallengeRunCustom = document.getElementById("btn-challenge-run-custom");
+    this.domBtnChallengeSubmit = document.getElementById("btn-challenge-submit");
+    this.domChallengeTestResults = document.getElementById("challenge-test-results");
   }
 
   bindEvents() {
@@ -512,6 +573,48 @@ class PolyglotApp {
     this.domStudyToolsMenu?.addEventListener("click", (event) => {
       if (event.target.closest("button")) this.domStudyToolsMenu.open = false;
     });
+    this.domBtnOpenChallenges?.addEventListener("click", () => this.openChallengesModal());
+    this.domBtnCloseChallenges?.addEventListener("click", () => this.closeModals());
+    this.domBtnChallengeBackToLesson?.addEventListener("click", () => {
+      this.closeModals();
+      this.domCodeEditor.focus();
+    });
+    this.domModalChallenges?.addEventListener("click", (event) => {
+      if (event.target === this.domModalChallenges) this.closeModals();
+    });
+    this.domModalChallenges?.addEventListener("keydown", (event) => this.handleChallengesKeydown(event));
+    [this.domChallengeTrackFilter, this.domChallengeDifficultyFilter, this.domChallengeTopicFilter, this.domChallengeStatusFilter]
+      .filter(Boolean).forEach((control) => control.addEventListener("change", () => this.renderChallengeBrowser()));
+    this.domChallengeSearch?.addEventListener("input", () => this.renderChallengeBrowser());
+    this.domChallengeProblemList?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-challenge-select]");
+      if (button) this.selectCodingChallenge(button.dataset.challengeSelect);
+    });
+    this.domChallengeRelatedLessons?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-challenge-lesson]");
+      if (!button) return;
+      const courseId = button.dataset.courseId;
+      const lessonIndex = Number(button.dataset.lessonIndex);
+      if (this.courses[courseId] && Number.isInteger(lessonIndex) && lessonIndex >= 0) {
+        this.closeModals();
+        this.loadCourse(courseId, lessonIndex);
+      }
+    });
+    this.domChallengeCodeEditor?.addEventListener("input", () => {
+      this.saveChallengeDraft();
+      this.updateChallengeExternalVerification();
+    });
+    this.domChallengeCustomInput?.addEventListener("input", () => this.saveChallengeCustomInput());
+    this.domChallengeExternalCheckbox?.addEventListener("change", () => this.updateChallengeExternalConfirmation());
+    this.domBtnChallengeExternalVerify?.addEventListener("click", () => this.recordChallengeExternalVerification());
+    this.domBtnChallengeNextHint?.addEventListener("click", () => this.revealNextChallengeHint());
+    this.domChallengeEditorial?.addEventListener("click", (event) => {
+      if (event.target.closest("[data-challenge-reveal-editorial]")) this.revealChallengeEditorial();
+    });
+    this.domBtnChallengeReset?.addEventListener("click", () => this.resetChallengeDraft());
+    this.domBtnChallengeRunSamples?.addEventListener("click", () => this.runChallenge("samples"));
+    this.domBtnChallengeRunCustom?.addEventListener("click", () => this.runChallenge("custom"));
+    this.domBtnChallengeSubmit?.addEventListener("click", () => this.runChallenge("submit"));
     this.domCourseSelectorBtn.addEventListener("click", () => this.openCoursesModal());
     this.domLogoHomeBtn.addEventListener("click", () => this.openCoursesModal());
     this.domBtnOpenSyllabus.addEventListener("click", () => this.openSyllabusModal());
@@ -774,6 +877,7 @@ class PolyglotApp {
 
     this.renderCurrentLesson();
     this.updateProgressBar();
+    this.updateChallengeHeaderCount();
   }
 
   renderCurrentLesson() {
@@ -1794,7 +1898,7 @@ class PolyglotApp {
     if (key === "cc_completed_lessons" || key === "cc_study_topics" || key === "polyglot_study_topics_v1" || key.startsWith("cc_passed_tasks_")) return "string-array";
     if (key === "cc_socratic_notes") return "string-map";
     if (key === "cc_diagnostic_drafts") return "diagnostic-map";
-    if (["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_socratic_answers", "cc_diagnostic_results", "cc_learning_notebook", "cc_lesson_retention_v1", "cc_independent_evidence", "cc_external_practice", "cc_portfolio_entries"].includes(key) || key.startsWith("cc_capstone_reflection_")) return "record-map";
+    if (["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_socratic_answers", "cc_diagnostic_results", "cc_learning_notebook", "cc_lesson_retention_v1", "cc_independent_evidence", "cc_external_practice", "cc_portfolio_entries", "cc_challenge_bank_progress_v1"].includes(key) || key.startsWith("cc_capstone_reflection_")) return "record-map";
     return null;
   }
 
@@ -1848,6 +1952,29 @@ class PolyglotApp {
           (value.lastLessonSelfRating === undefined || value.lastLessonSelfRating === null || value.lastLessonSelfRating === "" || value.lastLessonSelfRating === "recalled" || value.lastLessonSelfRating === "again") &&
           (value.lastLessonLaterRating === undefined || value.lastLessonLaterRating === "recalled" || value.lastLessonLaterRating === "again") &&
           (value.awaitingLessonSelfRating === undefined || typeof value.awaitingLessonSelfRating === "boolean");
+      } else if (key === "cc_challenge_bank_progress_v1") {
+        const progressFields = new Set(["status", "bestPassed", "totalCases", "points", "solvedAt", "updatedAt", "mode", "codeFingerprint", "submissions"]);
+        const submissionFields = new Set(["submittedAt", "mode", "verdict", "passedCases", "totalCases", "durationMs", "codeFingerprint"]);
+        const validDate = (item) => typeof item === "string" && Number.isFinite(Date.parse(item));
+        const validSubmission = (item) => plainObject(item) &&
+          Object.keys(item).every((field) => submissionFields.has(field)) &&
+          validDate(item.submittedAt) &&
+          ["submission", "sample-run", "custom-run", "learner-reported-external"].includes(item.mode) &&
+          typeof item.verdict === "string" && item.verdict.length <= 100 &&
+          Number.isSafeInteger(item.passedCases) && item.passedCases >= 0 &&
+          Number.isSafeInteger(item.totalCases) && item.totalCases >= item.passedCases &&
+          Number.isSafeInteger(item.durationMs) && item.durationMs >= 0 &&
+          typeof item.codeFingerprint === "string" && item.codeFingerprint.length <= 64;
+        valueValid = plainObject(value) &&
+          Object.keys(value).every((field) => progressFields.has(field)) &&
+          ["attempted", "solved"].includes(value.status) &&
+          Number.isSafeInteger(value.bestPassed) && value.bestPassed >= 0 &&
+          Number.isSafeInteger(value.totalCases) && value.totalCases >= value.bestPassed &&
+          Number.isSafeInteger(value.points) && value.points >= 0 &&
+          (value.solvedAt === null || validDate(value.solvedAt)) && validDate(value.updatedAt) &&
+          ["local-runner", "learner-reported-external"].includes(value.mode) &&
+          typeof value.codeFingerprint === "string" && value.codeFingerprint.length <= 64 &&
+          Array.isArray(value.submissions) && value.submissions.length <= 10 && value.submissions.every(validSubmission);
       } else valueValid = plainObject(value);
       if (!safeMapKey(entryKey) || !valueValid) {
         invalid = true;
@@ -1893,7 +2020,8 @@ class PolyglotApp {
         cc_learning_notebook: "updatedAt",
         cc_lesson_retention_v1: "updatedAt",
         cc_portfolio_entries: "updatedAt",
-        cc_independent_evidence: "updatedAt"
+        cc_independent_evidence: "updatedAt",
+        cc_challenge_bank_progress_v1: "updatedAt"
       };
       const field = timestampFields[key] || "updatedAt";
       combined = { ...restored, ...current };
@@ -3954,9 +4082,11 @@ class PolyglotApp {
       const data = await response.json();
       this.runtimeInventory = data.runtimes;
       this.updateRunnerMethodNote();
+      if (this.domModalChallenges?.classList.contains("active")) this.renderChallengeBrowser();
     } catch {
       this.runtimeInventory = null;
       this.updateRunnerMethodNote();
+      if (this.domModalChallenges?.classList.contains("active")) this.renderChallengeBrowser();
     }
   }
 
@@ -4864,7 +4994,797 @@ class PolyglotApp {
     if (this.domTranscriptHonorsDisplay) this.domTranscriptHonorsDisplay.textContent = progressLabel;
   }
 
+  challengeNode(tagName, text = "", className = "") {
+    const node = document.createElement(tagName);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  getChallengeProgressMap() {
+    const saved = this.readLocalJSON("cc_challenge_bank_progress_v1", {});
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : Object.create(null);
+  }
+
+  getChallengeRecord(problemId) {
+    const map = this.getChallengeProgressMap();
+    const record = Object.hasOwn(map, problemId) ? map[problemId] : null;
+    return record && typeof record === "object" && !Array.isArray(record) ? record : null;
+  }
+
+  getChallengeStatus(problemId) {
+    const record = this.getChallengeRecord(problemId);
+    if (record?.status === "solved") return "solved";
+    if (record?.status === "attempted" || (Array.isArray(record?.submissions) && record.submissions.length)) return "attempted";
+    return "unsolved";
+  }
+
+  getChallengeStats(courseId) {
+    const challenges = this.challengeCatalog.filter((item) => item.courseId === courseId);
+    const solved = challenges.filter((item) => this.getChallengeStatus(item.id) === "solved");
+    return {
+      total: challenges.length,
+      solved: solved.length,
+      points: solved.reduce((sum, item) => sum + Math.max(0, Number(item.points) || 0), 0)
+    };
+  }
+
+  updateChallengeHeaderCount() {
+    if (!this.domChallengeSolvedCount) return;
+    const course = this.getCurrentCourse();
+    const stats = this.getChallengeStats(this.currentCourseId);
+    this.domChallengeSolvedCount.textContent = `${stats.solved} / ${stats.total}`;
+    this.domChallengeSolvedCount.setAttribute("aria-label", `${stats.solved} of ${stats.total} coding challenges solved for ${course?.name || this.currentCourseId}`);
+    this.domBtnOpenChallenges?.setAttribute("aria-label", `Coding challenges: ${stats.solved} of ${stats.total} solved for ${course?.name || this.currentCourseId}`);
+  }
+
+  populateChallengeTrackFilter() {
+    if (!this.domChallengeTrackFilter) return;
+    const current = this.courses[this.currentCourseId];
+    this.domChallengeTrackFilter.replaceChildren();
+    this.domChallengeTrackFilter.add(new Option(`Current track — ${current?.name || this.currentCourseId}`, this.currentCourseId));
+    this.domChallengeTrackFilter.add(new Option("All tracks (supplemental)", "all"));
+    Object.values(this.courses).filter((course) => course.id !== this.currentCourseId && this.challengeCatalog.some((item) => item.courseId === course.id))
+      .forEach((course) => this.domChallengeTrackFilter.add(new Option(course.name, course.id)));
+  }
+
+  openChallengesModal() {
+    if (!this.domModalChallenges) return;
+    this.challengeReturnFocus = document.activeElement;
+    this.populateChallengeTrackFilter();
+    this.domChallengeTrackFilter.value = this.currentCourseId;
+    this.domChallengeDifficultyFilter.value = "all";
+    this.domChallengeTopicFilter.value = "all";
+    this.domChallengeStatusFilter.value = "all";
+    this.domChallengeSearch.value = "";
+    this.domModalChallenges.classList.add("active");
+    this.domModalChallenges.setAttribute("aria-hidden", "false");
+    this.renderChallengeBrowser();
+    this.domChallengeTrackFilter.focus();
+  }
+
+  handleChallengesKeydown(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.closeModals();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const dialog = this.domModalChallenges?.querySelector('[role="dialog"]');
+    const focusable = Array.from(dialog?.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex]:not([tabindex='-1'])") || [])
+      .filter((node) => !node.hidden && node.getClientRects().length > 0);
+    if (!focusable.length) {
+      event.preventDefault();
+      dialog?.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  renderChallengeBrowser() {
+    if (!this.domChallengeProblemList) return;
+    const trackId = this.domChallengeTrackFilter.value || this.currentCourseId;
+    const trackChallenges = this.challengeCatalog.filter((item) => trackId === "all" || item.courseId === trackId);
+    const topics = Array.from(new Set(trackChallenges.flatMap((item) => Array.isArray(item.topics) ? item.topics : [])))
+      .filter((topic) => typeof topic === "string").sort((a, b) => a.localeCompare(b));
+    const previousTopic = this.domChallengeTopicFilter.value;
+    this.domChallengeTopicFilter.replaceChildren(new Option("All topics", "all"));
+    topics.forEach((topic) => this.domChallengeTopicFilter.add(new Option(topic, topic)));
+    this.domChallengeTopicFilter.value = topics.includes(previousTopic) ? previousTopic : "all";
+
+    const difficulty = this.domChallengeDifficultyFilter.value;
+    const topic = this.domChallengeTopicFilter.value;
+    const status = this.domChallengeStatusFilter.value;
+    const query = this.domChallengeSearch.value.trim().toLocaleLowerCase();
+    const filtered = trackChallenges.filter((item) => {
+      if (difficulty !== "all" && item.difficulty !== difficulty) return false;
+      if (topic !== "all" && !(item.topics || []).includes(topic)) return false;
+      if (status !== "all" && this.getChallengeStatus(item.id) !== status) return false;
+      if (!query) return true;
+      const courseName = this.courses[item.courseId]?.name || item.courseId;
+      return [item.title, item.statement, courseName, ...(item.topics || [])].join(" ").toLocaleLowerCase().includes(query);
+    });
+
+    if (!filtered.some((item) => item.id === this.challengeSelectedId)) this.challengeSelectedId = filtered[0]?.id || null;
+    this.domChallengeFilterCount.textContent = `${filtered.length} problem${filtered.length === 1 ? "" : "s"}`;
+    this.renderChallengeStats(trackId);
+    this.renderChallengeProblemList(filtered);
+    this.renderChallengeWorkspace();
+  }
+
+  appendChallengeTrackStat(container, course) {
+    const stats = this.getChallengeStats(course.id);
+    const card = this.challengeNode("div", "", "challenge-stat-card");
+    const name = this.challengeNode("strong", course.name);
+    const result = this.challengeNode("span", `${stats.solved} / ${stats.total} solved · ${stats.points} points earned`);
+    card.append(name, result);
+    container.appendChild(card);
+  }
+
+  renderChallengeStats(trackId) {
+    this.domChallengeTrackStats.replaceChildren();
+    if (trackId !== "all") {
+      const course = this.courses[trackId];
+      if (course) this.appendChallengeTrackStat(this.domChallengeTrackStats, course);
+      return;
+    }
+    const current = this.courses[this.currentCourseId];
+    if (current) this.appendChallengeTrackStat(this.domChallengeTrackStats, current);
+    const details = this.challengeNode("details", "", "challenge-all-track-stats");
+    const summary = this.challengeNode("summary", "All track totals (supplemental cross-track view)");
+    const grid = this.challengeNode("div", "", "challenge-stat-grid");
+    Object.values(this.courses).filter((course) => this.challengeCatalog.some((item) => item.courseId === course.id))
+      .forEach((course) => this.appendChallengeTrackStat(grid, course));
+    details.append(summary, grid);
+    this.domChallengeTrackStats.appendChild(details);
+  }
+
+  renderChallengeProblemList(challenges) {
+    this.domChallengeProblemList.replaceChildren();
+    if (!challenges.length) {
+      this.domChallengeProblemList.appendChild(this.challengeNode("p", "No challenges match these filters.", "challenge-empty-state"));
+      return;
+    }
+    challenges.forEach((problem) => {
+      const selected = problem.id === this.challengeSelectedId;
+      const status = this.getChallengeStatus(problem.id);
+      const button = this.challengeNode("button", "", `challenge-problem-card${selected ? " selected" : ""}`);
+      button.type = "button";
+      button.dataset.challengeSelect = problem.id;
+      button.setAttribute("aria-pressed", String(selected));
+      const heading = this.challengeNode("strong", problem.title);
+      const meta = this.challengeNode("span", `${this.courses[problem.courseId]?.name || problem.courseId} · ${problem.difficulty} · ${problem.points} points`, "challenge-problem-meta");
+      const badgeRow = this.challengeNode("span", "", "challenge-problem-badges");
+      badgeRow.appendChild(this.challengeNode("span", status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Unsolved", `challenge-status-badge status-${status}`));
+      badgeRow.appendChild(this.challengeNode("span", problem.executionMode === "walkthrough" || problem.walkthroughOnly ? "Walkthrough" : "Local runner", `challenge-mode-badge ${problem.executionMode === "walkthrough" || problem.walkthroughOnly ? "walkthrough" : "runner"}`));
+      button.append(heading, meta, badgeRow);
+      this.domChallengeProblemList.appendChild(button);
+    });
+  }
+
+  selectCodingChallenge(problemId) {
+    if (!this.challengeCatalog.some((item) => item.id === problemId)) return;
+    this.challengeSelectedId = problemId;
+    this.challengeHintLevels[problemId] = this.challengeHintLevels[problemId] || 0;
+    this.renderChallengeBrowser();
+    this.domChallengeProblemTitle.focus?.();
+  }
+
+  renderChallengeWorkspace() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId) || null;
+    if (!problem) {
+      this.domChallengeProblemTitle.textContent = "Select a challenge";
+      this.domChallengeProblemBadges.replaceChildren();
+      this.domChallengeTopicTags.replaceChildren();
+      this.domChallengeStatement.replaceChildren();
+      this.domChallengeConstraints.replaceChildren();
+      this.domChallengeInputFormat.textContent = "";
+      this.domChallengeOutputFormat.textContent = "";
+      this.domChallengeSamples.replaceChildren();
+      this.domChallengeRelatedLessons.replaceChildren();
+      this.domChallengeExternalPanel.hidden = true;
+      this.domChallengeHintsList.replaceChildren();
+      this.domChallengeEditorial.replaceChildren();
+      this.domChallengeSubmissionHistory.replaceChildren();
+      this.domChallengeCodeEditor.value = "";
+      this.domChallengeCodeEditor.disabled = true;
+      this.domChallengeCustomInput.value = "";
+      this.domChallengeCustomInput.disabled = true;
+      this.domChallengeRunnerGuidance.textContent = "Choose a problem to see runner instructions.";
+      this.domChallengeRuntimeNote.textContent = "";
+      this.domChallengeTestResults.replaceChildren();
+      this.updateChallengeRunnerControls(null);
+      return;
+    }
+
+    const course = this.courses[problem.courseId];
+    const walkthrough = this.isWalkthroughChallenge(problem);
+    const status = this.getChallengeStatus(problem.id);
+    this.domChallengeProblemTitle.textContent = problem.title;
+    this.domChallengeModeTrack.textContent = `${course?.name || problem.courseId} · ${problem.difficulty} · ${walkthrough ? "Walkthrough / external tool" : "Local runner"}`;
+    this.domChallengeProblemBadges.replaceChildren();
+    this.domChallengeProblemBadges.append(
+      this.challengeNode("span", problem.difficulty, `challenge-difficulty-badge difficulty-${String(problem.difficulty).toLowerCase()}`),
+      this.challengeNode("span", walkthrough ? "Walkthrough / external tool" : "Local runner", `challenge-mode-badge ${walkthrough ? "walkthrough" : "runner"}`),
+      this.challengeNode("span", status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Unsolved", `challenge-status-badge status-${status}`),
+      this.challengeNode("span", `${Number(problem.points) || 0} points`)
+    );
+    this.domChallengeTopicTags.replaceChildren();
+    (Array.isArray(problem.topics) ? problem.topics : []).forEach((item) => this.domChallengeTopicTags.appendChild(this.challengeNode("span", item, "challenge-topic-tag")));
+    this.renderChallengeProblemDetails(problem);
+    this.renderChallengeExternalPanel(problem);
+    this.renderChallengeHints(problem);
+    this.renderChallengeEditorial(problem);
+    this.renderChallengeSubmissionHistory(problem);
+
+    this.domChallengeEditorLanguage.textContent = `${course?.name || problem.courseId} · ${problem.filename || "source file"}`;
+    const savedDraft = this.progressStorage.getItem(`cc_challenge_bank_draft_${problem.id}`);
+    this.domChallengeCodeEditor.value = savedDraft === null ? String(problem.starterCode || "") : savedDraft;
+    this.domChallengeCodeEditor.disabled = false;
+    const savedCustomInput = this.progressStorage.getItem(`cc_challenge_bank_stdin_${problem.id}`);
+    this.domChallengeCustomInput.value = savedCustomInput === null
+      ? (problem.courseId === "sql" ? "{}" : "")
+      : savedCustomInput;
+    this.domChallengeCustomInput.disabled = walkthrough;
+    this.domChallengeCustomInputLabel.hidden = walkthrough;
+    this.domChallengeCustomInputCaption.textContent = problem.courseId === "sql" ? "SQL named bindings (JSON)" : "Custom input (stdin)";
+    this.domChallengeCustomInputHelp.textContent = problem.courseId === "sql"
+      ? "Enter a JSON object of safe named bindings. The first visible test setup SQL supplies the example tables."
+      : "This text is sent as stdin for one local run.";
+    this.domBtnChallengeReset.disabled = false;
+    this.renderChallengeResults(problem);
+    this.updateChallengeRunnerControls(problem);
+    this.updateChallengeExternalVerification();
+  }
+
+  isWalkthroughChallenge(problem) {
+    return Boolean(problem?.walkthroughOnly || problem?.executionMode === "walkthrough" || this.courses[problem?.courseId]?.catalog?.executionMode === "walkthrough");
+  }
+
+  renderChallengeProblemDetails(problem) {
+    this.domChallengeStatement.replaceChildren();
+    const paragraphs = String(problem.statement || "").split(/\n\s*\n/).filter((part) => part.trim());
+    (paragraphs.length ? paragraphs : [String(problem.statement || "Problem statement is not available.")])
+      .forEach((paragraph) => this.domChallengeStatement.appendChild(this.challengeNode("p", paragraph)));
+    this.domChallengeConstraints.replaceChildren();
+    (Array.isArray(problem.constraints) ? problem.constraints : []).forEach((constraint) => this.domChallengeConstraints.appendChild(this.challengeNode("li", constraint)));
+    this.domChallengeInputFormat.textContent = String(problem.inputFormat || "Not specified.");
+    this.domChallengeOutputFormat.textContent = String(problem.outputFormat || "Not specified.");
+    this.domChallengeSamples.replaceChildren();
+    (Array.isArray(problem.samples) ? problem.samples : []).forEach((sample, index) => {
+      const card = this.challengeNode("article", "", "challenge-sample-card");
+      card.appendChild(this.challengeNode("h5", `Sample ${index + 1}`));
+      const input = this.challengeNode("div", "", "challenge-sample-pair");
+      input.append(this.challengeNode("strong", "Input"), this.challengeNode("pre", sample.input ?? ""));
+      const output = this.challengeNode("div", "", "challenge-sample-pair");
+      output.append(this.challengeNode("strong", "Output"), this.challengeNode("pre", sample.output ?? ""));
+      card.append(input, output);
+      if (sample.explanation) card.appendChild(this.challengeNode("p", sample.explanation, "challenge-sample-explanation"));
+      this.domChallengeSamples.appendChild(card);
+    });
+    this.domChallengeRelatedLessons.replaceChildren();
+    const lessons = this.courses[problem.courseId] ? this.getFlattenedLessons(this.courses[problem.courseId]) : [];
+    const related = Array.isArray(problem.relatedLessonIds) ? problem.relatedLessonIds : [];
+    related.forEach((lessonId) => {
+      const index = lessons.findIndex((lesson) => lesson.id === lessonId);
+      if (index < 0) return;
+      const lesson = lessons[index];
+      const button = this.challengeNode("button", `${this.courses[problem.courseId].name}: ${lesson.title}`, "challenge-related-link");
+      button.type = "button";
+      button.dataset.challengeLesson = lesson.id;
+      button.dataset.courseId = problem.courseId;
+      button.dataset.lessonIndex = String(index);
+      this.domChallengeRelatedLessons.appendChild(button);
+    });
+    if (!this.domChallengeRelatedLessons.childElementCount) {
+      this.domChallengeRelatedLessons.appendChild(this.challengeNode("p", "No related lesson link is available for this challenge."));
+    }
+  }
+
+  renderChallengeExternalPanel(problem) {
+    const walkthrough = this.isWalkthroughChallenge(problem);
+    this.domChallengeExternalPanel.hidden = !walkthrough;
+    if (!walkthrough) return;
+    const guidance = problem.officialToolGuidance && typeof problem.officialToolGuidance === "object" ? problem.officialToolGuidance : {};
+    this.domChallengeExternalInstructions.textContent = String(guidance.instructions || "Use the language's own documented toolchain for this walkthrough-only challenge.");
+    this.domChallengeExternalCommand.textContent = guidance.command ? `Suggested command: ${guidance.command}` : "Follow the language's official run instructions.";
+    this.domChallengeExternalAcceptance.replaceChildren();
+    (Array.isArray(problem.externalAcceptance) ? problem.externalAcceptance : []).forEach((item) => this.domChallengeExternalAcceptance.appendChild(this.challengeNode("li", item)));
+    const docs = String(guidance.documentationUrl || "");
+    try {
+      const url = new URL(docs, window.location.href);
+      const safeUrl = ["https:", "http:"].includes(url.protocol);
+      this.domChallengeExternalDocs.hidden = !safeUrl;
+      if (safeUrl) {
+        this.domChallengeExternalDocs.href = url.href;
+        this.domChallengeExternalDocs.textContent = `Official documentation: ${url.hostname}`;
+      }
+    } catch {
+      this.domChallengeExternalDocs.hidden = true;
+      this.domChallengeExternalDocs.removeAttribute("href");
+    }
+    const fingerprint = this.getCodeFingerprint(this.domChallengeCodeEditor.value);
+    this.domChallengeExternalCheckbox.checked = this.challengeExternalConfirmations.get(problem.id) === fingerprint;
+    this.updateChallengeExternalVerification();
+  }
+
+  renderChallengeHints(problem) {
+    const hints = Array.isArray(problem.hints) ? problem.hints : [];
+    const revealed = Math.min(hints.length, Math.max(0, Number(this.challengeHintLevels[problem.id]) || 0));
+    this.domChallengeHintsSummary.textContent = `Progressive hints (${revealed} / ${hints.length} revealed)`;
+    this.domChallengeHintsList.replaceChildren();
+    hints.slice(0, revealed).forEach((hint) => this.domChallengeHintsList.appendChild(this.challengeNode("li", hint)));
+    this.domChallengeHintsDisclosure.hidden = hints.length === 0;
+    this.domBtnChallengeNextHint.disabled = revealed >= hints.length;
+    this.domBtnChallengeNextHint.textContent = revealed >= hints.length ? "All hints revealed" : `Reveal hint ${revealed + 1}`;
+  }
+
+  revealNextChallengeHint() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem) return;
+    const count = Array.isArray(problem.hints) ? problem.hints.length : 0;
+    this.challengeHintLevels[problem.id] = Math.min(count, (Number(this.challengeHintLevels[problem.id]) || 0) + 1);
+    this.renderChallengeHints(problem);
+    this.domChallengeHintsList.lastElementChild?.scrollIntoView({ block: "nearest" });
+  }
+
+  renderChallengeEditorial(problem) {
+    this.domChallengeEditorial.replaceChildren();
+    if (this.getChallengeStatus(problem.id) !== "solved" && !this.challengeEditorialRevealed.has(problem.id)) {
+      this.domChallengeEditorial.appendChild(this.challengeNode("p", "Try the problem before reading the approach or reference solution."));
+      const button = this.challengeNode("button", "Reveal editorial and reference solution", "btn-cc");
+      button.type = "button";
+      button.dataset.challengeRevealEditorial = "true";
+      this.domChallengeEditorial.appendChild(button);
+      return;
+    }
+    const editorial = problem.editorial && typeof problem.editorial === "object" ? problem.editorial : {};
+    const details = this.challengeNode("details", "", "challenge-disclosure");
+    const summary = this.challengeNode("summary", "Editorial and reference solution");
+    details.appendChild(summary);
+    if (editorial.approach) details.appendChild(this.challengeNode("p", editorial.approach));
+    const complexity = this.challengeNode("p", "", "challenge-complexity");
+    complexity.append(this.challengeNode("strong", "Time: "), document.createTextNode(String(editorial.timeComplexity || "Not specified.")), document.createTextNode(" · "), this.challengeNode("strong", "Space: "), document.createTextNode(String(editorial.spaceComplexity || "Not specified.")));
+    details.appendChild(complexity);
+    if (Array.isArray(editorial.pitfalls) && editorial.pitfalls.length) {
+      details.appendChild(this.challengeNode("h5", "Common pitfalls"));
+      const pitfalls = this.challengeNode("ul");
+      editorial.pitfalls.forEach((item) => pitfalls.appendChild(this.challengeNode("li", item)));
+      details.appendChild(pitfalls);
+    }
+    details.appendChild(this.challengeNode("h5", "Reference solution"));
+    const pre = this.challengeNode("pre", "", "challenge-reference-code");
+    pre.appendChild(this.challengeNode("code", problem.referenceSolution || "Reference solution not provided."));
+    details.appendChild(pre);
+    this.domChallengeEditorial.appendChild(details);
+  }
+
+  revealChallengeEditorial() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem) return;
+    if (this.getChallengeStatus(problem.id) !== "solved" && !window.confirm("This will reveal the suggested approach and reference solution. Continue after making your own attempt?")) return;
+    this.challengeEditorialRevealed.add(problem.id);
+    this.renderChallengeEditorial(problem);
+  }
+
+  renderChallengeSubmissionHistory(problem) {
+    this.domChallengeSubmissionHistory.replaceChildren();
+    const record = this.getChallengeRecord(problem.id);
+    const submissions = Array.isArray(record?.submissions) ? record.submissions.slice(-10).reverse() : [];
+    if (!submissions.length) {
+      this.domChallengeSubmissionHistory.appendChild(this.challengeNode("p", "No runs recorded yet."));
+      return;
+    }
+    submissions.forEach((submission) => {
+      const entry = this.challengeNode("article", "", "challenge-history-item");
+      const date = Number.isFinite(Date.parse(submission.submittedAt)) ? new Date(submission.submittedAt).toLocaleString() : "Saved run";
+      const mode = submission.mode === "learner-reported-external" ? "Learner-reported external run" : submission.mode === "sample-run" ? "Sample tests" : submission.mode === "custom-run" ? "Custom input" : "Submission";
+      entry.append(
+        this.challengeNode("strong", submission.verdict || "Run recorded"),
+        this.challengeNode("span", `${mode} · ${submission.passedCases} / ${submission.totalCases} passed · ${submission.durationMs} ms`),
+        this.challengeNode("time", date)
+      );
+      this.domChallengeSubmissionHistory.appendChild(entry);
+    });
+  }
+
+  updateChallengeRunnerControls(problem) {
+    const state = this.getChallengeExecutionState(problem);
+    const testCases = Array.isArray(problem?.testCases) ? problem.testCases : [];
+    const visibleTests = testCases.filter((test) => !test.hidden);
+    const hasTests = testCases.length > 0;
+    const canRun = Boolean(problem && state.available && !this.challengeRunning);
+    this.domBtnChallengeRunSamples.disabled = !canRun || visibleTests.length === 0;
+    this.domBtnChallengeRunCustom.disabled = !canRun;
+    this.domBtnChallengeSubmit.disabled = !canRun || !hasTests;
+    this.domChallengeRunnerState.className = `challenge-status-badge ${this.challengeRunning ? "running" : state.kind}`;
+    this.domChallengeRunnerState.textContent = this.challengeRunning ? "Running" : state.label;
+    this.domChallengeRuntimeNote.textContent = state.message;
+    this.domChallengeRunnerGuidance.textContent = state.guidance;
+  }
+
+  getChallengeExecutionState(problem) {
+    if (!problem) return { available: false, kind: "", label: "Ready", message: "", guidance: "Choose a problem to see runner instructions." };
+    if (this.isWalkthroughChallenge(problem)) {
+      return { available: false, kind: "walkthrough", label: "Walkthrough", message: "This track is walkthrough-only. The app does not send or execute this code.", guidance: "Use the checklist and official-tool guidance in the statement pane; external verification is learner-reported." };
+    }
+    const runtime = this.runtimeInventory?.[problem.courseId];
+    if (!this.runtimeInventory || !runtime) {
+      return { available: false, kind: "unavailable", label: "Checking runtime", message: "Local runtime status is unavailable. Start or reload the course with npm start to check this track's runner.", guidance: "Run and Submit stay disabled until this app can confirm the local runtime." };
+    }
+    if (!runtime.available) {
+      return { available: false, kind: "unavailable", label: "Unavailable", message: `${runtime.label || problem.courseId} is unavailable. ${runtime.detail || "Install the documented toolchain and restart the course."}`, guidance: "Run and Submit are disabled because the server reports that this runtime is unavailable." };
+    }
+    if (problem.executionMode !== "runner") {
+      return { available: false, kind: "unavailable", label: "Not configured", message: "This challenge is not marked for local execution.", guidance: "Use its walkthrough guidance and external acceptance criteria." };
+    }
+    return { available: true, kind: "ready", label: "Ready", message: `Local runner available · ${runtime.label || problem.courseId}.`, guidance: "Visible samples are shown before submission. Hidden tests reveal only pass/fail and timing." };
+  }
+
+  renderChallengeResults(problem) {
+    this.domChallengeTestResults.replaceChildren();
+    const run = problem ? this.challengeLastResults[problem.id] : null;
+    if (!run) {
+      this.domChallengeTestResults.appendChild(this.challengeNode("p", "Run the visible samples, try custom input, or submit for all test cases.", "challenge-empty-state"));
+      return;
+    }
+    const summary = this.challengeNode("div", "", "challenge-run-summary");
+    summary.append(
+      this.challengeNode("strong", run.verdict, `challenge-verdict-badge verdict-${this.challengeVerdictClass(run.verdict)}`),
+      this.challengeNode("span", `${run.passedCases} / ${run.totalCases} passed · ${run.durationMs} ms`)
+    );
+    this.domChallengeTestResults.appendChild(summary);
+    (run.cases || []).forEach((item) => {
+      const card = this.challengeNode("article", "", `challenge-case-result${item.passed ? " passed" : " failed"}`);
+      const title = item.hidden ? `Hidden case ${item.hiddenIndex}` : (item.name || "Sample case");
+      card.append(
+        this.challengeNode("strong", title),
+        this.challengeNode("span", item.passed ? "Passed" : item.verdict, `challenge-case-state ${item.passed ? "case-passed" : "case-failed"}`),
+        this.challengeNode("span", `${item.durationMs} ms`, "challenge-case-duration")
+      );
+      if (item.hidden) {
+        if (!item.passed && item.hint) card.appendChild(this.challengeNode("p", `Hint: ${item.hint}`, "challenge-case-hint"));
+      } else {
+        if (item.expected !== undefined) this.appendChallengeOutput(card, "Expected", item.expected);
+        if (item.actual !== undefined) this.appendChallengeOutput(card, "Actual stdout", item.actual);
+        if (item.stderr) this.appendChallengeOutput(card, "stderr", item.stderr);
+      }
+      this.domChallengeTestResults.appendChild(card);
+    });
+  }
+
+  appendChallengeOutput(container, label, value) {
+    const block = this.challengeNode("div", "", "challenge-output-block");
+    block.append(this.challengeNode("strong", label), this.challengeNode("pre", value));
+    container.appendChild(block);
+  }
+
+  challengeVerdictClass(verdict) {
+    if (verdict === "Accepted") return "accepted";
+    if (verdict === "Wrong Answer") return "wrong-answer";
+    if (verdict === "Compile Error") return "compile-error";
+    if (verdict === "Time Limit Exceeded") return "time-limit";
+    if (verdict === "Output Limit Exceeded") return "output-limit";
+    if (verdict === "Runtime Error") return "runtime-error";
+    return "neutral";
+  }
+
+  saveChallengeDraft() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem) return;
+    this.progressStorage.setItem(`cc_challenge_bank_draft_${problem.id}`, this.domChallengeCodeEditor.value);
+  }
+
+  saveChallengeCustomInput() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem || this.isWalkthroughChallenge(problem)) return;
+    this.progressStorage.setItem(`cc_challenge_bank_stdin_${problem.id}`, this.domChallengeCustomInput.value);
+  }
+
+  resetChallengeDraft() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem) return;
+    if (this.domChallengeCodeEditor.value !== String(problem.starterCode || "") && !window.confirm("Replace this challenge's saved draft with its starter code?")) return;
+    this.domChallengeCodeEditor.value = String(problem.starterCode || "");
+    this.saveChallengeDraft();
+    this.updateChallengeExternalVerification();
+  }
+
+  updateChallengeExternalConfirmation() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem || !this.isWalkthroughChallenge(problem)) return;
+    if (this.domChallengeExternalCheckbox.checked) this.challengeExternalConfirmations.set(problem.id, this.getCodeFingerprint(this.domChallengeCodeEditor.value));
+    else this.challengeExternalConfirmations.delete(problem.id);
+    this.updateChallengeExternalVerification();
+  }
+
+  updateChallengeExternalVerification() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem || !this.isWalkthroughChallenge(problem)) return;
+    const code = String(this.domChallengeCodeEditor.value || "");
+    const fingerprint = this.getCodeFingerprint(code);
+    const changed = Boolean(code.trim()) && code.trim() !== String(problem.starterCode || "").trim();
+    const confirmed = this.challengeExternalConfirmations.get(problem.id) === fingerprint;
+    const alreadyRecorded = this.getChallengeRecord(problem.id)?.submissions?.some((item) => item.mode === "learner-reported-external" && item.codeFingerprint === fingerprint);
+    this.domChallengeExternalCheckbox.disabled = !changed || Boolean(alreadyRecorded);
+    this.domChallengeExternalCheckbox.checked = changed && confirmed && !alreadyRecorded;
+    this.domBtnChallengeExternalVerify.disabled = !changed || !confirmed || Boolean(alreadyRecorded);
+    this.domBtnChallengeExternalVerify.textContent = alreadyRecorded ? "Verification saved for this code" : "Record external verification";
+    this.domChallengeExternalStatus.textContent = alreadyRecorded
+      ? "This exact code version has learner-reported verification saved. The app did not run it."
+      : changed
+        ? "Check the statement's acceptance list, run this version with the documented tool, then confirm here."
+        : "Edit the starter code before recording learner-reported external verification.";
+  }
+
+  recordChallengeProgress(problem, event) {
+    const map = Object.assign(Object.create(null), this.getChallengeProgressMap());
+    const previous = this.getChallengeRecord(problem.id) || {};
+    const now = new Date().toISOString();
+    const submissions = Array.isArray(previous.submissions) ? previous.submissions.slice(-9) : [];
+    const totalCases = Math.max(
+      0,
+      Number(event.totalCases) || 0,
+      Number(previous.totalCases) || 0,
+      Number(previous.bestPassed) || 0
+    );
+    const passedCases = Math.max(0, Math.min(totalCases, Number(event.passedCases) || 0));
+    const solved = Boolean(event.solved || previous.status === "solved");
+    const submission = {
+      submittedAt: now,
+      mode: event.mode,
+      verdict: String(event.verdict || "Run recorded").slice(0, 100),
+      passedCases,
+      totalCases,
+      durationMs: Math.max(0, Math.floor(Number(event.durationMs) || 0)),
+      codeFingerprint: String(event.codeFingerprint || "").slice(0, 64)
+    };
+    submissions.push(submission);
+    map[problem.id] = {
+      status: solved ? "solved" : "attempted",
+      bestPassed: Math.max(Number(previous.bestPassed) || 0, passedCases),
+      totalCases,
+      points: solved ? Math.max(0, Number(problem.points) || Number(previous.points) || 0) : Math.max(0, Number(previous.points) || 0),
+      solvedAt: previous.solvedAt || (event.solved ? now : null),
+      updatedAt: now,
+      mode: event.mode === "learner-reported-external" ? "learner-reported-external" : "local-runner",
+      codeFingerprint: submission.codeFingerprint,
+      submissions: submissions.slice(-10)
+    };
+    if (!this.progressStorage.setItem("cc_challenge_bank_progress_v1", JSON.stringify(map))) {
+      this.domChallengeRuntimeNote.textContent = "This run finished, but browser storage could not save challenge progress.";
+      return false;
+    }
+    this.updateChallengeHeaderCount();
+    return true;
+  }
+
+  recordChallengeExternalVerification() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem || !this.isWalkthroughChallenge(problem)) return;
+    const code = String(this.domChallengeCodeEditor.value || "");
+    const fingerprint = this.getCodeFingerprint(code);
+    if (!code.trim() || code.trim() === String(problem.starterCode || "").trim() || this.challengeExternalConfirmations.get(problem.id) !== fingerprint) {
+      this.updateChallengeExternalVerification();
+      return;
+    }
+    const criteriaCount = Array.isArray(problem.externalAcceptance) ? problem.externalAcceptance.length : 0;
+    if (this.recordChallengeProgress(problem, {
+      mode: "learner-reported-external",
+      verdict: "Learner-reported external verification",
+      passedCases: criteriaCount,
+      totalCases: criteriaCount,
+      durationMs: 0,
+      codeFingerprint: fingerprint,
+      solved: true
+    })) {
+      this.challengeExternalConfirmations.delete(problem.id);
+      this.challengeLastResults[problem.id] = {
+        verdict: "Learner-reported external verification",
+        passedCases: criteriaCount,
+        totalCases: criteriaCount,
+        durationMs: 0,
+        cases: []
+      };
+      this.domChallengeExternalStatus.textContent = "Saved as learner-reported external verification. This app did not execute the code.";
+      this.renderChallengeBrowser();
+    }
+  }
+
+  formatChallengeValue(value) {
+    if (typeof value === "string") return value;
+    try { return JSON.stringify(value, null, 2); }
+    catch { return String(value); }
+  }
+
+  canonicalChallengeValue(value) {
+    if (Array.isArray(value)) return value.map((item) => this.canonicalChallengeValue(item));
+    if (value && typeof value === "object") {
+      return Object.keys(value).sort().reduce((result, key) => {
+        result[key] = this.canonicalChallengeValue(value[key]);
+        return result;
+      }, {});
+    }
+    return value;
+  }
+
+  async executeChallengeCase(problem, code, testCase, overrides = {}) {
+    const payload = {
+      language: problem.courseId,
+      code,
+      filename: problem.filename || `Main.${String(this.courses[problem.courseId]?.catalog?.extension || "txt").replace(/^\./, "")}`,
+      stdin: overrides.stdin ?? testCase.stdin ?? "",
+      harness: overrides.harness ?? testCase.harness ?? "",
+      prefix: overrides.prefix ?? testCase.prefix ?? "",
+      bindings: overrides.bindings ?? testCase.bindings
+    };
+    try {
+      const response = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return { ok: false, stdout: "", stderr: String(data?.error || "The local runner returned an error."), exitCode: -1, durationMs: 0, timedOut: false, outputTruncated: false };
+      }
+      const duration = Number(data?.durationMs);
+      return {
+        ok: data?.ok === true,
+        stdout: String(data?.stdout ?? ""),
+        stderr: String(data?.stderr ?? data?.error ?? ""),
+        exitCode: Number.isInteger(data?.exitCode) ? data.exitCode : -1,
+        durationMs: Number.isFinite(duration) && duration >= 0 ? Math.floor(duration) : 0,
+        timedOut: data?.timedOut === true,
+        outputTruncated: data?.outputTruncated === true,
+        stage: typeof data?.stage === "string" ? data.stage : "",
+        unavailable: data?.unavailable === true
+      };
+    } catch (error) {
+      return { ok: false, stdout: "", stderr: error?.message || "Could not reach the local runner.", exitCode: -1, durationMs: 0, timedOut: false, outputTruncated: false };
+    }
+  }
+
+  evaluateChallengeCase(testCase, result) {
+    const stdout = String(result.stdout || "");
+    const stderr = String(result.stderr || "");
+    const expectedError = typeof testCase.expectedErrorIncludes === "string" && testCase.expectedErrorIncludes.length > 0;
+    let matches = true;
+    if (Object.hasOwn(testCase, "expectedJson")) {
+      try {
+        matches = JSON.stringify(this.canonicalChallengeValue(JSON.parse(stdout))) === JSON.stringify(this.canonicalChallengeValue(testCase.expectedJson));
+      } catch { matches = false; }
+    } else if (Object.hasOwn(testCase, "expectedOutput")) {
+      matches = stdout.trim() === String(testCase.expectedOutput).trim();
+    }
+    if (Array.isArray(testCase.expectedIncludes)) matches = matches && testCase.expectedIncludes.every((item) => stdout.includes(String(item)));
+    if (Array.isArray(testCase.expectedExcludes)) matches = matches && testCase.expectedExcludes.every((item) => !stdout.includes(String(item)));
+    const passed = expectedError
+      ? !result.ok && stderr.includes(testCase.expectedErrorIncludes)
+      : result.ok && matches;
+    let verdict = "Accepted";
+    if (!passed) {
+      if (result.timedOut) verdict = "Time Limit Exceeded";
+      else if (result.outputTruncated) verdict = "Output Limit Exceeded";
+      else if (result.stage === "compile") verdict = "Compile Error";
+      else if (!result.ok) verdict = "Runtime Error";
+      else verdict = "Wrong Answer";
+    }
+    return { passed, verdict };
+  }
+
+  async runChallenge(action) {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem || this.challengeRunning || this.isWalkthroughChallenge(problem)) return;
+    const execution = this.getChallengeExecutionState(problem);
+    if (!execution.available) {
+      this.domChallengeRuntimeNote.textContent = execution.message;
+      return;
+    }
+    const allTests = Array.isArray(problem.testCases) ? problem.testCases : [];
+    let tests = action === "samples" ? allTests.filter((item) => !item.hidden) : allTests;
+    let overrides = {};
+    if (action === "custom") {
+      if (problem.courseId === "sql") {
+        let bindings;
+        try {
+          bindings = JSON.parse(this.domChallengeCustomInput.value.trim() || "{}");
+          if (!bindings || typeof bindings !== "object" || Array.isArray(bindings)) throw new Error("Use a JSON object of named SQL bindings, such as {\"min_id\": 2}.");
+        } catch (error) {
+          this.domChallengeRuntimeNote.textContent = error.message || "SQL bindings must be valid JSON.";
+          this.domChallengeCustomInput.focus();
+          return;
+        }
+        const visibleSetup = allTests.find((item) => !item.hidden) || {};
+        overrides = { stdin: "", prefix: visibleSetup.prefix || "", harness: visibleSetup.harness || "", bindings };
+      } else {
+        overrides = { stdin: this.domChallengeCustomInput.value };
+      }
+      tests = [{ id: "custom-input", name: "Custom input", hidden: false }];
+    }
+    if (!tests.length) {
+      this.domChallengeRuntimeNote.textContent = action === "samples" ? "This challenge has no visible sample tests to run." : "This challenge has no executable test cases.";
+      return;
+    }
+
+    const code = this.domChallengeCodeEditor.value;
+    const caseResults = [];
+    let durationMs = 0;
+    this.challengeRunning = true;
+    this.updateChallengeRunnerControls(problem);
+    this.domChallengeTestResults.replaceChildren(this.challengeNode("p", "Running test cases in order…", "challenge-empty-state"));
+    try {
+      for (let index = 0; index < tests.length; index += 1) {
+        const testCase = tests[index];
+        const result = await this.executeChallengeCase(problem, code, testCase, overrides);
+        if (result.unavailable) {
+          const runtime = this.runtimeInventory?.[problem.courseId];
+          if (runtime) {
+            runtime.available = false;
+            runtime.detail = result.stderr || "The local runner reported that this runtime is unavailable.";
+          }
+          this.challengeLastResults[problem.id] = {
+            mode: action,
+            verdict: "Runtime unavailable",
+            passedCases: 0,
+            totalCases: 0,
+            durationMs: result.durationMs,
+            cases: []
+          };
+          this.domChallengeRuntimeNote.textContent = result.stderr || "The local runner reported that this runtime is unavailable. Restart the course after installing the toolchain.";
+          this.renderChallengeResults(problem);
+          return;
+        }
+        const evaluated = action === "custom" ? { passed: result.ok, verdict: result.ok ? "Completed" : this.evaluateChallengeCase({}, result).verdict } : this.evaluateChallengeCase(testCase, result);
+        durationMs += result.durationMs;
+        const hidden = action !== "custom" && Boolean(testCase.hidden);
+        caseResults.push({
+          hidden,
+          hiddenIndex: hidden ? tests.slice(0, index + 1).filter((item) => item.hidden).length : 0,
+          name: hidden ? "" : String(testCase.name || (action === "custom" ? "Custom input" : `Sample ${index + 1}`)),
+          passed: evaluated.passed,
+          verdict: evaluated.verdict,
+          durationMs: result.durationMs,
+          hint: hidden && !evaluated.passed ? String(testCase.hint || "") : "",
+          expected: hidden || action === "custom" ? undefined : Object.hasOwn(testCase, "expectedJson") ? this.formatChallengeValue(testCase.expectedJson) : Object.hasOwn(testCase, "expectedOutput") ? String(testCase.expectedOutput) : undefined,
+          actual: hidden ? undefined : result.stdout || (result.ok ? "(no output)" : ""),
+          stderr: hidden ? "" : result.stderr
+        });
+      }
+      const passedCases = caseResults.filter((item) => item.passed).length;
+      const failedCase = caseResults.find((item) => !item.passed);
+      const verdict = failedCase ? failedCase.verdict : action === "custom" ? "Completed" : "Accepted";
+      this.challengeLastResults[problem.id] = { mode: action, verdict, passedCases, totalCases: caseResults.length, durationMs, cases: caseResults };
+      const progressMode = action === "submit" ? "submission" : action === "samples" ? "sample-run" : "custom-run";
+      this.recordChallengeProgress(problem, {
+        mode: progressMode,
+        verdict,
+        passedCases: action === "custom" ? 0 : passedCases,
+        totalCases: allTests.length,
+        durationMs,
+        codeFingerprint: this.getCodeFingerprint(code),
+        solved: action === "submit" && caseResults.length === allTests.length && passedCases === allTests.length
+      });
+    } finally {
+      this.challengeRunning = false;
+      if (this.domModalChallenges.classList.contains("active")) this.renderChallengeBrowser();
+    }
+  }
+
   closeModals() {
+    const challengeWasOpen = Boolean(this.domModalChallenges?.classList.contains("active"));
+    if (this.domModalChallenges) {
+      this.domModalChallenges.classList.remove("active");
+      this.domModalChallenges.setAttribute("aria-hidden", "true");
+    }
     this.domModalCourses.classList.remove("active");
     this.domModalSyllabus.classList.remove("active");
     this.domModalCheatsheet.classList.remove("active");
@@ -4880,6 +5800,11 @@ class PolyglotApp {
     if (this.domModalDiagnostic) {
       this.domModalDiagnostic.classList.remove("active");
       this.domModalDiagnostic.setAttribute("aria-hidden", "true");
+    }
+    if (challengeWasOpen) {
+      const returnFocus = this.challengeReturnFocus;
+      this.challengeReturnFocus = null;
+      if (returnFocus?.isConnected && typeof returnFocus.focus === "function") returnFocus.focus();
     }
   }
 }

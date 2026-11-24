@@ -13,6 +13,9 @@ const COURSE_ORIGINS = new Set([
 const MAX_SOURCE_BYTES = 64 * 1024;
 const MAX_REQUEST_BYTES = MAX_SOURCE_BYTES + 20 * 1024;
 const MAX_OUTPUT_BYTES = 48 * 1024;
+// Bound simultaneous learner processes; excess requests are rejected instead of queued.
+const MAX_CONCURRENT_CHILD_PROCESSES = 4;
+let activeRunnerProcesses = 0;
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -73,11 +76,25 @@ function readJson(request) {
 
 function runProcess(command, args, options = {}) {
   return new Promise(resolve => {
+    const startedAt = process.hrtime.bigint();
+    const durationMs = () => Math.max(0, Number((process.hrtime.bigint() - startedAt) / 1_000_000n));
     let stdout = "";
     let stderr = "";
     let outputTooLarge = false;
     let timedOut = false;
     let finished = false;
+    let slotReleased = false;
+    const releaseSlot = () => {
+      if (slotReleased) return;
+      slotReleased = true;
+      activeRunnerProcesses = Math.max(0, activeRunnerProcesses - 1);
+    };
+    if (activeRunnerProcesses >= MAX_CONCURRENT_CHILD_PROCESSES) {
+      const message = `The local runner is busy (maximum ${MAX_CONCURRENT_CHILD_PROCESSES} concurrent child processes). Retry shortly.`;
+      resolve({ ok: false, stdout, stderr: message, exitCode: -1, error: message, durationMs: durationMs(), timedOut: false, outputTruncated: false });
+      return;
+    }
+    activeRunnerProcesses += 1;
     let child;
     try {
       child = spawn(command, args, {
@@ -88,7 +105,8 @@ function runProcess(command, args, options = {}) {
         stdio: ["pipe", "pipe", "pipe"]
       });
     } catch (error) {
-      resolve({ ok: false, stdout, stderr: error.message, exitCode: -1 });
+      releaseSlot();
+      resolve({ ok: false, stdout, stderr: error.message, exitCode: -1, error: error.message, durationMs: durationMs(), timedOut: false, outputTruncated: false });
       return;
     }
     const stop = (reason) => {
@@ -107,16 +125,18 @@ function runProcess(command, args, options = {}) {
     };
     child.stdout.on("data", chunk => { stdout = collect(stdout, chunk); });
     child.stderr.on("data", chunk => { stderr = collect(stderr, chunk); });
-    child.on("error", error => { stderr += `${error.message}\n`; });
     const timer = setTimeout(() => stop("timeout"), options.timeout || 5000);
-    child.on("close", exitCode => {
+    const finish = exitCode => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
+      releaseSlot();
       if (timedOut) stderr += "\nStopped after the lesson runner time limit.";
       if (outputTooLarge) stderr += "\nStopped because output exceeded the lesson runner limit.";
-      resolve({ ok: exitCode === 0 && !timedOut && !outputTooLarge, stdout, stderr, exitCode });
-    });
+      resolve({ ok: exitCode === 0 && !timedOut && !outputTooLarge, stdout, stderr, exitCode, durationMs: durationMs(), timedOut, outputTruncated: outputTooLarge });
+    };
+    child.on("error", error => { stderr += `${error.message}\n`; });
+    child.on("close", exitCode => finish(exitCode ?? -1));
     child.stdin.end(options.stdin || "");
   });
 }
@@ -232,9 +252,16 @@ function scanSql(sql) {
 }
 
 async function runSql(code, harness = "", prefix = "", suppliedBindings) {
+  const startedAt = process.hrtime.bigint();
+  const finish = result => ({
+    ...result,
+    durationMs: Math.max(0, Number((process.hrtime.bigint() - startedAt) / 1_000_000n)),
+    timedOut: false,
+    outputTruncated: false
+  });
   let DatabaseSync;
   try { ({ DatabaseSync } = require("node:sqlite")); }
-  catch { return { ok: false, stdout: "", stderr: "SQLite support is unavailable in this Node.js version. Install SQLite 3 or use Node.js 22.13+.", exitCode: -1 }; }
+  catch { return finish({ ok: false, stdout: "", stderr: "SQLite support is unavailable in this Node.js version. Install SQLite 3 or use Node.js 22.13+.", exitCode: -1 }); }
   let db;
   try {
     const bindings = normalizeSqlBindings(suppliedBindings);
@@ -275,7 +302,7 @@ async function runSql(code, harness = "", prefix = "", suppliedBindings) {
       db.exec("CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT, department TEXT, salary REAL, manager_id INTEGER);");
       db.exec("INSERT INTO employees VALUES (1, 'Ada', 'Engineering', 120000, NULL), (2, 'Grace', 'Engineering', 110000, 1), (3, 'Alan', 'Research', 105000, NULL), (4, 'Katherine', 'Research', 98000, 3);");
     }
-    if (!statements.length) return { ok: false, stdout: "", stderr: "Write a SQL statement first.", exitCode: 1 };
+    if (!statements.length) return finish({ ok: false, stdout: "", stderr: "Write a SQL statement first.", exitCode: 1 });
     let lastRows = [];
     let returnedRows = false;
     const bindingsFor = parameters => {
@@ -299,9 +326,9 @@ async function runSql(code, harness = "", prefix = "", suppliedBindings) {
         returnedRows = false;
       }
     });
-    return { ok: true, stdout: returnedRows ? JSON.stringify(lastRows, null, 2) : "Statement executed successfully.", stderr: "", exitCode: 0 };
+    return finish({ ok: true, stdout: returnedRows ? JSON.stringify(lastRows, null, 2) : "Statement executed successfully.", stderr: "", exitCode: 0 });
   } catch (error) {
-    return { ok: false, stdout: "", stderr: `${error.message}\n\nSQL was run in a temporary in-memory database; changes are discarded when this run ends.`, exitCode: 1 };
+    return finish({ ok: false, stdout: "", stderr: `${error.message}\n\nSQL was run in a temporary in-memory database; changes are discarded when this run ends.`, exitCode: 1 });
   } finally { if (db) db.close(); }
 }
 
@@ -312,23 +339,29 @@ function getExtension(language, filename) {
 }
 
 async function executeLesson(language, source, filename, stdin, harness = "", prefix = "") {
+  const startedAt = process.hrtime.bigint();
+  const elapsedMs = () => Math.max(0, Number((process.hrtime.bigint() - startedAt) / 1_000_000n));
   const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "polyglot-lesson-"));
   const env = safeEnv(directory);
   const extension = getExtension(language, filename);
   const file = path.join(directory, `Main${extension}`);
   const write = (name, contents) => fs.promises.writeFile(path.join(directory, name), contents, "utf8");
-  const execute = (command, args, options = {}) => runProcess(command, args, { cwd: directory, env, stdin, timeout: options.timeout || 5000 });
+  const execute = async (command, args, options = {}) => {
+    const result = await runProcess(command, args, { cwd: directory, env, stdin, timeout: options.timeout || 5000 });
+    return { ...result, durationMs: elapsedMs() };
+  };
   try {
     const phpPrefix = language === "php" && /\?>\s*$/.test(prefix) && !/^\s*<\?php/i.test(source) ? `${prefix}\n<?php\n` : prefix;
     await write(path.basename(file), `${phpPrefix}${source}${harness ? `\n\n${harness}` : ""}`);
     if (language === "javascript") return await execute(process.execPath, [file]);
     if (language === "ruby") return await execute("ruby", [file]);
     if (language === "typescript") {
-      if (!RUNTIMES.typescript.available) return { ok: false, stdout: "", stderr: RUNTIMES.typescript.detail, exitCode: -1 };
+      if (!RUNTIMES.typescript.available) return { ok: false, stdout: "", stderr: RUNTIMES.typescript.detail, exitCode: -1, durationMs: elapsedMs(), timedOut: false, outputTruncated: false };
       const tsc = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
       const compiled = await execute(process.execPath, [tsc, "--pretty", "false", "--target", "ES2022", "--module", "commonjs", "--skipLibCheck", "--outDir", directory, file]);
-      if (!compiled.ok) return compiled;
-      return await execute(process.execPath, [path.join(directory, `Main.js`) ]);
+      if (!compiled.ok) return { ...compiled, stage: "compile" };
+      const result = await execute(process.execPath, [path.join(directory, `Main.js`) ]);
+      return { ...result, stage: "run" };
     }
     if (language === "python") {
       const pythonCommand = probe("py", ["-3", "--version"], /Python 3\./i) ? "py" : (probe("python", ["--version"], /Python 3\./i) ? "python" : "python3");
@@ -337,29 +370,33 @@ async function executeLesson(language, source, filename, stdin, harness = "", pr
     if (language === "php") return await execute("php", [file]);
     if (language === "java") {
       const compiled = await execute("javac", ["-encoding", "UTF-8", "-d", directory, file]);
-      if (!compiled.ok) return compiled;
+      if (!compiled.ok) return { ...compiled, stage: "compile" };
       const mainClass = /\bpublic\s+class\s+([A-Za-z_$][\w$]*)/.exec(source)?.[1] || path.basename(file, ".java");
-      return await execute("java", ["-cp", directory, mainClass]);
+      const result = await execute("java", ["-cp", directory, mainClass]);
+      return { ...result, stage: "run" };
     }
     if (language === "c") {
       const compiler = probe("gcc", ["--version"], /gcc/i) ? "gcc" : "clang";
       const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
       const compiled = await execute(compiler, ["-std=c17", "-Wall", "-Wextra", "-Wpedantic", file, "-o", outputFile], { timeout: 10000 });
-      if (!compiled.ok) return compiled;
-      return await execute(outputFile, []);
+      if (!compiled.ok) return { ...compiled, stage: "compile" };
+      const result = await execute(outputFile, []);
+      return { ...result, stage: "run" };
     }
     if (language === "cpp") {
       const compiler = probe("g++", ["--version"], /g\+\+/i) ? "g++" : "clang++";
       const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
       const compiled = await execute(compiler, ["-std=c++20", "-Wall", "-Wextra", "-pedantic", file, "-o", outputFile], { timeout: 10000 });
-      if (!compiled.ok) return compiled;
-      return await execute(outputFile, []);
+      if (!compiled.ok) return { ...compiled, stage: "compile" };
+      const result = await execute(outputFile, []);
+      return { ...result, stage: "run" };
     }
     if (language === "rust") {
       const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
       const compiled = await execute("rustc", ["--edition=2021", file, "-o", outputFile], { timeout: 10000 });
-      if (!compiled.ok) return compiled;
-      return await execute(outputFile, []);
+      if (!compiled.ok) return { ...compiled, stage: "compile" };
+      const result = await execute(outputFile, []);
+      return { ...result, stage: "run" };
     }
     if (language === "go") return await execute("go", ["run", file], { timeout: 10000 });
     if (language === "csharp") {
@@ -371,9 +408,9 @@ async function executeLesson(language, source, filename, stdin, harness = "", pr
       await fs.promises.rename(file, path.join(directory, "Program.cs"));
       return await execute("dotnet", ["run", "--project", path.join(directory, "Lesson.csproj"), "--verbosity", "quiet"], { timeout: 20000 });
     }
-    return { ok: false, stdout: "", stderr: "This language is not supported by the local runner.", exitCode: -1 };
+    return { ok: false, stdout: "", stderr: "This language is not supported by the local runner.", exitCode: -1, durationMs: elapsedMs(), timedOut: false, outputTruncated: false };
   } catch (error) {
-    return { ok: false, stdout: "", stderr: error.message, exitCode: -1 };
+    return { ok: false, stdout: "", stderr: error.message, exitCode: -1, durationMs: elapsedMs(), timedOut: false, outputTruncated: false };
   } finally {
     const resolvedTempRoot = path.resolve(os.tmpdir());
     const resolvedDirectory = path.resolve(directory);
@@ -419,7 +456,7 @@ const server = http.createServer(async (request, response) => {
       if (typeof stdin === "string" && Buffer.byteLength(stdin) > 8 * 1024) { sendJson(response, 413, { error: "Input must be under 8 KB." }); return; }
       if (typeof harness === "string" && Buffer.byteLength(harness) > 8 * 1024) { sendJson(response, 413, { error: "Behavioral check is too large." }); return; }
       if (typeof prefix === "string" && Buffer.byteLength(prefix) > 8 * 1024) { sendJson(response, 413, { error: "Runner setup is too large." }); return; }
-      if (!RUNTIMES[language].available) { sendJson(response, 200, { ok: false, unavailable: true, error: `${RUNTIMES[language].label} is unavailable. ${RUNTIMES[language].detail}` }); return; }
+      if (!RUNTIMES[language].available) { sendJson(response, 200, { ok: false, unavailable: true, error: `${RUNTIMES[language].label} is unavailable. ${RUNTIMES[language].detail}`, durationMs: 0, timedOut: false, outputTruncated: false }); return; }
       const result = language === "sql" ? await runSql(code, harness, prefix, bindings) : await executeLesson(language, code, filename, stdin, harness, prefix);
       sendJson(response, 200, result);
     } catch (error) { sendJson(response, error.status || 500, { error: error.message || "Runner error." }); }

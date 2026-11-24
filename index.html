@@ -74,6 +74,12 @@
         </div>
       </details>
 
+      <button class="btn-cc challenge-launch" id="btn-open-challenges" type="button" title="Browse and solve coding challenges" aria-haspopup="dialog" aria-controls="modal-challenges">
+        <span aria-hidden="true">&lt;/&gt;</span>
+        <span>Challenges</span>
+        <span class="challenge-solved-count" id="challenge-solved-count" aria-label="Solved challenges for the selected track">0 / 4</span>
+      </button>
+
       <button class="btn-cc learning-review-launch" id="btn-open-review" type="button" title="Review due prompts and track long-term recall" aria-label="Review due prompts">
         <span>↻</span>
         <span>Review</span>
@@ -509,6 +515,129 @@
     </div>
   </div>
 
+  <!-- MODAL: HACKERRANK-STYLE CODING CHALLENGES -->
+  <div class="cc-modal challenge-modal" id="modal-challenges" aria-hidden="true">
+    <div class="cc-modal-box challenge-modal-box" role="dialog" aria-modal="true" aria-labelledby="challenges-title" tabindex="-1">
+      <div class="modal-header-row challenge-modal-header">
+        <div>
+          <h2 id="challenges-title"><span aria-hidden="true">&lt;/&gt;</span> Coding Challenges</h2>
+          <p class="study-library-subtitle">Practice independently. Challenge runs and drafts are saved separately from lesson progress.</p>
+        </div>
+        <button class="btn-close-modal" id="btn-close-challenges" type="button" aria-label="Close coding challenges">Close</button>
+      </div>
+
+      <div class="challenge-mode-banner">
+        <div><strong>Challenge Mode</strong><span id="challenge-mode-track">Choose a problem to begin.</span></div>
+        <button class="btn-cc" id="btn-challenge-back-to-lesson" type="button">Back to Lesson</button>
+      </div>
+
+      <div class="challenge-filters" aria-label="Filter coding challenges">
+        <label for="challenge-track-filter">Track
+          <select id="challenge-track-filter"></select>
+        </label>
+        <label for="challenge-difficulty-filter">Difficulty
+          <select id="challenge-difficulty-filter">
+            <option value="all">All</option><option value="Easy">Easy</option><option value="Medium">Medium</option><option value="Hard">Hard</option>
+          </select>
+        </label>
+        <label for="challenge-topic-filter">Topic
+          <select id="challenge-topic-filter"><option value="all">All topics</option></select>
+        </label>
+        <label for="challenge-status-filter">Status
+          <select id="challenge-status-filter">
+            <option value="all">All</option><option value="unsolved">Unsolved</option><option value="attempted">Attempted</option><option value="solved">Solved</option>
+          </select>
+        </label>
+        <label for="challenge-search">Search
+          <input id="challenge-search" type="search" autocomplete="off" placeholder="Find a challenge">
+        </label>
+      </div>
+
+      <div id="challenge-track-stats" class="challenge-track-stats" aria-live="polite"></div>
+      <p id="challenge-runtime-note" class="challenge-runtime-note" role="status" aria-live="polite"></p>
+
+      <div class="challenge-layout">
+        <aside class="challenge-panel challenge-browser-panel" aria-labelledby="challenge-browser-heading">
+          <div class="challenge-panel-heading"><h3 id="challenge-browser-heading">Problems</h3><span id="challenge-filter-count"></span></div>
+          <div id="challenge-problem-list" class="challenge-problem-list" aria-live="polite"></div>
+        </aside>
+
+        <section class="challenge-panel challenge-statement-panel" aria-labelledby="challenge-problem-title" aria-live="polite">
+          <div class="challenge-selected-heading">
+            <h3 id="challenge-problem-title" tabindex="-1">Select a challenge</h3>
+            <div id="challenge-problem-badges" class="challenge-badges"></div>
+          </div>
+          <div id="challenge-topic-tags" class="challenge-topic-tags"></div>
+          <section class="challenge-content-section" aria-labelledby="challenge-statement-heading">
+            <h4 id="challenge-statement-heading">Problem Statement</h4>
+            <div id="challenge-statement" class="challenge-prose"></div>
+          </section>
+          <section class="challenge-content-section" aria-labelledby="challenge-constraints-heading">
+            <h4 id="challenge-constraints-heading">Constraints</h4>
+            <ul id="challenge-constraints"></ul>
+          </section>
+          <div class="challenge-format-grid">
+            <section class="challenge-content-section"><h4>Input Format</h4><p id="challenge-input-format"></p></section>
+            <section class="challenge-content-section"><h4>Output Format</h4><p id="challenge-output-format"></p></section>
+          </div>
+          <section class="challenge-content-section" aria-labelledby="challenge-samples-heading">
+            <h4 id="challenge-samples-heading">Sample Cases</h4>
+            <div id="challenge-samples" class="challenge-samples"></div>
+          </section>
+          <section class="challenge-content-section" aria-labelledby="challenge-related-heading">
+            <h4 id="challenge-related-heading">Related Track Lessons</h4>
+            <div id="challenge-related-lessons" class="challenge-related-lessons"></div>
+          </section>
+          <section id="challenge-external-panel" class="challenge-external-panel" hidden aria-labelledby="challenge-external-heading">
+            <h4 id="challenge-external-heading">Walkthrough / external tool</h4>
+            <p id="challenge-external-instructions"></p>
+            <p id="challenge-external-command" class="challenge-command"></p>
+            <a id="challenge-external-docs" target="_blank" rel="noopener noreferrer" hidden>Official documentation</a>
+            <ul id="challenge-external-acceptance"></ul>
+            <label class="challenge-external-confirm"><input id="challenge-external-checkbox" type="checkbox"> I ran my edited solution with the documented tool and checked each item above.</label>
+            <button class="btn-cc primary" id="btn-challenge-external-verify" type="button" disabled>Record external verification</button>
+            <p id="challenge-external-status" class="challenge-inline-status" role="status" aria-live="polite"></p>
+          </section>
+          <details class="challenge-disclosure" id="challenge-hints-disclosure">
+            <summary id="challenge-hints-summary">Progressive hints</summary>
+            <ol id="challenge-hints-list"></ol>
+            <button class="btn-cc" id="btn-challenge-next-hint" type="button">Reveal next hint</button>
+          </details>
+          <section class="challenge-editorial-section" id="challenge-editorial-section"></section>
+          <details class="challenge-disclosure">
+            <summary>Submissions and recent runs</summary>
+            <div id="challenge-submission-history" class="challenge-submission-history"></div>
+          </details>
+        </section>
+
+        <section class="challenge-panel challenge-editor-panel" aria-labelledby="challenge-editor-heading">
+          <div class="challenge-panel-heading">
+            <div><h3 id="challenge-editor-heading">Your Solution</h3><p id="challenge-editor-language"></p></div>
+            <button class="btn-cc" id="btn-challenge-reset" type="button">Reset starter</button>
+          </div>
+          <label class="challenge-editor-label" for="challenge-code-editor">Code editor</label>
+          <textarea id="challenge-code-editor" class="challenge-code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
+          <p class="challenge-draft-note">Drafts save separately for each challenge.</p>
+          <label id="challenge-custom-input-label" for="challenge-custom-input"><span id="challenge-custom-input-caption">Custom input (stdin)</span>
+            <textarea id="challenge-custom-input" class="challenge-custom-input" rows="5" disabled></textarea>
+          </label>
+          <p id="challenge-custom-input-help" class="challenge-draft-note"></p>
+        </section>
+
+        <section class="challenge-panel challenge-runner-panel" aria-labelledby="challenge-runner-heading">
+          <div class="challenge-panel-heading"><h3 id="challenge-runner-heading">Test Runner</h3><span id="challenge-runner-state" class="challenge-status-badge">Ready</span></div>
+          <p id="challenge-runner-guidance" class="challenge-runner-guidance"></p>
+          <div class="challenge-runner-actions">
+            <button class="btn-cc" id="btn-challenge-run-samples" type="button" disabled>Run Sample Tests</button>
+            <button class="btn-cc" id="btn-challenge-run-custom" type="button" disabled>Run Custom Input</button>
+            <button class="btn-cc primary" id="btn-challenge-submit" type="button" disabled>Submit Solution</button>
+          </div>
+          <div id="challenge-test-results" class="challenge-test-results" aria-live="polite" aria-relevant="additions text"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: PERSONAL LEARNING RECORD -->
   <div class="cc-modal" id="modal-transcript">
     <div class="cc-modal-box">
@@ -582,6 +711,7 @@
   <script src="dynamic-programming-practicum-curriculum.js"></script>
   <script src="additional-language-curriculum.js"></script>
   <script src="professional-language-curriculum.js"></script>
+  <script src="coding-challenges-catalog.js"></script>
   <script src="coding-foundations-curriculum.js"></script>
   <script src="app.js"></script>
   <script src="study-library-content.js"></script>

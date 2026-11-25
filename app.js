@@ -194,6 +194,7 @@ class PolyglotApp {
     this.portfolioSelectedProjectId = null;
     this.independentChallenge = null;
     this.challengeCatalog = Array.isArray(window.POLYGLOT_CODING_CHALLENGES) ? window.POLYGLOT_CODING_CHALLENGES : [];
+    this.challengePacks = Array.isArray(window.POLYGLOT_CODING_CHALLENGE_PACKS) ? window.POLYGLOT_CODING_CHALLENGE_PACKS : [];
     this.challengeSelectedId = null;
     this.challengeHintLevels = Object.create(null);
     this.challengeEditorialRevealed = new Set();
@@ -392,6 +393,8 @@ class PolyglotApp {
     this.domStudyToolsMenu = document.querySelector(".study-tools-menu");
     this.domLessonOutcomePanel = document.getElementById("lesson-outcome-panel");
     this.domLessonOutcomeList = document.getElementById("lesson-outcome-list");
+    this.domLessonChallengeBridge = document.getElementById("lesson-challenge-bridge");
+    this.domLessonChallengeBridgeList = document.getElementById("lesson-challenge-bridge-list");
     this.domIndependentChallenge = document.getElementById("independent-challenge-session");
     this.domPracticeEmptyNote = document.getElementById("practice-empty-note");
     this.domLessonRetention = document.getElementById("lesson-retention");
@@ -519,8 +522,11 @@ class PolyglotApp {
     this.domChallengeDifficultyFilter = document.getElementById("challenge-difficulty-filter");
     this.domChallengeTopicFilter = document.getElementById("challenge-topic-filter");
     this.domChallengeStatusFilter = document.getElementById("challenge-status-filter");
+    this.domChallengePackFilter = document.getElementById("challenge-pack-filter");
     this.domChallengeSearch = document.getElementById("challenge-search");
     this.domChallengeTrackStats = document.getElementById("challenge-track-stats");
+    this.domChallengePackCards = document.getElementById("challenge-pack-cards");
+    this.domChallengeRecommendedNext = document.getElementById("challenge-recommended-next");
     this.domChallengeRuntimeNote = document.getElementById("challenge-runtime-note");
     this.domChallengeFilterCount = document.getElementById("challenge-filter-count");
     this.domChallengeProblemList = document.getElementById("challenge-problem-list");
@@ -550,6 +556,8 @@ class PolyglotApp {
     this.domChallengeSubmissionHistory = document.getElementById("challenge-submission-history");
     this.domChallengeEditorLanguage = document.getElementById("challenge-editor-language");
     this.domChallengeCodeEditor = document.getElementById("challenge-code-editor");
+    this.domChallengeTakeaway = document.getElementById("challenge-takeaway");
+    this.domChallengeTakeawayStatus = document.getElementById("challenge-takeaway-status");
     this.domChallengeCustomInputLabel = document.getElementById("challenge-custom-input-label");
     this.domChallengeCustomInputCaption = document.getElementById("challenge-custom-input-caption");
     this.domChallengeCustomInput = document.getElementById("challenge-custom-input");
@@ -583,12 +591,33 @@ class PolyglotApp {
       if (event.target === this.domModalChallenges) this.closeModals();
     });
     this.domModalChallenges?.addEventListener("keydown", (event) => this.handleChallengesKeydown(event));
-    [this.domChallengeTrackFilter, this.domChallengeDifficultyFilter, this.domChallengeTopicFilter, this.domChallengeStatusFilter]
+    [this.domChallengeTrackFilter, this.domChallengeDifficultyFilter, this.domChallengeTopicFilter, this.domChallengeStatusFilter, this.domChallengePackFilter]
       .filter(Boolean).forEach((control) => control.addEventListener("change", () => this.renderChallengeBrowser()));
     this.domChallengeSearch?.addEventListener("input", () => this.renderChallengeBrowser());
     this.domChallengeProblemList?.addEventListener("click", (event) => {
       const button = event.target.closest("[data-challenge-select]");
       if (button) this.selectCodingChallenge(button.dataset.challengeSelect);
+    });
+    this.domChallengePackCards?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-challenge-pack]");
+      if (!button) return;
+      this.domChallengePackFilter.value = button.dataset.challengePack;
+      this.renderChallengeBrowser();
+    });
+    this.domChallengeRecommendedNext?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-challenge-recommendation-id]");
+      if (!button) return;
+      const problem = this.challengeCatalog.find((item) => item.id === button.dataset.challengeRecommendationId);
+      if (!problem) return;
+      this.domChallengeTrackFilter.value = problem.courseId;
+      this.domChallengePackFilter.value = problem.packId || "all";
+      this.challengeSelectedId = problem.id;
+      this.renderChallengeBrowser();
+      this.domChallengeProblemTitle.focus();
+    });
+    this.domLessonChallengeBridgeList?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-lesson-challenge-id]");
+      if (button) this.openChallengesModal(button.dataset.lessonChallengeId);
     });
     this.domChallengeRelatedLessons?.addEventListener("click", (event) => {
       const button = event.target.closest("[data-challenge-lesson]");
@@ -596,14 +625,25 @@ class PolyglotApp {
       const courseId = button.dataset.courseId;
       const lessonIndex = Number(button.dataset.lessonIndex);
       if (this.courses[courseId] && Number.isInteger(lessonIndex) && lessonIndex >= 0) {
+        this.challengeReturnFocus = null;
         this.closeModals();
         this.loadCourse(courseId, lessonIndex);
+        this.domLessonHeadline.setAttribute("tabindex", "-1");
+        this.domLessonHeadline.focus();
       }
     });
     this.domChallengeCodeEditor?.addEventListener("input", () => {
       this.saveChallengeDraft();
       this.updateChallengeExternalVerification();
     });
+    this.domChallengeCodeEditor?.addEventListener("keydown", (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
+      event.preventDefault();
+      if (event.shiftKey) {
+        if (!this.domBtnChallengeSubmit?.disabled) this.runChallenge("submit");
+      } else if (!this.domBtnChallengeRunSamples?.disabled) this.runChallenge("samples");
+    });
+    this.domChallengeTakeaway?.addEventListener("input", () => this.saveChallengeTakeaway());
     this.domChallengeCustomInput?.addEventListener("input", () => this.saveChallengeCustomInput());
     this.domChallengeExternalCheckbox?.addEventListener("change", () => this.updateChallengeExternalConfirmation());
     this.domBtnChallengeExternalVerify?.addEventListener("click", () => this.recordChallengeExternalVerification());
@@ -895,6 +935,7 @@ class PolyglotApp {
     this.domLessonTypeBadge.textContent = lesson.badge || "PRACTICE";
     this.domLessonHeadline.textContent = lesson.title;
     this.renderLessonOutcomes(lesson, isIndependentChallenge);
+    this.renderLessonChallengeBridge(lesson);
     this.domLessonNarrative.replaceChildren();
     this.domLessonExplanationDisclosure.hidden = true;
     this.domLessonExplanationDisclosure.open = false;
@@ -1953,7 +1994,7 @@ class PolyglotApp {
           (value.lastLessonLaterRating === undefined || value.lastLessonLaterRating === "recalled" || value.lastLessonLaterRating === "again") &&
           (value.awaitingLessonSelfRating === undefined || typeof value.awaitingLessonSelfRating === "boolean");
       } else if (key === "cc_challenge_bank_progress_v1") {
-        const progressFields = new Set(["status", "bestPassed", "totalCases", "points", "solvedAt", "updatedAt", "mode", "codeFingerprint", "submissions"]);
+        const progressFields = new Set(["status", "bestPassed", "totalCases", "points", "solvedAt", "updatedAt", "mode", "codeFingerprint", "submissions", "takeaway"]);
         const submissionFields = new Set(["submittedAt", "mode", "verdict", "passedCases", "totalCases", "durationMs", "codeFingerprint"]);
         const validDate = (item) => typeof item === "string" && Number.isFinite(Date.parse(item));
         const validSubmission = (item) => plainObject(item) &&
@@ -1974,6 +2015,7 @@ class PolyglotApp {
           (value.solvedAt === null || validDate(value.solvedAt)) && validDate(value.updatedAt) &&
           ["local-runner", "learner-reported-external"].includes(value.mode) &&
           typeof value.codeFingerprint === "string" && value.codeFingerprint.length <= 64 &&
+          (value.takeaway === undefined || (typeof value.takeaway === "string" && value.takeaway.length <= 1000)) &&
           Array.isArray(value.submissions) && value.submissions.length <= 10 && value.submissions.every(validSubmission);
       } else valueValid = plainObject(value);
       if (!safeMapKey(entryKey) || !valueValid) {
@@ -2034,6 +2076,20 @@ class PolyglotApp {
           combined[entryKey] = { ...localValue, ...savedValue };
         } else if (!Number.isFinite(incomingTime) && !Number.isFinite(localTime)) {
           combined[entryKey] = { ...savedValue, ...localValue };
+        }
+      }
+      if (key === "cc_challenge_bank_progress_v1") {
+        for (const [entryKey, restoredValue] of Object.entries(restored)) {
+          const localValue = current[entryKey];
+          if (!localValue || typeof localValue !== "object" || !restoredValue || typeof restoredValue !== "object") continue;
+          const localHasTakeaway = typeof localValue.takeaway === "string";
+          const restoredHasTakeaway = typeof restoredValue.takeaway === "string";
+          if (!localHasTakeaway && !restoredHasTakeaway) continue;
+          const localTime = Date.parse(localValue.updatedAt);
+          const restoredTime = Date.parse(restoredValue.updatedAt);
+          const useRestoredTakeaway = restoredHasTakeaway && (!localHasTakeaway || (Number.isFinite(restoredTime) && (!Number.isFinite(localTime) || restoredTime > localTime)));
+          const takeaway = useRestoredTakeaway ? restoredValue.takeaway : localValue.takeaway;
+          if (combined[entryKey]) combined[entryKey] = { ...combined[entryKey], takeaway };
         }
       }
     }
@@ -5048,19 +5104,23 @@ class PolyglotApp {
       .forEach((course) => this.domChallengeTrackFilter.add(new Option(course.name, course.id)));
   }
 
-  openChallengesModal() {
+  openChallengesModal(problemId = null) {
     if (!this.domModalChallenges) return;
     this.challengeReturnFocus = document.activeElement;
     this.populateChallengeTrackFilter();
-    this.domChallengeTrackFilter.value = this.currentCourseId;
+    const linkedProblem = problemId ? this.challengeCatalog.find((item) => item.id === problemId) : null;
+    this.domChallengeTrackFilter.value = linkedProblem?.courseId || this.currentCourseId;
     this.domChallengeDifficultyFilter.value = "all";
     this.domChallengeTopicFilter.value = "all";
     this.domChallengeStatusFilter.value = "all";
+    this.domChallengePackFilter.value = linkedProblem?.packId || "all";
     this.domChallengeSearch.value = "";
+    this.challengeSelectedId = linkedProblem?.id || null;
     this.domModalChallenges.classList.add("active");
     this.domModalChallenges.setAttribute("aria-hidden", "false");
     this.renderChallengeBrowser();
-    this.domChallengeTrackFilter.focus();
+    if (linkedProblem) this.domChallengeProblemTitle.focus();
+    else this.domChallengeTrackFilter.focus();
   }
 
   handleChallengesKeydown(event) {
@@ -5093,6 +5153,12 @@ class PolyglotApp {
     if (!this.domChallengeProblemList) return;
     const trackId = this.domChallengeTrackFilter.value || this.currentCourseId;
     const trackChallenges = this.challengeCatalog.filter((item) => trackId === "all" || item.courseId === trackId);
+    const packIds = Array.from(new Set(trackChallenges.map((item) => item.packId).filter((id) => typeof id === "string" && id)));
+    const previousPack = this.domChallengePackFilter.value;
+    this.domChallengePackFilter.replaceChildren(new Option("All packs", "all"));
+    this.challengePacks.filter((pack) => packIds.includes(pack.id)).sort((a, b) => (a.order || 0) - (b.order || 0))
+      .forEach((pack) => this.domChallengePackFilter.add(new Option(pack.title, pack.id)));
+    this.domChallengePackFilter.value = packIds.includes(previousPack) ? previousPack : "all";
     const topics = Array.from(new Set(trackChallenges.flatMap((item) => Array.isArray(item.topics) ? item.topics : [])))
       .filter((topic) => typeof topic === "string").sort((a, b) => a.localeCompare(b));
     const previousTopic = this.domChallengeTopicFilter.value;
@@ -5103,29 +5169,165 @@ class PolyglotApp {
     const difficulty = this.domChallengeDifficultyFilter.value;
     const topic = this.domChallengeTopicFilter.value;
     const status = this.domChallengeStatusFilter.value;
+    const packId = this.domChallengePackFilter.value;
     const query = this.domChallengeSearch.value.trim().toLocaleLowerCase();
     const filtered = trackChallenges.filter((item) => {
       if (difficulty !== "all" && item.difficulty !== difficulty) return false;
       if (topic !== "all" && !(item.topics || []).includes(topic)) return false;
       if (status !== "all" && this.getChallengeStatus(item.id) !== status) return false;
+      if (packId !== "all" && item.packId !== packId) return false;
       if (!query) return true;
       const courseName = this.courses[item.courseId]?.name || item.courseId;
-      return [item.title, item.statement, courseName, ...(item.topics || [])].join(" ").toLocaleLowerCase().includes(query);
+      const pack = this.challengePacks.find((candidate) => candidate.id === item.packId);
+      return [item.title, item.statement, courseName, pack?.title || "", ...(item.topics || [])].join(" ").toLocaleLowerCase().includes(query);
     });
 
     if (!filtered.some((item) => item.id === this.challengeSelectedId)) this.challengeSelectedId = filtered[0]?.id || null;
     this.domChallengeFilterCount.textContent = `${filtered.length} problem${filtered.length === 1 ? "" : "s"}`;
     this.renderChallengeStats(trackId);
+    this.renderChallengePackCards(trackId, trackChallenges);
+    this.renderChallengeRecommendedNext(trackId === "all" ? this.currentCourseId : trackId);
     this.renderChallengeProblemList(filtered);
     this.renderChallengeWorkspace();
+  }
+
+  getChallengeLearningContext(courseId) {
+    const course = this.courses[courseId];
+    if (!course) return { course: null, lesson: null, lessonIndex: -1, stage: "Beginner" };
+    const allLessons = this.getFlattenedLessons(course);
+    const lessons = allLessons.filter((lesson) => !lesson.supplemental);
+    const currentLesson = courseId === this.currentCourseId
+      ? this.getCurrentLesson()
+      : allLessons.find((lesson) => !lesson.supplemental && !this.completedLessons.includes(lesson.id));
+    let lessonIndex = currentLesson ? lessons.findIndex((lesson) => lesson.id === currentLesson.id) : -1;
+    if (lessonIndex < 0 && currentLesson) {
+      const fullIndex = allLessons.findIndex((lesson) => lesson.id === currentLesson.id);
+      lessonIndex = lessons.findIndex((lesson) => allLessons.indexOf(lesson) >= fullIndex);
+    }
+    if (lessonIndex < 0) lessonIndex = Math.max(0, lessons.length - 1);
+    lessonIndex = Math.min(Math.max(0, lessonIndex), Math.max(0, lessons.length - 1));
+    const lesson = lessons[lessonIndex] || null;
+    const coreUnits = course.units.filter((unit) => !unit.supplemental);
+    const unitIndex = lesson ? coreUnits.findIndex((unit) => unit.lessons.some((item) => item.id === lesson.id)) : 0;
+    const stageText = `${lesson?.unitTitle || ""} ${lesson?.level || ""} ${lesson?.stage || ""}`.toLocaleLowerCase();
+    let stage = "";
+    if (/professional|architecture|capstone|expert/.test(stageText)) stage = "Professional";
+    else if (/advanced/.test(stageText)) stage = "Advanced";
+    else if (/intermediate|core/.test(stageText)) stage = "Intermediate";
+    else if (/beginner|foundation|stage 1/.test(stageText)) stage = "Beginner";
+    if (!stage) {
+      const unitCount = Math.max(1, coreUnits.length);
+      const ratio = (unitIndex + 0.5) / unitCount;
+      stage = ratio < 0.25 ? "Beginner" : ratio < 0.5 ? "Intermediate" : ratio < 0.75 ? "Advanced" : "Professional";
+    }
+    return { course, lesson, lessonIndex, stage };
+  }
+
+  renderChallengePackCards(trackId, trackChallenges) {
+    if (!this.domChallengePackCards) return;
+    this.domChallengePackCards.replaceChildren();
+    const counts = new Map();
+    for (const problem of trackChallenges) {
+      if (!counts.has(problem.packId)) counts.set(problem.packId, { total: 0, solved: 0 });
+      const count = counts.get(problem.packId);
+      count.total += 1;
+      if (this.getChallengeStatus(problem.id) === "solved") count.solved += 1;
+    }
+    const packs = this.challengePacks.filter((pack) => counts.has(pack.id)).sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (!packs.length) {
+      this.domChallengePackCards.appendChild(this.challengeNode("p", "No packs are available for this track yet.", "challenge-empty-state"));
+      return;
+    }
+    packs.forEach((pack) => {
+      const count = counts.get(pack.id);
+      const card = this.challengeNode("button", "", `challenge-pack-card${this.domChallengePackFilter.value === pack.id ? " selected" : ""}`);
+      card.type = "button";
+      card.dataset.challengePack = pack.id;
+      card.setAttribute("aria-pressed", String(this.domChallengePackFilter.value === pack.id));
+      card.append(
+        this.challengeNode("strong", pack.title),
+        this.challengeNode("span", pack.learningGoal || pack.summary || "Practice a connected set of challenges.", "challenge-pack-goal"),
+        this.challengeNode("span", `${count.solved} / ${count.total} solved`, "challenge-pack-progress")
+      );
+      this.domChallengePackCards.appendChild(card);
+    });
+  }
+
+  renderChallengeRecommendedNext(courseId) {
+    if (!this.domChallengeRecommendedNext) return;
+    this.domChallengeRecommendedNext.replaceChildren();
+    const context = this.getChallengeLearningContext(courseId);
+    const trackChallenges = this.challengeCatalog.filter((item) => item.courseId === courseId);
+    if (!context.course || !trackChallenges.length) {
+      this.domChallengeRecommendedNext.append(this.challengeNode("strong", "Recommended next"), this.challengeNode("p", "No challenges are registered for the active track yet."));
+      return;
+    }
+    const lessonIds = new Map(this.getFlattenedLessons(context.course).map((lesson, index) => [lesson.id, index]));
+    const stageCandidates = trackChallenges.filter((problem) => {
+      const pack = this.challengePacks.find((item) => item.id === problem.packId);
+      return String(pack?.recommendedStage || "").toLocaleLowerCase().includes(context.stage.toLocaleLowerCase());
+    });
+    const directUnsolved = context.lesson
+      ? trackChallenges.filter((problem) => (problem.relatedLessonIds || []).includes(context.lesson.id) && this.getChallengeStatus(problem.id) !== "solved")
+      : [];
+    const stageUnsolved = stageCandidates.filter((problem) => this.getChallengeStatus(problem.id) !== "solved");
+    const allUnsolved = trackChallenges.filter((problem) => this.getChallengeStatus(problem.id) !== "solved");
+    const pool = directUnsolved.length ? directUnsolved : stageUnsolved.length ? stageUnsolved : allUnsolved;
+    const score = (problem) => {
+      const status = this.getChallengeStatus(problem.id);
+      const direct = context.lesson && (problem.relatedLessonIds || []).includes(context.lesson.id) ? 100 : 0;
+      const relatedIndices = (problem.relatedLessonIds || []).map((id) => lessonIds.get(id)).filter(Number.isInteger);
+      const distance = relatedIndices.length ? Math.min(...relatedIndices.map((index) => Math.abs(index - context.lessonIndex))) : 1000;
+      const progress = status === "unsolved" ? 30 : status === "attempted" ? 15 : 0;
+      return direct + progress - Math.min(distance, 100);
+    };
+    const recommendation = [...pool].sort((a, b) => score(b) - score(a))[0];
+    const title = this.challengeNode("strong", "Recommended next");
+    const stage = this.challengeNode("span", `${context.course.name} · ${context.stage} stage`, "challenge-recommendation-context");
+    this.domChallengeRecommendedNext.append(title, stage);
+    if (!recommendation) {
+      this.domChallengeRecommendedNext.appendChild(this.challengeNode("p", `All challenges for ${context.course.name} are solved. Continue with ${context.lesson?.title || "the track"} or revisit a completed pack.`));
+      return;
+    }
+    const detail = this.challengeNode("p", context.lesson
+      ? `Based on “${context.lesson.title}” and your current lesson position.`
+      : "Based on your current course progress.");
+    const button = this.challengeNode("button", `Open: ${recommendation.title}`, "challenge-recommendation-button");
+    button.type = "button";
+    button.dataset.challengeRecommendationId = recommendation.id;
+    this.domChallengeRecommendedNext.append(detail, button);
+  }
+
+  renderLessonChallengeBridge(lesson) {
+    if (!this.domLessonChallengeBridge || !this.domLessonChallengeBridgeList) return;
+    const related = this.challengeCatalog.filter((problem) => problem.courseId === this.currentCourseId && (problem.relatedLessonIds || []).includes(lesson.id));
+    this.domLessonChallengeBridgeList.replaceChildren();
+    this.domLessonChallengeBridge.hidden = related.length === 0;
+    related.forEach((problem) => {
+      const item = this.challengeNode("li");
+      const status = this.getChallengeStatus(problem.id);
+      const button = this.challengeNode("button", "", "lesson-challenge-link");
+      button.type = "button";
+      button.dataset.lessonChallengeId = problem.id;
+      const statusBadge = this.challengeNode("span", status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Not solved", `challenge-status-badge status-${status}`);
+      statusBadge.dataset.lessonChallengeStatus = problem.id;
+      button.append(
+        this.challengeNode("strong", problem.title),
+        statusBadge
+      );
+      item.appendChild(button);
+      this.domLessonChallengeBridgeList.appendChild(item);
+    });
   }
 
   appendChallengeTrackStat(container, course) {
     const stats = this.getChallengeStats(course.id);
     const card = this.challengeNode("div", "", "challenge-stat-card");
+    card.dataset.challengeStatsTrack = course.id;
     const name = this.challengeNode("strong", course.name);
     const result = this.challengeNode("span", `${stats.solved} / ${stats.total} solved · ${stats.points} points earned`);
     card.append(name, result);
+    result.classList.add("challenge-stat-value");
     container.appendChild(card);
   }
 
@@ -5163,11 +5365,76 @@ class PolyglotApp {
       const heading = this.challengeNode("strong", problem.title);
       const meta = this.challengeNode("span", `${this.courses[problem.courseId]?.name || problem.courseId} · ${problem.difficulty} · ${problem.points} points`, "challenge-problem-meta");
       const badgeRow = this.challengeNode("span", "", "challenge-problem-badges");
-      badgeRow.appendChild(this.challengeNode("span", status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Unsolved", `challenge-status-badge status-${status}`));
+      const statusBadge = this.challengeNode("span", status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Unsolved", `challenge-status-badge status-${status}`);
+      statusBadge.dataset.challengeStatus = problem.id;
+      badgeRow.appendChild(statusBadge);
       badgeRow.appendChild(this.challengeNode("span", problem.executionMode === "walkthrough" || problem.walkthroughOnly ? "Walkthrough" : "Local runner", `challenge-mode-badge ${problem.executionMode === "walkthrough" || problem.walkthroughOnly ? "walkthrough" : "runner"}`));
+      this.challengeStyleLabels(problem).forEach((label) => badgeRow.appendChild(this.challengeNode("span", label, `challenge-style-badge style-${this.challengeStyleClass(label)}`)));
       button.append(heading, meta, badgeRow);
       this.domChallengeProblemList.appendChild(button);
     });
+  }
+
+  challengeStyleLabels(problem) {
+    if (this.isWalkthroughChallenge(problem)) return ["Walkthrough"];
+    if (problem.challengeStyle === "bug-hunt") return problem.courseId === "sql" ? ["Bug hunt", "SQL query"] : ["Bug hunt"];
+    if (problem.courseId === "sql" || problem.challengeStyle === "sql") return ["SQL query"];
+    if (problem.challengeStyle === "stdin") return ["Stdin CLI"];
+    return ["Function contract"];
+  }
+
+  challengeStyleClass(label) {
+    return String(label).toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+
+  updateChallengeProgressViews(problem, renderSelectedProblem = true) {
+    const status = this.getChallengeStatus(problem.id);
+    const selectedStatus = this.domChallengeProblemBadges?.querySelector("[data-challenge-header-status]");
+    if (selectedStatus && this.challengeSelectedId === problem.id) {
+      selectedStatus.className = `challenge-status-badge status-${status}`;
+      selectedStatus.textContent = status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Unsolved";
+    }
+    this.domChallengeProblemList?.querySelectorAll("[data-challenge-status]").forEach((badge) => {
+      if (badge.dataset.challengeStatus !== problem.id) return;
+      badge.className = `challenge-status-badge status-${status}`;
+      badge.textContent = status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Unsolved";
+    });
+    this.domChallengeTrackStats?.querySelectorAll("[data-challenge-stats-track]").forEach((card) => {
+      const course = this.courses[card.dataset.challengeStatsTrack];
+      const result = card.querySelector(".challenge-stat-value");
+      if (!course || !result) return;
+      const stats = this.getChallengeStats(course.id);
+      result.textContent = `${stats.solved} / ${stats.total} solved · ${stats.points} points earned`;
+    });
+    this.domChallengePackCards?.querySelectorAll("[data-challenge-pack]").forEach((card) => {
+      const packId = card.dataset.challengePack;
+      const packChallenges = this.challengeCatalog.filter((item) => item.packId === packId && (this.domChallengeTrackFilter.value === "all" || item.courseId === this.domChallengeTrackFilter.value));
+      const solved = packChallenges.filter((item) => this.getChallengeStatus(item.id) === "solved").length;
+      const progress = card.querySelector(".challenge-pack-progress");
+      if (progress) progress.textContent = `${solved} / ${packChallenges.length} solved`;
+    });
+    this.updateChallengeHeaderCount();
+    const selectedTrack = this.domChallengeTrackFilter?.value;
+    this.renderChallengeRecommendedNext(!selectedTrack || selectedTrack === "all" ? this.currentCourseId : selectedTrack);
+    this.domLessonChallengeBridgeList?.querySelectorAll("[data-lesson-challenge-status]").forEach((badge) => {
+      if (badge.dataset.lessonChallengeStatus !== problem.id) return;
+      badge.className = `challenge-status-badge status-${status}`;
+      badge.textContent = status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Not solved";
+    });
+    if (renderSelectedProblem && this.challengeSelectedId === problem.id) {
+      const wasLocked = !this.domChallengeEditorial?.querySelector("details");
+      const editorialWasOpen = Boolean(this.domChallengeEditorial?.querySelector("details")?.open);
+      this.renderChallengeResults(problem);
+      this.renderChallengeSubmissionHistory(problem);
+      this.renderChallengeEditorial(problem);
+      const editorial = this.domChallengeEditorial?.querySelector("details");
+      if (editorial && editorialWasOpen) editorial.open = true;
+      if (editorial && wasLocked && status === "solved") {
+        editorial.classList.add("challenge-editorial-unlocked");
+        window.setTimeout(() => editorial.classList.remove("challenge-editorial-unlocked"), 900);
+      }
+      this.updateChallengeRunnerControls(problem);
+    }
   }
 
   selectCodingChallenge(problemId) {
@@ -5196,6 +5463,9 @@ class PolyglotApp {
       this.domChallengeSubmissionHistory.replaceChildren();
       this.domChallengeCodeEditor.value = "";
       this.domChallengeCodeEditor.disabled = true;
+      this.domChallengeTakeaway.value = "";
+      this.domChallengeTakeaway.disabled = true;
+      this.domChallengeTakeawayStatus.textContent = "Saved with this challenge's progress - 0 / 1000 characters";
       this.domChallengeCustomInput.value = "";
       this.domChallengeCustomInput.disabled = true;
       this.domChallengeRunnerGuidance.textContent = "Choose a problem to see runner instructions.";
@@ -5211,12 +5481,15 @@ class PolyglotApp {
     this.domChallengeProblemTitle.textContent = problem.title;
     this.domChallengeModeTrack.textContent = `${course?.name || problem.courseId} · ${problem.difficulty} · ${walkthrough ? "Walkthrough / external tool" : "Local runner"}`;
     this.domChallengeProblemBadges.replaceChildren();
+    const selectedStatus = this.challengeNode("span", status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Unsolved", `challenge-status-badge status-${status}`);
+    selectedStatus.dataset.challengeHeaderStatus = "true";
     this.domChallengeProblemBadges.append(
       this.challengeNode("span", problem.difficulty, `challenge-difficulty-badge difficulty-${String(problem.difficulty).toLowerCase()}`),
       this.challengeNode("span", walkthrough ? "Walkthrough / external tool" : "Local runner", `challenge-mode-badge ${walkthrough ? "walkthrough" : "runner"}`),
-      this.challengeNode("span", status === "solved" ? "Solved" : status === "attempted" ? "Attempted" : "Unsolved", `challenge-status-badge status-${status}`),
+      selectedStatus,
       this.challengeNode("span", `${Number(problem.points) || 0} points`)
     );
+    this.challengeStyleLabels(problem).forEach((label) => this.domChallengeProblemBadges.appendChild(this.challengeNode("span", label, `challenge-style-badge style-${this.challengeStyleClass(label)}`)));
     this.domChallengeTopicTags.replaceChildren();
     (Array.isArray(problem.topics) ? problem.topics : []).forEach((item) => this.domChallengeTopicTags.appendChild(this.challengeNode("span", item, "challenge-topic-tag")));
     this.renderChallengeProblemDetails(problem);
@@ -5229,6 +5502,9 @@ class PolyglotApp {
     const savedDraft = this.progressStorage.getItem(`cc_challenge_bank_draft_${problem.id}`);
     this.domChallengeCodeEditor.value = savedDraft === null ? String(problem.starterCode || "") : savedDraft;
     this.domChallengeCodeEditor.disabled = false;
+    this.domChallengeTakeaway.value = String(this.getChallengeRecord(problem.id)?.takeaway || "").slice(0, 1000);
+    this.domChallengeTakeaway.disabled = false;
+    this.domChallengeTakeawayStatus.textContent = `Saved with this challenge's progress - ${this.domChallengeTakeaway.value.length} / 1000 characters`;
     const savedCustomInput = this.progressStorage.getItem(`cc_challenge_bank_stdin_${problem.id}`);
     this.domChallengeCustomInput.value = savedCustomInput === null
       ? (problem.courseId === "sql" ? "{}" : "")
@@ -5453,9 +5729,14 @@ class PolyglotApp {
       if (item.hidden) {
         if (!item.passed && item.hint) card.appendChild(this.challengeNode("p", `Hint: ${item.hint}`, "challenge-case-hint"));
       } else {
+        if (item.inputSummary !== undefined) this.appendChallengeOutput(card, item.inputLabel || "Input", item.inputSummary);
         if (item.expected !== undefined) this.appendChallengeOutput(card, "Expected", item.expected);
         if (item.actual !== undefined) this.appendChallengeOutput(card, "Actual stdout", item.actual);
         if (item.stderr) this.appendChallengeOutput(card, "stderr", item.stderr);
+        if (!item.passed && item.verdict === "Wrong Answer") {
+          const tip = this.challengeWrongAnswerTip(item);
+          if (tip) card.appendChild(this.challengeNode("p", tip, "challenge-output-diagnostic"));
+        }
       }
       this.domChallengeTestResults.appendChild(card);
     });
@@ -5465,6 +5746,22 @@ class PolyglotApp {
     const block = this.challengeNode("div", "", "challenge-output-block");
     block.append(this.challengeNode("strong", label), this.challengeNode("pre", value));
     container.appendChild(block);
+  }
+
+  challengeWrongAnswerTip(item) {
+    const actual = String(item.actual === "(no output)" ? "" : item.actual || "");
+    const expected = String(item.expected || "");
+    if (!actual.trim() && expected.trim()) return "Diagnostic: stdout is blank. Check that your solution prints or returns the required result for this case.";
+    if (actual.trim() && expected.trim() && actual.trim() !== expected.trim() && actual.trim().toLocaleLowerCase() === expected.trim().toLocaleLowerCase()) {
+      return "Diagnostic: the text differs only by letter case. Output matching is case-sensitive.";
+    }
+    if (actual !== expected && actual.trim() === expected.trim()) {
+      return "Diagnostic: leading and trailing whitespace is ignored for expected-output checks. If this case still fails, inspect internal spacing, line breaks, labels, or additional acceptance checks.";
+    }
+    if (actual.replace(/\s+/g, "") === expected.replace(/\s+/g, "") && actual !== expected) {
+      return "Diagnostic: the non-whitespace characters match, but spacing or line breaks differ. Compare each output line with the required format.";
+    }
+    return "Diagnostic: compare capitalization, blank lines, separators, and the exact output shape with the expected result.";
   }
 
   challengeVerdictClass(verdict) {
@@ -5481,6 +5778,49 @@ class PolyglotApp {
     const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
     if (!problem) return;
     this.progressStorage.setItem(`cc_challenge_bank_draft_${problem.id}`, this.domChallengeCodeEditor.value);
+  }
+
+  saveChallengeTakeaway() {
+    const problem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId);
+    if (!problem || !this.domChallengeTakeaway) return;
+    const takeaway = String(this.domChallengeTakeaway.value || "").slice(0, 1000);
+    if (this.domChallengeTakeaway.value !== takeaway) this.domChallengeTakeaway.value = takeaway;
+    const map = Object.assign(Object.create(null), this.getChallengeProgressMap());
+    const previous = this.getChallengeRecord(problem.id);
+    if (!previous && !takeaway) {
+      this.domChallengeTakeawayStatus.textContent = "Saved with this challenge's progress - 0 / 1000 characters";
+      return;
+    }
+    const now = new Date().toISOString();
+    const value = previous ? { ...previous } : {
+      status: "attempted",
+      bestPassed: 0,
+      totalCases: Array.isArray(problem.testCases) ? problem.testCases.length : 0,
+      points: 0,
+      solvedAt: null,
+      mode: this.isWalkthroughChallenge(problem) ? "learner-reported-external" : "local-runner",
+      codeFingerprint: "",
+      submissions: []
+    };
+    value.takeaway = takeaway;
+    value.updatedAt = now;
+    map[problem.id] = value;
+    const saved = this.progressStorage.setItem("cc_challenge_bank_progress_v1", JSON.stringify(map));
+    this.domChallengeTakeawayStatus.textContent = saved
+      ? `Saved with this challenge's progress - ${takeaway.length} / 1000 characters`
+      : "This note could not be saved. Check browser storage availability.";
+    if (!previous && saved) {
+      this.domChallengeProblemList?.querySelectorAll("[data-challenge-status]").forEach((badge) => {
+        if (badge.dataset.challengeStatus !== problem.id) return;
+        badge.className = "challenge-status-badge status-attempted";
+        badge.textContent = "Attempted";
+      });
+      this.domLessonChallengeBridgeList?.querySelectorAll("[data-lesson-challenge-status]").forEach((badge) => {
+        if (badge.dataset.lessonChallengeStatus !== problem.id) return;
+        badge.className = "challenge-status-badge status-attempted";
+        badge.textContent = "Attempted";
+      });
+    }
   }
 
   saveChallengeCustomInput() {
@@ -5557,7 +5897,8 @@ class PolyglotApp {
       updatedAt: now,
       mode: event.mode === "learner-reported-external" ? "learner-reported-external" : "local-runner",
       codeFingerprint: submission.codeFingerprint,
-      submissions: submissions.slice(-10)
+      submissions: submissions.slice(-10),
+      ...(typeof previous.takeaway === "string" ? { takeaway: previous.takeaway } : {})
     };
     if (!this.progressStorage.setItem("cc_challenge_bank_progress_v1", JSON.stringify(map))) {
       this.domChallengeRuntimeNote.textContent = "This run finished, but browser storage could not save challenge progress.";
@@ -5595,7 +5936,7 @@ class PolyglotApp {
         cases: []
       };
       this.domChallengeExternalStatus.textContent = "Saved as learner-reported external verification. This app did not execute the code.";
-      this.renderChallengeBrowser();
+      this.updateChallengeProgressViews(problem, true);
     }
   }
 
@@ -5754,6 +6095,10 @@ class PolyglotApp {
           verdict: evaluated.verdict,
           durationMs: result.durationMs,
           hint: hidden && !evaluated.passed ? String(testCase.hint || "") : "",
+          inputLabel: problem.courseId === "sql" ? "SQL bindings" : "Input / stdin",
+          inputSummary: hidden || action === "custom" ? undefined : problem.courseId === "sql"
+            ? this.formatChallengeValue(testCase.bindings || {})
+            : String(testCase.stdin ?? testCase.input ?? ""),
           expected: hidden || action === "custom" ? undefined : Object.hasOwn(testCase, "expectedJson") ? this.formatChallengeValue(testCase.expectedJson) : Object.hasOwn(testCase, "expectedOutput") ? String(testCase.expectedOutput) : undefined,
           actual: hidden ? undefined : result.stdout || (result.ok ? "(no output)" : ""),
           stderr: hidden ? "" : result.stderr
@@ -5775,7 +6120,11 @@ class PolyglotApp {
       });
     } finally {
       this.challengeRunning = false;
-      if (this.domModalChallenges.classList.contains("active")) this.renderChallengeBrowser();
+      if (this.domModalChallenges?.classList.contains("active")) {
+        this.updateChallengeProgressViews(problem, this.challengeSelectedId === problem.id);
+        const selectedProblem = this.challengeCatalog.find((item) => item.id === this.challengeSelectedId) || null;
+        this.updateChallengeRunnerControls(selectedProblem);
+      }
     }
   }
 

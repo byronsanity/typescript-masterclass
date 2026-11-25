@@ -12,6 +12,26 @@
   }
   window.POLYGLOT_CODING_CHALLENGES = registry;
 
+  const packRegistry = window.POLYGLOT_CODING_CHALLENGE_PACKS || [];
+  if (!Array.isArray(packRegistry)) {
+    throw new TypeError("POLYGLOT_CODING_CHALLENGE_PACKS must be an array.");
+  }
+  window.POLYGLOT_CODING_CHALLENGE_PACKS = packRegistry;
+  const packDefinitions = [
+    { id:"pack-warmup-contracts", title:"1. Warmup & Boundary Contracts", order:1, summary:"Short problems that make input contracts and boundary behavior explicit.", learningGoal:"Translate a small specification into a correct function or query, including empty and exact-boundary cases.", recommendedStage:"Beginner" },
+    { id:"pack-bug-hunt", title:"2. Bug Hunt & Defensive Repair", order:2, summary:"Repair plausible defects by testing hypotheses against regression cases.", learningGoal:"Isolate a minimal defect, explain its cause, and preserve correct behavior across edge cases.", recommendedStage:"Beginner/Intermediate" },
+    { id:"pack-data-structures", title:"3. Core Data Structures & Sliding Windows", order:3, summary:"Practice the collections and invariants behind common data-processing tasks.", learningGoal:"Choose and trace stacks, sets, queues, and rolling-window state without unnecessary rescans.", recommendedStage:"Intermediate" },
+    { id:"pack-search-graph-dp", title:"4. Search, Graphs & Dynamic Programming", order:4, summary:"Build systematic search and state-transition solutions for larger problem spaces.", learningGoal:"Use BFS and dynamic programming with explicit state, boundaries, and complexity reasoning.", recommendedStage:"Advanced" },
+    { id:"pack-track-idioms", title:"5. Language Idioms, Safe Parsing & Queries", order:5, summary:"Apply each track's standard tools to validation, database analysis, and reliable interfaces.", learningGoal:"Use idiomatic APIs and safe parameterization while accounting for language and data semantics.", recommendedStage:"Intermediate/Advanced" }
+  ];
+  const knownPackIds = new Set(packRegistry.map((pack) => pack.id));
+  for (const pack of packDefinitions) {
+    if (!knownPackIds.has(pack.id)) {
+      packRegistry.push(pack);
+      knownPackIds.add(pack.id);
+    }
+  }
+
   const register = (items) => {
     const batch = Array.isArray(items) ? items : [items];
     const ids = new Set(registry.map((item) => item.id));
@@ -91,7 +111,7 @@
       tally: lines(['package main','import ("bufio"; "fmt"; "os")','func main() { in := bufio.NewReader(os.Stdin); var n int; var threshold int64; fmt.Fscan(in, &n, &threshold); count := 0;','for i := 0; i < n; i++ { var score int64; fmt.Fscan(in, &score); if score >= threshold { count++ } }; fmt.Println(count) }']),
       repeat: lines(['package main','import ("bufio"; "fmt"; "os")','func main() { in := bufio.NewReader(os.Stdin); var n int; fmt.Fscan(in, &n); seen := make(map[string]bool, n); answer := "NONE";','for i := 0; i < n; i++ { var value string; fmt.Fscan(in, &value); if seen[value] { answer = value; break }; seen[value] = true }; fmt.Println(answer) }']),
       window: lines(['package main','import ("bufio"; "fmt"; "os")','func main() { in := bufio.NewReader(os.Stdin); var n int; var k int64; fmt.Fscan(in, &n, &k); values := make([]int64, n); for i := range values { fmt.Fscan(in, &values[i]) }','if k <= 0 || k > int64(n) { fmt.Println("NONE"); return }; width := int(k); var sum int64; for _, value := range values[:width] { sum += value }; best := sum','for i := width; i < n; i++ { sum += values[i] - values[i-width]; if sum > best { best = sum } }; fmt.Println(best) }']),
-      brackets: lines(['package main','import ("bufio"; "fmt"; "io"; "os")','func main() { data, _ := io.ReadAll(os.Stdin); text := string(data); stack := make([]byte, 0, len(text)); valid := true','for i := 0; i < len(text); i++ { ch := text[i]; if ch == 40 || ch == 91 || ch == 123 { stack = append(stack, ch) } else if ch == 41 || ch == 93 || ch == 125 { if len(stack) == 0 { valid = false; break }; top := stack[len(stack)-1]; stack = stack[:len(stack)-1]; if (ch == 41 && top != 40) || (ch == 93 && top != 91) || (ch == 125 && top != 123) { valid = false; break } } }','_ = bufio.NewReader(os.Stdin); if valid && len(stack) == 0 { fmt.Println("YES") } else { fmt.Println("NO") } }'])
+      brackets: lines(['package main','import ("fmt"; "io"; "os")','func main() { data, _ := io.ReadAll(os.Stdin); text := string(data); stack := make([]byte, 0, len(text)); valid := true','for i := 0; i < len(text); i++ { ch := text[i]; if ch == 40 || ch == 91 || ch == 123 { stack = append(stack, ch) } else if ch == 41 || ch == 93 || ch == 125 { if len(stack) == 0 { valid = false; break }; top := stack[len(stack)-1]; stack = stack[:len(stack)-1]; if (ch == 41 && top != 40) || (ch == 93 && top != 91) || (ch == 125 && top != 123) { valid = false; break } } }','if valid && len(stack) == 0 { fmt.Println("YES") } else { fmt.Println("NO") } }'])
     },
     java: {
       tally: lines(['import java.util.Scanner;','public class Main { public static void main(String[] args) { Scanner in = new Scanner(System.in); int n = in.nextInt(); long threshold = in.nextLong(); int count = 0;','for (int i = 0; i < n; i++) if (in.nextLong() >= threshold) count++; System.out.println(count); } }']),
@@ -103,7 +123,7 @@
       tally: lines(['<?php','declare(strict_types=1);','$tokens = preg_split("/\\\\s+/", trim((string) stream_get_contents(STDIN)));','$n = (int) $tokens[0]; $threshold = (int) $tokens[1]; $count = 0;','for ($i = 0; $i < $n; $i++) if ((int) $tokens[$i + 2] >= $threshold) $count++;','echo $count, PHP_EOL;']),
       repeat: lines(['<?php','declare(strict_types=1);','$tokens = preg_split("/\\\\s+/", trim((string) stream_get_contents(STDIN)));','$n = (int) $tokens[0]; $seen = []; $answer = "NONE";','for ($i = 0; $i < $n; $i++) { $value = $tokens[$i + 1]; $key = "v:" . $value; if (isset($seen[$key])) { $answer = $value; break; } $seen[$key] = true; }','echo $answer, PHP_EOL;']),
       window: lines(['<?php','declare(strict_types=1);','$tokens = array_map("intval", preg_split("/\\\\s+/", trim((string) stream_get_contents(STDIN))));','$n = $tokens[0]; $k = $tokens[1]; $values = array_slice($tokens, 2, $n);','if ($k <= 0 || $k > $n) { echo "NONE", PHP_EOL; } else {','$sum = array_sum(array_slice($values, 0, $k)); $best = $sum;','for ($i = $k; $i < $n; $i++) { $sum += $values[$i] - $values[$i - $k]; $best = max($best, $sum); } echo $best, PHP_EOL;','}']),
-      brackets: lines(['<?php','declare(strict_types=1);','$text = str_replace(["\\\\r", "\\\\n"], "", (string) stream_get_contents(STDIN));','$pairs = [")" => "(", "]" => "[", "}" => "{"]; $stack = []; $valid = true;','for ($i = 0; $i < strlen($text); $i++) { $ch = $text[$i]; $code = ord($ch); if ($code === 40 || $code === 91 || $code === 123) $stack[] = $ch; else if (isset($pairs[$ch])) { $top = array_pop($stack); if ($top !== $pairs[$ch]) { $valid = false; break; } } }','echo ($valid && count($stack) === 0) ? "YES" . PHP_EOL : "NO" . PHP_EOL;'])
+      brackets: lines(['<?php','declare(strict_types=1);','$text = str_replace(["\\r", "\\n"], "", (string) stream_get_contents(STDIN));','$pairs = [")" => "(", "]" => "[", "}" => "{"]; $stack = []; $valid = true;','for ($i = 0; $i < strlen($text); $i++) { $ch = $text[$i]; $code = ord($ch); if ($code === 40 || $code === 91 || $code === 123) $stack[] = $ch; else if (isset($pairs[$ch])) { $top = array_pop($stack); if ($top !== $pairs[$ch]) { $valid = false; break; } } }','echo ($valid && count($stack) === 0) ? "YES" . PHP_EOL : "NO" . PHP_EOL;'])
     },
     cpp: {
       tally: lines(['#include <iostream>','#include <vector>','int main() { std::ios::sync_with_stdio(false); std::cin.tie(nullptr); int n; long long threshold; if (!(std::cin >> n >> threshold)) return 0; int count = 0; long long score;','for (int i = 0; i < n; ++i) { std::cin >> score; if (score >= threshold) ++count; } std::cout << count << "\\n"; }']),
@@ -148,6 +168,8 @@
   const makeWalkthroughChallenge = (track, item, ordinal) => ({
     id:"hr-" + track.id + "-" + item.difficulty.toLowerCase() + "-" + String(ordinal).padStart(2,"0"),
     courseId:track.id, title:item.title, difficulty:item.difficulty, points:item.points,
+    packId:item.difficulty === "Easy" ? "pack-warmup-contracts" : "pack-data-structures",
+    challengeStyle:"walkthrough",
     topics:item.topics.slice(), executionMode:"walkthrough", walkthroughOnly:true,
     filename:item.filename || (track.id === "matlab" ? (item.difficulty === "Easy" ? "countPassing.m" : "checkedColumnTotals.m") : "Main." + track.ext),
     relatedLessonIds:[track.lessons[item.difficulty === "Easy" ? 0 : 1]],
@@ -255,7 +277,7 @@
     go:lines(['package main','import ("fmt"; "io"; "os")','func main() { input, _ := io.ReadAll(os.Stdin); _ = input; // TODO: parse input','    fmt.Println("TODO")','}']),
     java:lines(['import java.util.Scanner;','public class Main {','    public static void main(String[] args) {','        Scanner input = new Scanner(System.in);','        // TODO: parse input and print the required answer.','        System.out.println("TODO");','    }','}']),
     php:lines(['<?php','declare(strict_types=1);','$input = (string) stream_get_contents(STDIN);','// TODO: parse input and print the required answer.','echo "TODO", PHP_EOL;']),
-    cpp:lines(['#include <iostream>','#include <string>','int main() {','    std::string input; std::getline(std::cin, input);','    // TODO: parse input and print the required answer.','    std::cout << "TODO\\\\n";','}']),
+    cpp:lines(['#include <iostream>','#include <string>','int main() {','    std::string input; std::getline(std::cin, input);','    // TODO: parse input and print the required answer.','    std::cout << "TODO\\n";','}']),
     csharp:lines(['using System;','string input = Console.In.ReadToEnd();','// TODO: parse input and print the required answer.','Console.WriteLine("TODO");']),
     ruby:lines(['input_text = STDIN.read','# TODO: parse input and print the required answer.','puts "TODO"']),
     c:lines(['#include <stdio.h>','int main(void) {','    char input[8192]; if (!fgets(input, sizeof input, stdin)) return 0;','    /* TODO: parse input and print the required answer. */','    puts("TODO");','    return 0;','}'])
@@ -321,6 +343,8 @@
     return {
       id:"hr-" + track.short + "-" + problem.difficulty.toLowerCase() + "-" + String(ordinal).padStart(2,"0"),
       courseId:track.id, title:problem.title, difficulty:problem.difficulty, points:problem.points,
+      packId:problemKey === "tally" ? "pack-warmup-contracts" : "pack-data-structures",
+      challengeStyle:"stdin",
       topics:problem.topics.slice(), executionMode:"runner", filename:"Main." + track.ext,
       relatedLessonIds:[track.lessons[index]],
       statement:problem.statement, inputFormat:problem.inputFormat, outputFormat:problem.outputFormat,
@@ -439,8 +463,51 @@
     }
   ];
   for (const challenge of sqlChallenges) {
-    challenge.starterCode = challenge.starterCode.replace(/\\n/g, "\n");
+    const sqlStarters = {
+      "hr-sql-easy-01":[
+        "SELECT",
+        "       -- TODO: return passing_count and passing_total from scores.",
+        "       -- TODO: use the bound $threshold; NULL scores do not qualify.",
+        "FROM scores",
+        "WHERE score >= $threshold;"
+      ].join("\n"),
+      "hr-sql-easy-02":[
+        "SELECT",
+        "       -- TODO: return customer_id and name once per customer.",
+        "       -- TODO: keep customers without orders and apply $min_id.",
+        "FROM customers AS c",
+        "LEFT JOIN orders AS o ON o.customer_id = c.customer_id",
+        "WHERE c.customer_id >= $min_id",
+        "ORDER BY c.customer_id;"
+      ].join("\n"),
+      "hr-sql-medium-01":[
+        "SELECT",
+        "       -- TODO: derive a YYYY-MM month key and rounded revenue.",
+        "       -- TODO: filter paid rows starting at the bound $from_date.",
+        "FROM orders",
+        "WHERE status = 'paid' AND order_date >= $from_date",
+        "GROUP BY substr(order_date, 1, 7)",
+        "ORDER BY month;"
+      ].join("\n"),
+      "hr-sql-hard-01":[
+        "-- TODO: aggregate to one total per customer before ranking.",
+        "WITH totals AS (",
+        "  SELECT",
+        "  -- TODO: include customer fields and a zero-safe total_spend.",
+        "  FROM customers AS c",
+        "  LEFT JOIN orders AS o ON o.customer_id = c.customer_id",
+        "  GROUP BY c.customer_id, c.name, c.region",
+        "), ranked AS (",
+        "  -- TODO: assign DENSE_RANK per region by total_spend descending.",
+        ")",
+        "-- TODO: return the ranked columns filtered by $rank_limit.",
+        "ORDER BY region, spend_rank, customer_id;"
+      ].join("\n")
+    };
+    challenge.starterCode = sqlStarters[challenge.id];
     challenge.referenceSolution = challenge.referenceSolution.replace(/\\n/g, "\n");
+    challenge.packId = challenge.id === "hr-sql-easy-01" ? "pack-warmup-contracts" : challenge.id === "hr-sql-hard-01" ? "pack-search-graph-dp" : "pack-track-idioms";
+    challenge.challengeStyle = "sql";
   }
 
   const challenges = [];
@@ -462,4 +529,9 @@
     throw new Error("The starter catalog must cover 12 runner-backed and 17 walkthrough tracks.");
   }
   register(challenges);
+  if (typeof document !== "undefined" && document.readyState === "loading" && document.currentScript &&
+      !document.querySelector("script[data-coding-challenge-packs]")) {
+    // Keep the separate pack module parser-blocking so app.js sees the complete registry.
+    document.write('<script src="coding-challenge-packs.js" data-coding-challenge-packs></script>');
+  }
 })();

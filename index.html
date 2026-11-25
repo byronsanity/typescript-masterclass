@@ -122,6 +122,11 @@
             <ul id="lesson-outcome-list"></ul>
           </section>
 
+          <section class="lesson-challenge-bridge" id="lesson-challenge-bridge" aria-labelledby="lesson-challenge-bridge-heading" hidden>
+            <div><h2 id="lesson-challenge-bridge-heading">Apply in Coding Challenges</h2><p>Use this lesson in a focused problem. Your challenge progress is saved separately from lesson progress.</p></div>
+            <ul id="lesson-challenge-bridge-list"></ul>
+          </section>
+
         <!-- A language-specific retrieval attempt comes before lesson explanations. -->
         <section class="lesson-retention" id="lesson-retention" aria-labelledby="lesson-retention-heading" hidden></section>
 
@@ -548,12 +553,22 @@
             <option value="all">All</option><option value="unsolved">Unsolved</option><option value="attempted">Attempted</option><option value="solved">Solved</option>
           </select>
         </label>
+        <label for="challenge-pack-filter">Problem pack
+          <select id="challenge-pack-filter"><option value="all">All packs</option></select>
+        </label>
         <label for="challenge-search">Search
           <input id="challenge-search" type="search" autocomplete="off" placeholder="Find a challenge">
         </label>
       </div>
 
       <div id="challenge-track-stats" class="challenge-track-stats" aria-live="polite"></div>
+      <section class="challenge-pack-explorer" aria-label="Problem packs and recommended next challenge">
+        <div class="challenge-pack-browser">
+          <h3>Problem Packs</h3>
+          <div id="challenge-pack-cards" class="challenge-pack-cards"></div>
+        </div>
+        <aside id="challenge-recommended-next" class="challenge-recommended-next" aria-live="polite"></aside>
+      </section>
       <p id="challenge-runtime-note" class="challenge-runtime-note" role="status" aria-live="polite"></p>
 
       <div class="challenge-layout">
@@ -618,6 +633,10 @@
           <label class="challenge-editor-label" for="challenge-code-editor">Code editor</label>
           <textarea id="challenge-code-editor" class="challenge-code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
           <p class="challenge-draft-note">Drafts save separately for each challenge.</p>
+          <label class="challenge-takeaway-label" for="challenge-takeaway">Key takeaway / edge case learned
+            <textarea id="challenge-takeaway" class="challenge-takeaway" rows="3" maxlength="1000" placeholder="What did this problem teach you? Which edge case will you remember?"></textarea>
+          </label>
+          <p id="challenge-takeaway-status" class="challenge-draft-note" aria-live="off">Saved with this challenge's progress · 0 / 1000 characters</p>
           <label id="challenge-custom-input-label" for="challenge-custom-input"><span id="challenge-custom-input-caption">Custom input (stdin)</span>
             <textarea id="challenge-custom-input" class="challenge-custom-input" rows="5" disabled></textarea>
           </label>
@@ -632,6 +651,7 @@
             <button class="btn-cc" id="btn-challenge-run-custom" type="button" disabled>Run Custom Input</button>
             <button class="btn-cc primary" id="btn-challenge-submit" type="button" disabled>Submit Solution</button>
           </div>
+          <p class="challenge-shortcut-note">Editor shortcuts: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> runs samples; add <kbd>Shift</kbd> to submit.</p>
           <div id="challenge-test-results" class="challenge-test-results" aria-live="polite" aria-relevant="additions text"></div>
         </section>
       </div>
@@ -712,6 +732,7 @@
   <script src="additional-language-curriculum.js"></script>
   <script src="professional-language-curriculum.js"></script>
   <script src="coding-challenges-catalog.js"></script>
+  <script src="coding-challenge-packs.js"></script>
   <script src="coding-foundations-curriculum.js"></script>
   <script src="app.js"></script>
   <script src="study-library-content.js"></script>

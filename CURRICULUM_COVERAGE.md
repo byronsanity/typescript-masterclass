@@ -1,6 +1,7 @@
 # Curriculum coverage audit
 
-This snapshot is derived from the registered lesson and glossary data by `curriculum-paths.js`. It reports the content currently present; it is not an exhaustive catalog of every language feature and does not guarantee professional mastery.
+**Snapshot date:** 2026-12-05  
+This snapshot is derived from the registered lesson and glossary data by `curriculum-paths.js`, with retention and challenge counts read from their live registries after loading the data modules in `index.html` order. It reports the content currently present; it is not an exhaustive catalog of every language feature and does not guarantee professional mastery.
 
 ## What the counts mean
 
@@ -27,27 +28,29 @@ This snapshot is derived from the registered lesson and glossary data by `curric
 | C# | 43 | 43 | 21 | 25 | Local runner when toolchain is available | Portfolio: a bounded streaming import service | Pass |
 | Ruby | 31 | 31 | 15 | 18 | Local runner when toolchain is available | Capstone: Design a tested Ruby summary helper | Pass |
 | C | 31 | 31 | 15 | 16 | Local runner when toolchain is available | Capstone: Design a tested C native helper | Pass |
-| HTML | 12 | 12 | 5 | 22 | External tools; learner-reported | Capstone: publish a neighborhood guide | Pass |
-| CSS | 12 | 12 | 5 | 16 | External tools; learner-reported | Capstone: build a responsive component system | Pass |
-| Bash | 12 | 12 | 5 | 22 | External tools; learner-reported | Capstone: implement a verified backup CLI | Pass |
-| PowerShell | 12 | 12 | 5 | 25 | External tools; learner-reported | Capstone: build an inventory reporting module | Pass |
-| Kotlin | 12 | 12 | 5 | 24 | External tools; learner-reported | Capstone: create a testable catalog service | Pass |
-| Swift | 12 | 12 | 5 | 26 | External tools; learner-reported | Capstone: build a typed asynchronous client | Pass |
-| Dart | 12 | 12 | 5 | 23 | External tools; learner-reported | Capstone: design a repository-backed feature | Pass |
-| Scala | 12 | 12 | 5 | 24 | External tools; learner-reported | Capstone: build a typed event service | Pass |
-| R | 12 | 12 | 5 | 22 | External tools; learner-reported | Capstone: deliver a defensible analysis | Pass |
-| MATLAB | 12 | 12 | 5 | 21 | External tools; learner-reported | Capstone: analyze a measured signal | Pass |
-| Lua | 12 | 12 | 5 | 21 | External tools; learner-reported | Capstone: create a narrow plugin API | Pass |
-| Perl | 12 | 12 | 5 | 28 | External tools; learner-reported | Capstone: build a robust log CLI | Pass |
-| Haskell | 12 | 12 | 5 | 26 | External tools; learner-reported | Capstone: parse data with explicit errors | Pass |
-| Elixir | 12 | 12 | 5 | 22 | External tools; learner-reported | Capstone: process events with OTP | Pass |
-| F# | 12 | 12 | 5 | 22 | External tools; learner-reported | Capstone: process data with explicit results | Pass |
-| Objective-C | 12 | 12 | 5 | 20 | External tools; learner-reported | Capstone: design a safe data library | Pass |
-| Laravel | 17 | 17 | 8 | 54 | External tools; learner-reported | Capstone: deliver a secure publishing API | Pass |
+| HTML | 12 | 12 | 5 | 22 | Walkthrough-only; learner-reported | Capstone: publish a neighborhood guide | Pass |
+| CSS | 12 | 12 | 5 | 16 | Walkthrough-only; learner-reported | Capstone: build a responsive component system | Pass |
+| Bash | 12 | 12 | 5 | 22 | Walkthrough-only; learner-reported | Capstone: implement a verified backup CLI | Pass |
+| PowerShell | 12 | 12 | 5 | 25 | Walkthrough-only; learner-reported | Capstone: build an inventory reporting module | Pass |
+| Kotlin | 12 | 12 | 5 | 24 | Walkthrough-only; learner-reported | Capstone: create a testable catalog service | Pass |
+| Swift | 12 | 12 | 5 | 26 | Walkthrough-only; learner-reported | Capstone: build a typed asynchronous client | Pass |
+| Dart | 12 | 12 | 5 | 23 | Walkthrough-only; learner-reported | Capstone: design a repository-backed feature | Pass |
+| Scala | 12 | 12 | 5 | 24 | Walkthrough-only; learner-reported | Capstone: build a typed event service | Pass |
+| R | 12 | 12 | 5 | 22 | Walkthrough-only; learner-reported | Capstone: deliver a defensible analysis | Pass |
+| MATLAB | 12 | 12 | 5 | 21 | Walkthrough-only; learner-reported | Capstone: analyze a measured signal | Pass |
+| Lua | 12 | 12 | 5 | 21 | Walkthrough-only; learner-reported | Capstone: create a narrow plugin API | Pass |
+| Perl | 12 | 12 | 5 | 28 | Walkthrough-only; learner-reported | Capstone: build a robust log CLI | Pass |
+| Haskell | 12 | 12 | 5 | 26 | Walkthrough-only; learner-reported | Capstone: parse data with explicit errors | Pass |
+| Elixir | 12 | 12 | 5 | 22 | Walkthrough-only; learner-reported | Capstone: process events with OTP | Pass |
+| F# | 12 | 12 | 5 | 22 | Walkthrough-only; learner-reported | Capstone: process data with explicit results | Pass |
+| Objective-C | 12 | 12 | 5 | 20 | Walkthrough-only; learner-reported | Capstone: design a safe data library | Pass |
+| Laravel | 17 | 17 | 8 | 54 | Walkthrough-only; learner-reported | Capstone: deliver a secure publishing API | Pass |
+| PLC | 17 | 17 | 8 | 52 | Walkthrough-only; learner-reported | Capstone: design a fail-safe batch mixing controller | Pass |
+| **Total** | **739** | **739** | **345** | **852** | **12 local-runner / 18 walkthrough-only tracks** | **30 capstones** | **Pass (30/30)** |
 
 ## Lesson-depth review status
 
-As of 2026-11-19, the deeper-review batches cover 195 of 722 authored instructional lessons across the 29 registered tracks. This is a partial quality pass; it does not mean that a whole track or every language feature is complete.
+As of 2026-12-05, the deeper-review batches cover 195 of 739 authored instructional lessons across the 30 registered tracks. This is a partial quality pass; it does not mean that a whole track or every language feature is complete.
 
 Each deep-reviewed lesson adds a layered mental model, language-specific evaluation or data behavior, use cases and trade-offs, an input-to-output walkthrough, misconceptions and boundary risks, hands-on practice requirements with hints and checks, and links to prerequisite or later ideas. These sections appear inside the lesson, and the course coverage panel lists reviewed and remaining lesson IDs per track.
 
@@ -55,13 +58,51 @@ Each deep-reviewed lesson adds a layered mental model, language-specific evaluat
 |---|---:|---:|---:|
 | Original ten tracks | 451 | 93 | 358 |
 | Ruby and C | 62 | 6 | 56 |
-| 16 added tracks | 192 | 96 | 96 |
-| Laravel | 17 | 0 | 17 |
-| **Total** | **722** | **195** | **527** |
+| 16 additional walkthrough tracks | 192 | 96 | 96 |
+| Laravel and PLC | 34 | 0 | 34 |
+| **Total** | **739** | **195** | **544** |
 
-The current lesson-ID coverage is summarized below. TypeScript has all 57 instructional lessons deep-reviewed: `typescript-path-first-code` plus the 56 lessons in `core-mechanics-2026-11`. Python, SQL, Rust, Go, JavaScript, Java, PHP, C++, and C# each have four reviewed lessons: the first-program lesson plus three core-mechanics lessons. Ruby and C have their first three beginner lessons reviewed. HTML, CSS, Bash, PowerShell, Kotlin, Swift, Dart, Scala, R, MATLAB, Lua, Perl, Haskell, Elixir, F#, and Objective-C each have the first three beginner and first three intermediate lessons reviewed. Laravel currently has no deep-review entries. The course coverage panel carries the complete IDs and batch names.
+The current lesson-ID coverage is summarized below. TypeScript has all 57 instructional lessons deep-reviewed: `typescript-path-first-code` plus 56 lessons in `core-mechanics-2026-11`. Python, SQL, Rust, Go, JavaScript, Java, PHP, C++, and C# each have four reviewed lessons: the first-program lesson plus three core-mechanics lessons. Ruby and C have their first three beginner lessons reviewed. HTML, CSS, Bash, PowerShell, Kotlin, Swift, Dart, Scala, R, MATLAB, Lua, Perl, Haskell, Elixir, F#, and Objective-C each have the first three beginner and first three intermediate lessons reviewed. Laravel and PLC currently have no deep-review entries. The course coverage panel carries the complete IDs and batch names.
 
-Each registered lesson carries a `depthReview` state. The per-track `coverageMap.depthReview.reviewedLessons` lists completed IDs and batches, while `remainingLessonIds` lists authored teaching lessons still needing the depth pass. Stage quizzes and generated project checkpoints are excluded from this lesson-depth denominator. A separate example-review status records both reviewer state and verification method; reviewer inspection does not imply that code ran. Of the 195 depth-reviewed lessons, 100 currently have completed language-example review: five runtime-executed and 95 walkthrough-reviewed. Example review remains pending for 95 depth-reviewed lessons. The added framework and language tracks remain walkthrough-only in the course runner.
+Each registered lesson carries a `depthReview` state. The per-track `coverageMap.depthReview.reviewedLessons` lists completed IDs and batches, while `remainingLessonIds` lists authored teaching lessons still needing the depth pass. Stage quizzes and generated project checkpoints are excluded from this lesson-depth denominator. Example review is counted as complete only when its status is `reviewed` or `verified` and its verification method is `runtime-executed` or `walkthrough-reviewed`. Reviewer inspection does not imply that code ran. Of 195 deep-reviewed lessons, 100 have completed language-example review: five runtime-executed and 95 walkthrough-reviewed; the other 95 deep-reviewed lessons still have pending example review.
+
+### Depth and language-example review by track
+
+The pending example count below uses the instructional-lesson denominator. It includes lessons awaiting depth review as well as deep-reviewed lessons whose example review is still pending.
+
+| Track | Deep-reviewed | Awaiting depth | Runtime-executed | Walkthrough-reviewed | Example pending |
+|---|---:|---:|---:|---:|---:|
+| TypeScript | 57 | 0 | 0 | 0 | 57 |
+| Python | 4 | 39 | 0 | 0 | 43 |
+| SQL | 4 | 37 | 1 | 0 | 40 |
+| Rust | 4 | 40 | 0 | 0 | 44 |
+| Go | 4 | 40 | 0 | 0 | 44 |
+| JavaScript | 4 | 40 | 1 | 0 | 43 |
+| Java | 4 | 41 | 0 | 0 | 45 |
+| PHP | 4 | 41 | 0 | 0 | 45 |
+| C++ | 4 | 41 | 0 | 0 | 45 |
+| C# | 4 | 39 | 0 | 0 | 43 |
+| Ruby | 3 | 28 | 0 | 1 | 30 |
+| C | 3 | 28 | 0 | 1 | 30 |
+| HTML | 6 | 6 | 0 | 6 | 6 |
+| CSS | 6 | 6 | 0 | 6 | 6 |
+| Bash | 6 | 6 | 0 | 6 | 6 |
+| PowerShell | 6 | 6 | 3 | 3 | 6 |
+| Kotlin | 6 | 6 | 0 | 6 | 6 |
+| Swift | 6 | 6 | 0 | 6 | 6 |
+| Dart | 6 | 6 | 0 | 6 | 6 |
+| Scala | 6 | 6 | 0 | 6 | 6 |
+| R | 6 | 6 | 0 | 6 | 6 |
+| MATLAB | 6 | 6 | 0 | 6 | 6 |
+| Lua | 6 | 6 | 0 | 6 | 6 |
+| Perl | 6 | 6 | 0 | 6 | 6 |
+| Haskell | 6 | 6 | 0 | 6 | 6 |
+| Elixir | 6 | 6 | 0 | 6 | 6 |
+| F# | 6 | 6 | 0 | 6 | 6 |
+| Objective-C | 6 | 6 | 0 | 6 | 6 |
+| Laravel | 0 | 17 | 0 | 0 | 17 |
+| PLC | 0 | 17 | 0 | 0 | 17 |
+| **Total** | **195** | **544** | **5** | **95** | **639** |
 
 ### TypeScript language-example audit (2026-11-19)
 
@@ -117,61 +158,76 @@ These are reviewer recommendations only: the TypeScript curriculum's `exampleRev
 
 ## Lesson retention coverage
 
-As of 2026-11-19, `lesson-retention-curriculum.js` creates a descriptor and three lesson-scoped recall/trace/transfer review prompts for each of the **1,697 course records across 29 tracks**. It reuses the existing spaced-review scheduler and notebook; it does not create a second review or note store. Each descriptor links the selected-language practice task when one exists and records prerequisite, next-lesson, project-checkpoint, and capstone relationships.
+**Snapshot date:** 2026-12-05. `lesson-retention-curriculum.js` registers a descriptor and three lesson-scoped recall/trace/transfer prompts for each of the **1,744 course records across 30 tracks**. It reuses the spaced-review scheduler and notebook rather than creating a second review store. Records include instructional lessons, assessment-only prompts, and generated checkpoints.
 
-The current content audit reports:
+The status counts below come from each descriptor's `status`. `TransferReview status pending` counts records whose `reviewEvidence.transferReviewStatus` is exactly `pending`, whether or not the rest of that record meets recall readiness. The separate retention transfer gate counts recall-ready records that still lack both an approved alternate example and rubric; it also includes records whose transfer review is not yet authored.
 
-| Readiness evidence | Records | Meaning |
+| Readiness or review evidence | Records | Meaning |
 |---|---:|---|
-| Recall-ready | 100 | Core explanation, mental model, worked example, trace, boundary cases, trade-offs, applied practice, pre-explanation recall, teach-back, scheduled review, and language-example review are present. |
-| Fully retention-ready | 0 | Requires recall readiness plus a language-specific alternate transfer example and reviewer-confirmed rubric. |
-| Core content needs work | 1,597 | Missing one or more core requirements, or an assessment-only record without its own instructional explanation and applied coding practice. |
-| Transfer review still needed | 100 | A subset of recall-ready records that lack an authored alternate example and reviewed rubric. |
+| Recall-ready | 100 | Required explanation, mental model, worked example and trace, boundaries, trade-offs, practice, example review, and recall evidence are present. |
+| Fully retention-ready | 0 | Requires recall readiness plus an approved language-specific transfer example and rubric. |
+| `needs-work` status | 1,644 | The record does not yet meet the recall-ready bar. |
+| `transferReview` status pending | 187 | The record's transfer review is explicitly marked pending. |
+| Recall-ready records with incomplete transfer gate | 100 | These recall-ready records still need an approved alternate example and rubric. |
 
-By record type, 100 of 722 instructional lessons are recall-ready and 622 still need core work. None of the 337 generated project checkpoints or 638 assessment-only records meets the current recall-ready bar; checkpoints need their own explanatory teaching material, and assessment-only records need standalone language-specific explanations and applied practice. There are no separate supplemental course records in this 1,697-record count.
+The descriptor status counts sum to 1,744: 100 recall-ready, 0 retention-ready, and 1,644 needs-work. By record type, there are 739 instructional lessons, 660 assessment-only records, 345 project checkpoints, and no separate supplemental records. All 100 recall-ready records are instructional; all 345 checkpoints and all 660 assessment-only records remain needs-work. A lesson prompt or learner progress record alone cannot make a record retention-ready.
 
-Readiness by selected language track:
+### Retention readiness by track
 
-| Track | Recall-ready / records | Core content needs work |
-|---|---:|---:|
-| Bash | 6 / 39 | 33 |
-| C | 1 / 68 | 67 |
-| C# | 0 / 86 | 86 |
-| C++ | 0 / 89 | 89 |
-| CSS | 6 / 39 | 33 |
-| Dart | 6 / 39 | 33 |
-| Elixir | 6 / 39 | 33 |
-| F# | 6 / 39 | 33 |
-| Go | 0 / 87 | 87 |
-| Haskell | 6 / 39 | 33 |
-| HTML | 6 / 39 | 33 |
-| Java | 0 / 89 | 89 |
-| JavaScript | 1 / 87 | 86 |
-| Kotlin | 6 / 39 | 33 |
-| Laravel | 0 / 47 | 47 |
-| Lua | 6 / 39 | 33 |
-| MATLAB | 6 / 39 | 33 |
-| Objective-C | 6 / 39 | 33 |
-| Perl | 6 / 39 | 33 |
-| PHP | 0 / 89 | 89 |
-| PowerShell | 6 / 39 | 33 |
-| Python | 0 / 86 | 86 |
-| R | 6 / 39 | 33 |
-| Ruby | 1 / 68 | 67 |
-| Rust | 0 / 87 | 87 |
-| Scala | 6 / 39 | 33 |
-| SQL | 1 / 83 | 82 |
-| Swift | 6 / 39 | 33 |
-| TypeScript | 0 / 107 | 107 |
+| Track | Records | Recall-ready | Retention-ready | Needs-work | Transfer status pending | Recall-ready transfer gate incomplete |
+|---|---:|---:|---:|---:|---:|---:|
+| TypeScript | 107 | 0 | 0 | 107 | 57 | 0 |
+| Python | 86 | 0 | 0 | 86 | 0 | 0 |
+| SQL | 83 | 1 | 0 | 82 | 0 | 1 |
+| Rust | 87 | 0 | 0 | 87 | 0 | 0 |
+| Go | 87 | 0 | 0 | 87 | 0 | 0 |
+| JavaScript | 87 | 1 | 0 | 86 | 0 | 1 |
+| Java | 89 | 0 | 0 | 89 | 0 | 0 |
+| PHP | 89 | 0 | 0 | 89 | 0 | 0 |
+| C++ | 89 | 0 | 0 | 89 | 0 | 0 |
+| C# | 86 | 0 | 0 | 86 | 0 | 0 |
+| Ruby | 68 | 1 | 0 | 67 | 0 | 1 |
+| C | 68 | 1 | 0 | 67 | 0 | 1 |
+| HTML | 39 | 6 | 0 | 33 | 6 | 6 |
+| CSS | 39 | 6 | 0 | 33 | 6 | 6 |
+| Bash | 39 | 6 | 0 | 33 | 6 | 6 |
+| PowerShell | 39 | 6 | 0 | 33 | 6 | 6 |
+| Kotlin | 39 | 6 | 0 | 33 | 6 | 6 |
+| Swift | 39 | 6 | 0 | 33 | 6 | 6 |
+| Dart | 39 | 6 | 0 | 33 | 6 | 6 |
+| Scala | 39 | 6 | 0 | 33 | 6 | 6 |
+| R | 39 | 6 | 0 | 33 | 6 | 6 |
+| MATLAB | 39 | 6 | 0 | 33 | 6 | 6 |
+| Lua | 39 | 6 | 0 | 33 | 6 | 6 |
+| Perl | 39 | 6 | 0 | 33 | 6 | 6 |
+| Haskell | 39 | 6 | 0 | 33 | 6 | 6 |
+| Elixir | 39 | 6 | 0 | 33 | 6 | 6 |
+| F# | 39 | 6 | 0 | 33 | 6 | 6 |
+| Objective-C | 39 | 6 | 0 | 33 | 6 | 6 |
+| Laravel | 47 | 0 | 0 | 47 | 17 | 0 |
+| PLC | 47 | 0 | 0 | 47 | 17 | 0 |
+| **Total** | **1,744** | **100** | **0** | **1,644** | **187** | **100** |
 
-These are **curriculum content** counts, not learner completion. The 100 recall-ready records are included within the total and are not added to the 1,597; likewise transfer-review work is a subset of recall-ready. A track can show the recall cycle while also displaying its missing content requirements. No record receives the full retention-ready label until all required content and transfer review are evidenced. Assessment-only prompts are not treated as instructional lessons, and generated prompts do not substitute for missing language-specific instruction or code practice. The criteria deliberately leave coverage incomplete rather than infer quality from the existence of a prompt.
+For learners, lesson completion, self-rated recall, coding-practice evidence, saved teach-back, and later review remain distinct. Recall answers use the existing `cc_socratic_notes`, `cc_socratic_answers`, and `cc_spaced_reviews` storage; lesson-retention evidence uses `cc_lesson_retention_v1`. These records stay browser-local and language-scoped. A recall attempt is not automatically graded as understanding.
 
-For learners, lesson completion, self-rated recall, coding-practice evidence, saved teach-back, and later review remain distinct. A recall attempt is saved to the existing `cc_socratic_notes`/`cc_socratic_answers` and `cc_spaced_reviews` storage, while the new per-lesson retention evidence uses `cc_lesson_retention_v1`; all remain browser-local and language-scoped. A recall answer is not automatically graded as understanding. When a learner struggles, the lesson offers a hint, a retry with a different prompt, and a link back to the explanation.
+## Coding Challenges and Problem Packs
 
+The live challenge catalog contains **149 challenges: 95 runner-backed and 54 walkthrough-only**. The 12 local-runner tracks have eight challenges each except SQL, which has seven. Each of the 18 walkthrough-only tracks has three challenges; these require the learner to use the external tool and record acceptance evidence.
+
+| Problem Pack | Total | Runner-backed | Walkthrough-only |
+|---|---:|---:|---:|
+| Warmup & Boundary Contracts | 41 | 23 | 18 |
+| Bug Hunt & Defensive Repair | 23 | 12 | 11 |
+| Core Data Structures & Sliding Windows | 51 | 33 | 18 |
+| Search, Graphs & Dynamic Programming | 24 | 24 | 0 |
+| Language Idioms, Safe Parsing & Queries | 10 | 3 | 7 |
+| **Total** | **149** | **95** | **54** |
+
+Challenge definitions are registered from `coding-challenges-catalog.js`; the five pack definitions come from `coding-challenge-packs.js`. Walkthrough-only challenges do not call `/api/run` or claim automated grading. Challenge status and solution evidence are separate from lesson completion.
 ## Required completion evidence
 
 A track reaches 100% only when every required lesson is marked complete, every lesson's coding task evidence matches the learner's current code, configured runtime tests pass, every generated checkpoint is complete, the capstone coding evidence is current, and the capstone self-review is complete. The self-review requires at least 10/12 points, nonzero correctness and testing ratings, and written design-decision, failure, and next-step notes. A course with missing curriculum mappings also stays below 100% until the mapping is repaired.
 
-For the 17 walkthrough tracks (the 16 added language tracks plus Laravel), the external verification record is explicitly learner-reported. It proves that the learner recorded a check against the listed acceptance criteria; it is not proof that this app executed the program. The 12 tracks with local runner support still depend on toolchain availability and the configured checks described in the README.
+For the 18 walkthrough-only tracks (the 16 additional tracks plus Laravel and PLC), the external verification record is explicitly learner-reported. It proves that the learner recorded a check against listed acceptance criteria; it is not proof that this app executed the program. PLC examples and its interactive preset scan-cycle simulator do not compile IEC 61131-3 or certify a safety function. The 12 local-runner tracks still depend on toolchain availability and the configured checks described in the README.
 
-The structural coverage audit found no missing required lesson outcomes, coding practice links, outcome domains, checkpoint links, glossary lesson links, or final capstones in the 29 registered tracks. The depth-review batch remains partial as listed above. Neither result claims that every possible term or edge case is covered, that every example has been compiled by every language version, or that any course guarantees professional mastery.
+The structural coverage audit found no missing required lesson outcomes, coding practice links, outcome domains, checkpoint links, glossary lesson links, or final capstones in the 30 registered tracks. The depth-review batch remains partial as listed above. Neither result claims that every possible term or edge case is covered, that every example has been compiled by every language version, or that any course guarantees professional mastery.

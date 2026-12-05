@@ -1,14 +1,14 @@
 # Complete Syllabus Blueprint
 
-**Audit date:** 2026-11-19  
-**Scope:** Registered tracks assembled from content.js and curriculum/data modules loaded by index.html, cross-checked against CURRICULUM_COVERAGE.md.  
+**Audit date:** 2026-12-05  
+**Scope:** Registered tracks assembled from content.js and curriculum/data modules loaded by index.html, cross-checked against the 2026-12-05 CURRICULUM_COVERAGE.md snapshot. The live catalog has 30 tracks: 12 local-runner and 18 walkthrough-only, including Laravel and PLC.  
 **Purpose:** A language-specific roadmap of dedicated instruction and hands-on practice needed to extend each course toward production competence. This syllabus is not a claim that a fixed lesson count certifies mastery.
 
 ## Audit method and counting rules
 
 - I loaded course modules in index.html script order, including original, added-language, professional-language, debugging/testing/refactoring, algorithm/graph/DP, depth-review and retention curriculum modules; I inspected registered lesson titles, outcomes, practice fields and shared foundations.
 - Current count means authored track lesson records, including stage knowledge/review records and capstone, while excluding generated project checkpoints and the 22 shared foundations/engineering-foundation prompts attached to each track. This matches CURRICULUM_COVERAGE.md. It is a catalog count; a review card does not substitute for substantive instruction.
-- The 2026-11-05 coverage snapshot reports 697 authored lessons across 28 tracks. The live registry adds Laravel’s 17 lessons: this audit covers 714 current authored lessons across 29 tracks. The original ten courses have broad coverage; proposals deepen or fill remaining dedicated layers. The 12-lesson added tracks require larger expansions.
+- The 2026-12-05 live registry contains 739 authored instructional lessons across 30 tracks. Counts exclude generated project checkpoints and the shared supplemental foundation lessons. The earlier eight TypeScript proposals are now present in the live course; Laravel remains at 17 lessons and PLC adds 17 walkthrough-only lessons. Remaining proposed lessons are topic-gap recommendations, not a certification threshold.
 - A pillar counts as adequately covered only when the track has a dedicated explanation, a language-specific worked walkthrough and hands-on task. A passing mention, shared-foundation prompt or assessment card does not close a gap. Every proposed row has a practice artifact and pillar tags.
 - Proposed IDs use the reserved blueprint-<track>-<stage>-NN prefix. They are provisional syllabus identifiers; rerun collision checks before implementation if other curriculum work lands.
 
@@ -33,7 +33,7 @@ For HTML and CSS, P1/P2/P4/P5/P6/P7/P8/P9/P10 are adapted to browser parsing, do
 
 | Track | Current authored lessons | Proposed additions | Target authored lessons |
 |---|---:|---:|---:|
-| TypeScript | 49 | 8 | 57 |
+| TypeScript | 57 | 0 | 57 |
 | Python | 43 | 12 | 55 |
 | SQL | 41 | 13 | 54 |
 | Rust | 44 | 11 | 55 |
@@ -62,40 +62,20 @@ For HTML and CSS, P1/P2/P4/P5/P6/P7/P8/P9/P10 are adapted to browser parsing, do
 | F# | 12 | 26 | 38 |
 | Objective-C | 12 | 26 | 38 |
 | Laravel | 17 | 25 | 42 |
-| **Total** | **714** | **568** | **1282** |
+| PLC | 17 | 8 | 25 |
+| **Total** | **739** | **568** | **1307** |
 
 Targets are based on topic gaps, not a shared course-length cap. Shared supplemental foundations and generated checkpoints are excluded from both sides of the count.
 
 ## Track-by-track audit and ordered missing-lesson syllabus
 
-### TypeScript — 49 current → 57 target lessons
+### TypeScript - 57 current -> 57 target lessons
 
-**Existing topic inventory:** Typed foundations; control flow, generics, narrowing, modules, runtime validation, async requests, tests, packages, safe APIs and workflow capstone.
+**Existing topic inventory:** Typed foundations, control flow, generics and narrowing, modules, runtime validation, asynchronous requests, testing, packages, safe APIs, profiling, architecture, release practices, and a workflow capstone.
 
-**Pillar gaps or shallow layers:** P1 runtime erasure/object identity; P4 Unicode, regex and timezone boundaries; P6 resilient domain errors; P7 durable storage/API authentication; P8 cancellation/backpressure and worker costs; P9 supply-chain and secret handling; P10 operational architecture/release.
+**Previously proposed work now present:** All eight TypeScript lesson IDs from the 2026-11-19 blueprint are in the live registered course: `blueprint-typescript-i-01`, `blueprint-typescript-i-02`, `blueprint-typescript-a-01`, `blueprint-typescript-a-02`, `blueprint-typescript-a-03`, `blueprint-typescript-a-04`, `blueprint-typescript-p-01`, and `blueprint-typescript-p-02`.
 
-**Implementation lens:** Extend existing Node/browser coverage without implying that TypeScript types validate JSON at runtime. Pin TypeScript and ECMAScript targets; test emitted JavaScript behavior.
-
-#### Beginner (0 proposed lessons)
-
-
-#### Intermediate (2 proposed lessons)
-
-- **blueprint-typescript-i-01** — Runtime values after TypeScript erasure. **Practice:** Compare emitted JavaScript with type-only declarations; validate unknown data at runtime. **Pillars:** P1.
-- **blueprint-typescript-i-02** — Versioned wire contracts and compatibility. **Practice:** Define v1/v2 JSON schemas, validate unknown payloads and prove backward-compatible parsing. **Pillars:** P6,P7,P9.
-
-#### Advanced (4 proposed lessons)
-
-- **blueprint-typescript-a-01** — Unicode, regular expressions and timezone boundaries. **Practice:** Build multilingual search and a date filter that passes normalization, locale and DST cases. **Pillars:** P4.
-- **blueprint-typescript-a-02** — Cancellation, backpressure and async lifetime contracts. **Practice:** Pass AbortSignal through a request pipeline and prove stale work stops. **Pillars:** P8.
-- **blueprint-typescript-a-03** — Secure configuration, authentication and dependency trust. **Practice:** Threat-model a typed service; validate identity, redact secrets and audit locked dependencies. **Pillars:** P6,P9.
-- **blueprint-typescript-a-04** — Profile workers, bundles and type-check costs. **Practice:** Measure representative tasks and compare worker transfer costs and production bundle output. **Pillars:** P8,P9.
-
-#### Professional / Architecture (2 proposed lessons)
-
-- **blueprint-typescript-p-01** — Layered service composition and operational boundaries. **Practice:** Separate domain, transport and persistence behind typed ports and inject test doubles. **Pillars:** P5,P10.
-- **blueprint-typescript-p-02** — Release, observability and rollback for a typed service. **Practice:** Add structured telemetry, CI artifact checks and a rollback/runbook exercise. **Pillars:** P9,P10.
-
+**Remaining additions in this blueprint:** None. The live lesson count has reached the previous target of 57. This inventory result does not supersede the example-review findings recorded in CURRICULUM_COVERAGE.md or guarantee that every topic has sufficient depth and practice.
 ### Python — 43 current → 55 target lessons
 
 **Existing topic inventory:** Syntax, collections, functions, classes, exceptions, JSON/files, CLI, typing, async, profiling, security and ingestion capstone.
@@ -1216,24 +1196,51 @@ Targets are based on topic gaps, not a shared course-length cap. Shared suppleme
 - **blueprint-laravel-p-06** — Observability, cache and queue operations runbook. **Practice:** Define useful metrics/traces, safe logs, queue lag alerts and recovery actions. **Pillars:** P8,P9,P10.
 - **blueprint-laravel-p-07** — Capstone: multi-tenant order-processing API. **Practice:** Deliver policy-safe orders, transactional outbox, idempotent jobs, tests, metrics and release plan. **Pillars:** P5,P6,P7,P8,P9,P10.
 
+### PLC & Industrial Control (IEC 61131-3) - 17 current -> 25 target lessons
+
+**Existing topic inventory:** Scan and process images, contacts and coils, edge detection, timers and counters, analog scaling and hysteresis, state machines, reusable function blocks, PID, task scheduling, Modbus/OPC UA boundaries, functional-safety separation, first-out alarms, simulation, commissioning, and a batch-mixing capstone.
+
+**Pillar gaps or shallow layers:** Make target-runtime and I/O mapping assumptions explicit; deepen numeric/time limits, analog signal-quality handling, restart behavior, OT cybersecurity, task jitter/watchdog limits, alarm lifecycle, and commissioning evidence. Existing mention or walkthroughs of these subjects do not count as full dedicated coverage.
+
+**Implementation lens:** Examples remain IEC 61131-3 walkthroughs with dialect/version labels where needed. I/O mappings, task scheduling, analog raw counts, and RETAIN behavior are target-specific. Neither these lessons nor the browser simulator compile PLC code or replace certified safety hardware and a safety-rated controller.
+
+#### Beginner (2 proposed lessons)
+
+- **blueprint-plc-b-01** - Controller project, task, and I/O mapping. **Practice:** Document a target's task cycle, input/output update rules, tag map, and ST/LD dialect assumptions before tracing one scan. **Pillars:** P1,P5,P7.
+- **blueprint-plc-b-02** - Numeric ranges, TIME resolution, and unit-safe limits. **Practice:** Trace a scaled sensor and timer at minimum, nominal, maximum, and overflow boundaries; state the target's integer and time resolution. **Pillars:** P1,P4,P6.
+
+#### Intermediate (2 proposed lessons)
+
+- **blueprint-plc-i-01** - Signal quality, filtering, and sensor-fault recovery. **Practice:** Add quality/status inputs, wire-break and over-range cases, bounded filtering, and explicit safe-state acceptance tests to an analog control loop. **Pillars:** P4,P6,P8.
+- **blueprint-plc-i-02** - Startup, restart classes, and retained state. **Practice:** Trace cold start, warm restart, watchdog recovery, and lost-retentive-memory cases; initialize a safe state and document target-specific RETAIN policy. **Pillars:** P1,P6,P10.
+
+#### Advanced (2 proposed lessons)
+
+- **blueprint-plc-a-01** - OT cybersecurity and trusted control boundaries. **Practice:** Threat-model engineering access and a Modbus/OPC UA segment; specify least privilege, network separation, credential handling, and safe update checks. **Pillars:** P6,P7,P9.
+- **blueprint-plc-a-02** - Task jitter, watchdog budgets, and control-loop timing. **Practice:** Calculate worst-case scan budget for communications, logging, and PID work; test deadline overrun and define observable recovery behavior. **Pillars:** P8,P9,P10.
+
+#### Professional / Architecture (2 proposed lessons)
+
+- **blueprint-plc-p-01** - Alarm lifecycle, event time, and operator response. **Practice:** Specify priority, acknowledgement, first-out, time synchronization, shelving, and alarm-flood regression cases for a batch process. **Pillars:** P6,P7,P9,P10.
+- **blueprint-plc-p-02** - Traceable verification and controlled commissioning release. **Practice:** Build a requirements-to-I/O-to-test matrix, record simulation and site-acceptance evidence, rehearse rollback, and keep certified safety validation outside the standard-logic claim. **Pillars:** P9,P10.
 ## Recommended implementation order
 
 Implement in small track-by-track passes. Finish a track’s four stage groups, examples, practice, glossary links and course-coverage mapping before starting the next track. Keep each authoring batch small enough to review without truncating later stages.
 
-1. **Batch 1A — Flagship foundations:** TypeScript → JavaScript → Python.
-2. **Batch 1B — Data and backend:** SQL → Go → Java.
-3. **Batch 1C — Systems and application runtimes:** C# → Rust → C.
-4. **Batch 1D — Native, server and dynamic languages:** C++ → PHP → Ruby.
-5. **Batch 2 — Framework specialization:** Laravel, after PHP’s security, persistence and deployment additions.
-6. **Batch 3 — Operational scripting:** Bash → PowerShell.
-7. **Batch 4 — JVM, mobile and client runtimes:** Kotlin → Swift → Dart → Objective-C.
-8. **Batch 5 — Functional and BEAM runtimes:** Scala → F# → Haskell → Elixir.
-9. **Batch 6 — Scientific and embedded/special-purpose:** R → MATLAB → Lua → Perl.
-10. **Batch 7 — Browser document and presentation layers:** HTML → CSS.
-
+1. **Batch 1A - Flagship foundations:** TypeScript -> JavaScript -> Python.
+2. **Batch 1B - Data and backend:** SQL -> Go -> Java.
+3. **Batch 1C - Systems and application runtimes:** C# -> Rust -> C.
+4. **Batch 1D - Native, server and dynamic languages:** C++ -> PHP -> Ruby.
+5. **Batch 2A - Framework specialization:** Laravel, after PHP security, persistence, and deployment work.
+6. **Batch 2B - Industrial-control specialization:** PLC, with runtime, I/O, and safety-boundary assumptions explicitly reviewed.
+7. **Batch 3 - Operational scripting:** Bash -> PowerShell.
+8. **Batch 4 - JVM, mobile and client runtimes:** Kotlin -> Swift -> Dart -> Objective-C.
+9. **Batch 5 - Functional and BEAM runtimes:** Scala -> F# -> Haskell -> Elixir.
+10. **Batch 6 - Scientific and special-purpose languages:** R -> MATLAB -> Lua -> Perl.
+11. **Batch 7 - Browser document and presentation layers:** HTML -> CSS.
 Within each batch, use one track per implementation pass. Close a pass only after version assumptions are explicit, examples are annotated and verified in their stated mode, each lesson has a real practice artifact, and existing IDs/registration shape remain intact. For walkthrough-only tracks, record that status honestly rather than implying local execution.
 
 ## ID and scope verification
 
-This blueprint contains 568 proposed lesson IDs, generated from each track ID, stage code (b/i/a/p) and stage-local two-digit sequence. The proposed-ID list is internally unique. The reserved prefix will be checked against all currently registered course IDs before the file is written; repeat that check when implementation begins.
+This blueprint contains 568 remaining proposed lesson IDs, generated from each track ID, stage code (b/i/a/p) and stage-local two-digit sequence. The eight TypeScript IDs listed in the previous snapshot are live lessons now and are no longer counted as proposals. The current list is checked against the live lesson registry; repeat the collision check when implementation begins.
 

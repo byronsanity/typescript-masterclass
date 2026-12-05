@@ -3477,3 +3477,74 @@ button:disabled { cursor: not-allowed; }
   .challenge-runner-panel { min-height: 220px; }
   .challenge-test-results { max-height: 350px; }
 }
+
+/* Preset-only PLC scan-cycle learning simulator. */
+.plc-scan-simulator {
+  width: 100%; min-width: 0; margin: 16px 0; border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); background: var(--bg-card); color: var(--text-primary); overflow: hidden;
+}
+.plc-scan-simulator[hidden] { display: none; }
+.plc-scan-simulator > summary { padding: 12px 14px; color: var(--text-primary); font-weight: 800; cursor: pointer; background: var(--bg-active); }
+.plc-sim-content { display: grid; gap: 12px; padding: 12px; min-width: 0; }
+.plc-sim-content > * { min-width: 0; }
+.plc-sim-disclaimer, .plc-sim-safety-note, .plc-sim-status, .plc-sim-change-key {
+  padding: 9px 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+  background: var(--bg-pane-editor); color: var(--text-primary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.plc-sim-disclaimer { border-left: 4px solid var(--accent-blue); font-weight: 700; }
+.plc-sim-safety-note { border-left: 4px solid #c2410c; }
+.plc-sim-scenario-label, .plc-sim-control-label { display: grid; gap: 5px; color: var(--text-primary); font-size: 12px; font-weight: 700; }
+#plc-sim-scenario, .plc-sim-control-label select {
+  width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+  background: var(--bg-pane-editor); color: var(--text-primary); font: inherit;
+}
+.plc-sim-fieldset { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
+.plc-sim-fieldset legend { padding: 0 5px; color: var(--text-primary); font-size: 12px; font-weight: 800; }
+.plc-sim-input-toggle { white-space: normal; text-align: left; }
+.plc-sim-actions, .plc-sim-quick-values { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; }
+.plc-sim-actions .btn-cc, .plc-sim-quick-values .btn-cc { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.plc-sim-scan-meta { display: grid; gap: 7px; }
+.plc-sim-scan-meta > p { color: var(--text-primary); }
+.plc-sim-phases { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.plc-sim-phases li { flex: 1 1 130px; padding: 6px 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-pane-editor); color: var(--text-secondary); font-size: 11px; font-weight: 700; }
+.plc-sim-phases li.is-current { border-color: #0369a1; background: #e0f2fe; color: #0c4a6e; }
+.plc-sim-phases li.is-complete { border-color: #15803d; background: #dcfce7; color: #14532d; }
+.plc-sim-images { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; min-width: 0; }
+.plc-sim-table-wrap { min-width: 0; padding: 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
+.plc-sim-table-wrap h3, .plc-sim-logic-section h3, .plc-sim-trace-section h3 { margin: 0 0 7px; color: var(--text-primary); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.plc-sim-table-wrap table, .plc-sim-trace-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
+.plc-sim-table-wrap th, .plc-sim-table-wrap td, .plc-sim-trace-table th, .plc-sim-trace-table td { padding: 6px; border: 1px solid var(--border-subtle); color: var(--text-primary); text-align: left; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
+.plc-sim-table-wrap thead th, .plc-sim-trace-table thead th { background: var(--bg-active); font-weight: 800; }
+.plc-sim-table-wrap td[data-state="energized"] { background: #052e1a; color: #bbf7d0; font-weight: 800; }
+.plc-sim-table-wrap td[data-state="fault"] { background: #4c0519; color: #fecdd3; font-weight: 800; }
+.plc-sim-table-wrap td[data-state="safe"] { background: #dcfce7; color: #14532d; font-weight: 800; }
+.plc-sim-table-wrap td[data-state="off"] { color: var(--text-secondary); }
+.plc-sim-table-wrap td.is-changed, .plc-sim-trace-table td.is-changed { outline: 2px solid #a16207; outline-offset: -2px; }
+.plc-sim-logic-section, .plc-sim-trace-section { min-width: 0; }
+.plc-sim-rungs { display: grid; gap: 7px; padding: 0; list-style: none; }
+.plc-sim-rungs li { display: grid; gap: 5px; min-width: 0; padding: 8px; border: 1px solid var(--border-subtle); border-left: 4px solid #64748b; border-radius: var(--radius-sm); background: var(--bg-pane-editor); color: var(--text-primary); }
+.plc-sim-rungs li.is-energized { border-left-color: #16a34a; }
+.plc-sim-rungs li.is-deenergized { border-left-color: #64748b; }
+.plc-sim-rungs li.is-warning { border-left-color: #b45309; }
+.plc-sim-rungs code, .plc-sim-logic-code { display: block; max-width: 100%; padding: 8px; border-radius: var(--radius-sm); background: var(--bg-pane-terminal); color: #f8fafc; font: 11px/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.plc-sim-trace-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
+.plc-sim-trace-table { min-width: 760px; }
+.plc-sim-trace-table th:first-child { width: 54px; }
+.plc-sim-trace-table tr.is-latest { background: var(--bg-active); }
+.plc-sim-trace-table .is-changed { outline: 2px solid #a16207; outline-offset: -2px; }
+.plc-sim-change-key { border: 0; padding: 0; background: transparent; color: var(--text-secondary); }
+.plc-sim-change-key span { color: #a16207; }
+[data-theme="dark"] .plc-sim-phases li.is-current { border-color: #38bdf8; background: #082f49; color: #e0f2fe; }
+[data-theme="dark"] .plc-sim-phases li.is-complete { border-color: #22c55e; background: #052e1a; color: #dcfce7; }
+[data-theme="dark"] .plc-sim-table-wrap td[data-state="safe"] { background: #052e1a; color: #bbf7d0; }
+[data-theme="dark"] .plc-sim-change-key span { color: #fbbf24; }
+@media (max-width: 768px) {
+  .cc-pane-left { min-width: 0; }
+  .plc-sim-content { padding: 9px; }
+  .plc-sim-images { grid-template-columns: minmax(0, 1fr); }
+  .plc-sim-actions, .plc-sim-fieldset { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .plc-sim-actions .btn-cc, .plc-sim-fieldset > button { width: 100%; }
+  .plc-sim-quick-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plc-sim-quick-values > button { width: 100%; }
+  .plc-sim-phases { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

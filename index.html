@@ -137,6 +137,72 @@
             <!-- Populated dynamically by app.js after the pre-recall attempt. -->
           </div>
         </details>
+
+          <details class="plc-scan-simulator" id="plc-scan-simulator" hidden>
+            <summary>PLC Scan-Cycle &amp; Interlock Simulator</summary>
+            <div class="plc-sim-content">
+              <p class="plc-sim-disclaimer">Interactive scan-cycle trace simulator for preset IEC 61131-3 scenarios — not a PLC compiler or certified safety controller.</p>
+              <p class="plc-sim-safety-note">The interlock and safety relay signals here are educational input models. They do not provide or verify a real machine safety function.</p>
+
+              <label class="plc-sim-scenario-label" for="plc-sim-scenario">Preset scenario</label>
+              <select id="plc-sim-scenario">
+                <option value="seal-in">1 · Beginner — Seal-in &amp; NC wire-break</option>
+                <option value="timer-trap">2 · Intermediate — R_TRIG &amp; conditional TON</option>
+                <option value="analog-hysteresis">3 · Intermediate — 4–20 mA scaling &amp; hysteresis</option>
+                <option value="batch-state">4 · Advanced — CASE batch state &amp; first-out</option>
+              </select>
+
+              <section class="plc-sim-input-controls" id="plc-sim-input-controls" aria-label="Scenario inputs"></section>
+
+              <div class="plc-sim-actions" aria-label="Simulator controls">
+                <button class="btn-cc accent" id="plc-sim-step" type="button">Step 1 Scan</button>
+                <button class="btn-cc" id="plc-sim-auto" type="button" aria-pressed="false">Auto-Run (250 ms/scan)</button>
+                <button class="btn-cc" id="plc-sim-reset" type="button">Reset Scenario</button>
+              </div>
+
+              <p class="plc-sim-status" id="plc-sim-status" role="status" aria-live="polite" aria-atomic="true">Ready. A scan reads inputs, evaluates logic top-to-bottom, then writes outputs.</p>
+              <div class="plc-sim-scan-meta">
+                <p><strong>Scan #</strong> <span id="plc-sim-scan-number">0</span></p>
+                <p><strong>Phase</strong></p>
+                <ol class="plc-sim-phases" aria-label="PLC scan phases">
+                  <li data-plc-phase="inputs">1. Read Inputs</li>
+                  <li data-plc-phase="logic">2. Evaluate Logic</li>
+                  <li data-plc-phase="outputs">3. Write Outputs</li>
+                </ol>
+              </div>
+
+              <section class="plc-sim-images" aria-label="Current scan images and state">
+                <div class="plc-sim-table-wrap">
+                  <h3>Input Image</h3>
+                  <table aria-label="Latched PLC input image"><thead><tr><th scope="col">Input</th><th scope="col">Latched value</th></tr></thead><tbody id="plc-sim-input-image"></tbody></table>
+                </div>
+                <div class="plc-sim-table-wrap">
+                  <h3>Internal State (VAR / ET / State / First_Out)</h3>
+                  <table aria-label="PLC internal state variables"><thead><tr><th scope="col">Variable</th><th scope="col">Value</th></tr></thead><tbody id="plc-sim-internal-state"></tbody></table>
+                </div>
+                <div class="plc-sim-table-wrap">
+                  <h3>Output Image</h3>
+                  <table aria-label="Written PLC output image"><thead><tr><th scope="col">Output</th><th scope="col">Written value</th></tr></thead><tbody id="plc-sim-output-image"></tbody></table>
+                </div>
+              </section>
+
+              <section class="plc-sim-logic-section" aria-labelledby="plc-sim-logic-heading">
+                <h3 id="plc-sim-logic-heading">Preset logic / live rung view</h3>
+                <div id="plc-sim-logic-display"></div>
+              </section>
+
+              <section class="plc-sim-trace-section" aria-labelledby="plc-sim-trace-heading">
+                <h3 id="plc-sim-trace-heading">Last 8 scans</h3>
+                <div class="plc-sim-trace-scroll" tabindex="0" role="region" aria-label="Scrollable last eight PLC scans">
+                  <table class="plc-sim-trace-table" aria-label="Last eight scan input, logic, internal state, and output trace">
+                    <thead><tr><th scope="col">Scan</th><th scope="col">Input image</th><th scope="col">Logic / state transition</th><th scope="col">Internal state</th><th scope="col">Output image</th></tr></thead>
+                    <tbody id="plc-sim-trace-rows"></tbody>
+                  </table>
+                </div>
+                <p class="plc-sim-change-key"><span aria-hidden="true">●</span> Highlighted cells changed on the latest scan.</p>
+              </section>
+            </div>
+          </details>
           <div id="lesson-assessment" class="lesson-assessment" hidden></div>
         </section>
 
@@ -283,7 +349,7 @@
         <button class="btn-close-modal" id="btn-close-courses" type="button" aria-label="Close course selector">✕</button>
       </div>
       <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">Choose a track to open its own language-specific course from the first lesson. Optional shared foundations and the Study Library support that course; practice, recall checks, and capstones build across its stages.</p>
-      <p class="course-runner-note">The local runner supports JavaScript, TypeScript, SQLite-backed SQL, and optional Python, Rust, Go, Java, PHP, C, C++, C#, and Ruby toolchains. HTML, CSS, Bash, PowerShell, Kotlin, Swift, Dart, Scala, R, MATLAB, Lua, Perl, Haskell, Elixir, F#, and Objective-C are walkthrough-only here; their lessons provide setup guidance and documentation.</p>
+      <p class="course-runner-note">The local runner supports JavaScript, TypeScript, SQLite-backed SQL, and optional Python, Rust, Go, Java, PHP, C, C++, C#, and Ruby toolchains when installed. HTML, CSS, Bash, PowerShell, Kotlin, Swift, Dart, Scala, R, MATLAB, Lua, Perl, Haskell, Elixir, F#, Objective-C, Laravel, and PLC Structured Text (IEC 61131-3) are walkthrough-only here; their lessons provide setup guidance and external verification criteria.</p>
       <div class="lang-switcher-grid" id="course-list-grid">
         <!-- Rendered dynamically -->
       </div>

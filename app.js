@@ -202,6 +202,7 @@ class PolyglotApp {
     this.challengeLastResults = Object.create(null);
     this.challengeRunning = false;
     this.challengeReturnFocus = null;
+    this.modalReturnFocus = null;
 
     // Audio setup
     this.audioCtx = null;
@@ -213,6 +214,12 @@ class PolyglotApp {
     this.particles = [];
     this.animatingConfetti = false;
     this.initConfetti();
+
+    // PLC simulator data is intentionally in-memory only. It never reads or
+    // writes course progress, editor drafts, or challenge storage.
+    this.plcSimulatorState = null;
+    this.plcSimulatorLessonId = null;
+    this.plcScanIntervalId = null;
 
     // DOM References
     this.bindDOM();
@@ -390,6 +397,20 @@ class PolyglotApp {
     this.domLessonHeadline = document.getElementById("lesson-headline");
     this.domLessonStageTabs = document.querySelector(".lesson-stage-tabs");
     this.domLessonStagePanels = [...document.querySelectorAll(".lesson-stage-panel")];
+    this.domPlcSimulator = document.getElementById("plc-scan-simulator");
+    this.domPlcScenarioSelect = document.getElementById("plc-sim-scenario");
+    this.domPlcInputControls = document.getElementById("plc-sim-input-controls");
+    this.domPlcStepButton = document.getElementById("plc-sim-step");
+    this.domPlcAutoButton = document.getElementById("plc-sim-auto");
+    this.domPlcResetButton = document.getElementById("plc-sim-reset");
+    this.domPlcStatus = document.getElementById("plc-sim-status");
+    this.domPlcScanNumber = document.getElementById("plc-sim-scan-number");
+    this.domPlcPhaseIndicators = [...document.querySelectorAll("[data-plc-phase]")];
+    this.domPlcInputImage = document.getElementById("plc-sim-input-image");
+    this.domPlcInternalState = document.getElementById("plc-sim-internal-state");
+    this.domPlcOutputImage = document.getElementById("plc-sim-output-image");
+    this.domPlcLogicDisplay = document.getElementById("plc-sim-logic-display");
+    this.domPlcTraceRows = document.getElementById("plc-sim-trace-rows");
     this.domStudyToolsMenu = document.querySelector(".study-tools-menu");
     this.domLessonOutcomePanel = document.getElementById("lesson-outcome-panel");
     this.domLessonOutcomeList = document.getElementById("lesson-outcome-list");
@@ -578,6 +599,18 @@ class PolyglotApp {
       if (tab) this.setLessonStage(tab.dataset.lessonTab);
     });
     this.domLessonStageTabs?.addEventListener("keydown", (event) => this.handleLessonStageKeydown(event));
+    this.domPlcScenarioSelect?.addEventListener("change", () => {
+      this.resetPlcSimulator(this.domPlcScenarioSelect.value);
+    });
+    this.domPlcStepButton?.addEventListener("click", () => this.stepPlcSimulatorScan(true));
+    this.domPlcAutoButton?.addEventListener("click", () => {
+      if (this.plcScanIntervalId !== null) this.pausePlcSimulatorAutoRun();
+      else this.startPlcSimulatorAutoRun();
+    });
+    this.domPlcResetButton?.addEventListener("click", () => this.resetPlcSimulator());
+    this.domPlcSimulator?.addEventListener("toggle", () => {
+      if (!this.domPlcSimulator.open) this.pausePlcSimulatorAutoRun();
+    });
     this.domStudyToolsMenu?.addEventListener("click", (event) => {
       if (event.target.closest("button")) this.domStudyToolsMenu.open = false;
     });
@@ -655,11 +688,26 @@ class PolyglotApp {
     this.domBtnChallengeRunSamples?.addEventListener("click", () => this.runChallenge("samples"));
     this.domBtnChallengeRunCustom?.addEventListener("click", () => this.runChallenge("custom"));
     this.domBtnChallengeSubmit?.addEventListener("click", () => this.runChallenge("submit"));
-    this.domCourseSelectorBtn.addEventListener("click", () => this.openCoursesModal());
-    this.domLogoHomeBtn.addEventListener("click", () => this.openCoursesModal());
-    this.domBtnOpenSyllabus.addEventListener("click", () => this.openSyllabusModal());
-    this.domBtnOpenCheatsheet.addEventListener("click", () => this.openCheatsheetModal());
-    this.domBtnOpenSocratic.addEventListener("click", () => this.openSocraticModal());
+    this.domCourseSelectorBtn.addEventListener("click", (event) => {
+      this.modalReturnFocus = event.currentTarget;
+      this.openCoursesModal();
+    });
+    this.domLogoHomeBtn.addEventListener("click", (event) => {
+      this.modalReturnFocus = event.currentTarget;
+      this.openCoursesModal();
+    });
+    this.domBtnOpenSyllabus.addEventListener("click", (event) => {
+      this.modalReturnFocus = event.currentTarget;
+      this.openSyllabusModal();
+    });
+    this.domBtnOpenCheatsheet.addEventListener("click", (event) => {
+      this.modalReturnFocus = event.currentTarget;
+      this.openCheatsheetModal();
+    });
+    this.domBtnOpenSocratic.addEventListener("click", (event) => {
+      this.modalReturnFocus = event.currentTarget;
+      this.openSocraticModal();
+    });
     this.domBtnOpenReview.addEventListener("click", () => this.openReviewModal());
     this.domBtnCloseReview.addEventListener("click", () => this.closeModals());
     this.domReviewLanguageFilter.addEventListener("change", () => this.renderReviewDashboard());
@@ -697,6 +745,27 @@ class PolyglotApp {
     this.domSocraticTypeFilter.addEventListener("change", () => this.resetSocraticQuestion());
     this.domModalSocratic.addEventListener("click", (event) => {
       if (event.target === this.domModalSocratic) this.closeModals();
+    });
+    this.domModalSocratic.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.closeModals();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(this.domModalSocratic.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      )).filter((element) => !element.hidden && element.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !this.domModalSocratic.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !this.domModalSocratic.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
     });
     this.domSocraticQuestionCard.addEventListener("click", (event) => this.handleSocraticClick(event));
     this.domSocraticQuestionCard.addEventListener("input", (event) => this.handleSocraticInput(event));
@@ -810,6 +879,7 @@ class PolyglotApp {
     window.addEventListener("focus", () => this.updateReviewReminder());
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) this.updateReviewReminder();
+      else this.pausePlcSimulatorAutoRun();
     });
     window.setInterval(() => this.updateReviewReminder(), 60000);
   }
@@ -827,6 +897,7 @@ class PolyglotApp {
   setLessonStage(stage, focusTab = false) {
     const availableStages = ["concept", "practice", "notebook"];
     if (!availableStages.includes(stage)) return;
+    if (stage !== "concept") this.pausePlcSimulatorAutoRun();
     this.activeLessonStage = stage;
     document.querySelectorAll("[data-lesson-tab]").forEach((tab) => {
       const selected = tab.dataset.lessonTab === stage;
@@ -837,6 +908,518 @@ class PolyglotApp {
     this.domLessonStagePanels.forEach((panel) => {
       panel.hidden = panel.id !== `lesson-panel-${stage}`;
     });
+  }
+
+  plcSimNode(tag, text = "", className = "") {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = String(text);
+    return node;
+  }
+
+  updatePlcSimulatorForLesson(lesson) {
+    if (!this.domPlcSimulator) return;
+    if (this.currentCourseId !== "plc") {
+      this.pausePlcSimulatorAutoRun();
+      this.domPlcSimulator.hidden = true;
+      this.domPlcSimulator.open = false;
+      this.plcSimulatorState = null;
+      this.plcSimulatorLessonId = null;
+      return;
+    }
+
+    this.domPlcSimulator.hidden = false;
+    const badge = String(lesson?.badge || "").toLowerCase();
+    const title = String(lesson?.title || "").toLowerCase();
+    let scenarioId = "seal-in";
+    if (badge === "intermediate") scenarioId = /4\s*[–-]\s*20|analog|hysteresis|scal/.test(title) ? "analog-hysteresis" : "timer-trap";
+    else if (badge === "advanced" || badge === "professional") scenarioId = "batch-state";
+
+    if (!this.plcSimulatorState || this.plcSimulatorLessonId !== lesson?.id) {
+      this.plcSimulatorLessonId = lesson?.id || null;
+      this.resetPlcSimulator(scenarioId);
+    }
+    this.domPlcSimulator.open = true;
+  }
+
+  createPlcSimulatorState(scenarioId) {
+    const shared = { scenarioId, scanNumber: 0, history: [], lastSnapshot: null, previousSnapshot: null };
+    if (scenarioId === "seal-in") {
+      return { ...shared, inputs: { startPB: false, wireBreak: false, doubleCoilBug: false }, vars: { motorRun: false }, logicFacts: {} };
+    }
+    if (scenarioId === "timer-trap") {
+      return { ...shared, inputs: { sensorIn: false, enableBranch: true, presetMs: 1000, mode: "buggy" }, vars: { sensorPrev: false, rTrigQ: false, timerET: 0, timerQ: false, scanTickMs: 250 }, logicFacts: {} };
+    }
+    if (scenarioId === "analog-hysteresis") {
+      return { ...shared, inputs: { sensorMa: 12.0 }, vars: { rawAdc: 13824, levelPercent: 50, sensorFault: false, pumpOn: false }, logicFacts: {} };
+    }
+    return {
+      ...shared,
+      inputs: { startCmd: false, safetyRelayOK: true, levelHighFault: false, commsHeartbeatLost: false, resetPB: false },
+      vars: { batchState: "IDLE", stepET: 0, stepPT: 1000, firstOutCode: 0, restartArmed: true, startPrev: false, resetPrev: false },
+      logicFacts: {}
+    };
+  }
+
+  resetPlcSimulator(scenarioId = null) {
+    this.pausePlcSimulatorAutoRun();
+    if (!this.domPlcSimulator || this.currentCourseId !== "plc") return;
+    const selectedId = ["seal-in", "timer-trap", "analog-hysteresis", "batch-state"].includes(scenarioId)
+      ? scenarioId
+      : (this.domPlcScenarioSelect?.value || "seal-in");
+    this.plcSimulatorState = this.createPlcSimulatorState(selectedId);
+    if (this.domPlcScenarioSelect) this.domPlcScenarioSelect.value = selectedId;
+    this.renderPlcSimulatorControls();
+    const initial = this.buildPlcSimulatorSnapshot();
+    this.plcSimulatorState.lastSnapshot = initial;
+    this.plcSimulatorState.inputImage = { ...initial.inputs };
+    this.renderPlcSimulatorSnapshot(initial, null);
+    this.renderPlcSimulatorTrace();
+    this.setPlcSimulatorPhase("");
+    this.setPlcSimulatorStatus("Scenario reset. Step a scan to read inputs, evaluate logic top-to-bottom, and write outputs.", true);
+  }
+
+  setPlcSimulatorStatus(message, announce = false) {
+    if (!this.domPlcStatus) return;
+    this.domPlcStatus.textContent = message;
+    this.domPlcStatus.setAttribute("aria-live", announce ? "polite" : (this.plcScanIntervalId !== null ? "off" : "polite"));
+  }
+
+  pausePlcSimulatorAutoRun() {
+    const wasRunning = this.plcScanIntervalId !== null;
+    if (this.plcScanIntervalId !== null) {
+      window.clearInterval(this.plcScanIntervalId);
+      this.plcScanIntervalId = null;
+    }
+    if (this.domPlcAutoButton) {
+      this.domPlcAutoButton.setAttribute("aria-pressed", "false");
+      this.domPlcAutoButton.textContent = "Auto-Run (250 ms/scan)";
+    }
+    if (wasRunning && this.domPlcStatus) {
+      this.domPlcStatus.setAttribute("aria-live", "polite");
+      this.domPlcStatus.textContent = "Auto-Run paused.";
+    }
+  }
+
+  startPlcSimulatorAutoRun() {
+    if (this.currentCourseId !== "plc" || !this.plcSimulatorState || this.domPlcSimulator?.hidden || !this.domPlcSimulator?.open) return;
+    this.pausePlcSimulatorAutoRun();
+    if (this.domPlcAutoButton) {
+      this.domPlcAutoButton.setAttribute("aria-pressed", "true");
+      this.domPlcAutoButton.textContent = "Pause Auto-Run";
+    }
+    this.setPlcSimulatorStatus("Auto-Run active at 250 ms per scan. Activate Pause Auto-Run to stop.", false);
+    if (this.domPlcStatus) this.domPlcStatus.setAttribute("aria-live", "off");
+    this.plcScanIntervalId = window.setInterval(() => this.stepPlcSimulatorScan(false), 250);
+  }
+
+  plcSimBoolean(value) {
+    return value ? "TRUE" : "FALSE";
+  }
+
+  getPlcSimulatorInputImage() {
+    const state = this.plcSimulatorState;
+    if (!state) return {};
+    const input = state.inputs;
+    if (state.scenarioId === "seal-in") {
+      return { Start_PB: this.plcSimBoolean(input.startPB), Stop_NC: this.plcSimBoolean(!input.wireBreak), Fault_WireBreak: this.plcSimBoolean(input.wireBreak), Double_Coil_Bug: this.plcSimBoolean(input.doubleCoilBug) };
+    }
+    if (state.scenarioId === "timer-trap") {
+      return { Sensor_In: this.plcSimBoolean(input.sensorIn), Enable_Branch: this.plcSimBoolean(input.enableBranch), Preset_PT: `${input.presetMs} ms`, TON_Call_Mode: input.mode === "buggy" ? "Buggy conditional" : "Fixed unconditional" };
+    }
+    if (state.scenarioId === "analog-hysteresis") return { Sensor_mA: `${Number(input.sensorMa).toFixed(1)} mA` };
+    return {
+      Start_Cmd: this.plcSimBoolean(input.startCmd),
+      SafetyRelay_OK: this.plcSimBoolean(input.safetyRelayOK),
+      Level_High_Fault: this.plcSimBoolean(input.levelHighFault),
+      Comms_Heartbeat_Lost: this.plcSimBoolean(input.commsHeartbeatLost),
+      Reset_PB: this.plcSimBoolean(input.resetPB)
+    };
+  }
+
+  buildPlcSimulatorSnapshot(inputImage = null, logic = "Waiting for the first scan.") {
+    const state = this.plcSimulatorState;
+    if (!state) return { inputs: {}, internal: {}, outputs: {}, logic, logicFacts: {} };
+    const vars = state.vars;
+    let internal = {};
+    let outputs = {};
+    if (state.scenarioId === "seal-in") {
+      internal = { "Motor_Run (VAR)": this.plcSimBoolean(vars.motorRun) };
+      outputs = { Motor_Run: this.plcSimBoolean(vars.motorRun) };
+    } else if (state.scenarioId === "timer-trap") {
+      internal = { "R_TRIG.Q": this.plcSimBoolean(vars.rTrigQ), "R_TRIG.CLK_prev": this.plcSimBoolean(vars.sensorPrev), "TON.ET": `${vars.timerET} ms`, "TON.Q": this.plcSimBoolean(vars.timerQ), "Scan tick": `${vars.scanTickMs} ms` };
+      outputs = { Event_Pulse: this.plcSimBoolean(vars.rTrigQ), Timer_Done: this.plcSimBoolean(vars.timerQ) };
+    } else if (state.scenarioId === "analog-hysteresis") {
+      internal = { ADC_Raw: String(vars.rawAdc), Tank_Level: `${vars.levelPercent.toFixed(1)}%`, Sensor_Fault: this.plcSimBoolean(vars.sensorFault), Pump_On: this.plcSimBoolean(vars.pumpOn) };
+      outputs = { Pump_On: this.plcSimBoolean(vars.pumpOn), Sensor_Fault: this.plcSimBoolean(vars.sensorFault) };
+    } else {
+      const firstOutLabels = { 0: "None", 1: "SafetyRelay_OK lost", 2: "Level_High_Fault", 3: "Comms_Heartbeat_Lost" };
+      internal = { State: vars.batchState, "Step TON.ET": `${vars.stepET} ms`, "Step TON.PT": `${vars.stepPT} ms`, First_Out_Code: String(vars.firstOutCode), First_Out_Source: firstOutLabels[vars.firstOutCode] || "Unknown", Restart_Armed: this.plcSimBoolean(vars.restartArmed) };
+      outputs = { Purge_Valve: this.plcSimBoolean(vars.batchState === "PURGE"), Mixer_On: this.plcSimBoolean(vars.batchState === "MIX"), Drain_Valve: this.plcSimBoolean(vars.batchState === "DRAIN"), Fault_Light: this.plcSimBoolean(vars.batchState === "FAULTED") };
+    }
+    return {
+      inputs: { ...(inputImage || state.inputImage || this.getPlcSimulatorInputImage()) },
+      internal,
+      outputs,
+      logic,
+      logicFacts: { ...(state.logicFacts || {}) }
+    };
+  }
+
+  stepPlcSimulatorScan(announce = true) {
+    const state = this.plcSimulatorState;
+    if (this.currentCourseId !== "plc" || !state || this.domPlcSimulator?.hidden) return;
+    const priorSnapshot = state.lastSnapshot;
+    const scanInputs = this.getPlcSimulatorInputImage();
+    state.inputImage = { ...scanInputs };
+    state.scanNumber += 1;
+    state.phase = "inputs";
+    this.setPlcSimulatorPhase("inputs");
+    let logic = "";
+
+    if (state.scenarioId === "seal-in") {
+      const input = state.inputs;
+      const stopNC = !input.wireBreak;
+      const firstRung = (state.vars.motorRun || input.startPB) && stopNC;
+      state.vars.motorRun = firstRung;
+      let secondRung = null;
+      if (input.doubleCoilBug) {
+        secondRung = input.startPB && stopNC;
+        state.vars.motorRun = secondRung;
+      }
+      state.logicFacts = { firstRung, secondRung, stopNC };
+      logic = input.doubleCoilBug
+        ? `Rung 1 writes Motor_Run=${this.plcSimBoolean(firstRung)}; Rung 2 writes the same coil=${this.plcSimBoolean(secondRung)} and overwrites it.`
+        : `Seal-in rung computes (Motor_Run OR Start_PB) AND Stop_NC = ${this.plcSimBoolean(firstRung)}.`;
+    } else if (state.scenarioId === "timer-trap") {
+      const input = state.inputs;
+      const risingEdge = input.sensorIn && !state.vars.sensorPrev;
+      state.vars.rTrigQ = risingEdge;
+      state.vars.sensorPrev = input.sensorIn;
+      const timerInput = input.enableBranch && input.sensorIn;
+      const callTimer = input.mode === "fixed" || input.enableBranch;
+      if (callTimer) {
+        if (!timerInput) {
+          state.vars.timerET = 0;
+          state.vars.timerQ = false;
+        } else {
+          state.vars.timerET = Math.min(input.presetMs, state.vars.timerET + state.vars.scanTickMs);
+          state.vars.timerQ = state.vars.timerET >= input.presetMs;
+        }
+      }
+      state.logicFacts = { risingEdge, callTimer, timerInput };
+      logic = `R_TRIG.Q=${this.plcSimBoolean(risingEdge)} for this scan; ${callTimer ? `TON called with IN=${this.plcSimBoolean(timerInput)}` : "Buggy branch skipped TON; its instance state is not updated"}; TON.ET=${state.vars.timerET} ms, Q=${this.plcSimBoolean(state.vars.timerQ)}.`;
+    } else if (state.scenarioId === "analog-hysteresis") {
+      const mA = Number(state.inputs.sensorMa);
+      const raw = Math.round(Math.max(0, Math.min(27648, ((mA - 4) / 16) * 27648)));
+      const level = Math.max(0, Math.min(100, ((mA - 4) / 16) * 100));
+      const fault = mA < 3.6 || mA > 20.5;
+      let pumpOn = state.vars.pumpOn;
+      if (fault) pumpOn = false;
+      else if (!pumpOn && level < 30) pumpOn = true;
+      else if (pumpOn && level >= 70) pumpOn = false;
+      state.vars.rawAdc = raw;
+      state.vars.levelPercent = level;
+      state.vars.sensorFault = fault;
+      state.vars.pumpOn = pumpOn;
+      state.logicFacts = { fault, level, raw };
+      logic = `Raw := clamp((Sensor_mA - 4) / 16 × 27648); Level := clamp((Sensor_mA - 4) / 16 × 100); fault=${this.plcSimBoolean(fault)}; pump=${this.plcSimBoolean(pumpOn)}.`;
+    } else {
+      const input = state.inputs;
+      const startEdge = input.startCmd && !state.vars.startPrev;
+      const resetEdge = input.resetPB && !state.vars.resetPrev;
+      state.vars.startPrev = input.startCmd;
+      state.vars.resetPrev = input.resetPB;
+      const faults = [];
+      if (!input.safetyRelayOK) faults.push({ code: 1, label: "SafetyRelay_OK lost" });
+      if (input.levelHighFault) faults.push({ code: 2, label: "Level_High_Fault" });
+      if (input.commsHeartbeatLost) faults.push({ code: 3, label: "Comms_Heartbeat_Lost" });
+      let resetAccepted = false;
+      if (faults.length) {
+        if (state.vars.firstOutCode === 0) state.vars.firstOutCode = faults[0].code;
+        state.vars.batchState = "FAULTED";
+        state.vars.stepET = 0;
+        state.vars.restartArmed = false;
+      } else if (state.vars.batchState === "FAULTED") {
+        if (resetEdge && input.safetyRelayOK) {
+          state.vars.batchState = "IDLE";
+          state.vars.stepET = 0;
+          state.vars.firstOutCode = 0;
+          state.vars.restartArmed = true;
+          resetAccepted = true;
+        }
+      } else if (state.vars.batchState === "IDLE") {
+        if (startEdge && state.vars.restartArmed) {
+          state.vars.batchState = "PURGE";
+          state.vars.stepET = 0;
+        }
+      } else {
+        state.vars.stepET += 250;
+        if (state.vars.stepET >= state.vars.stepPT) {
+          state.vars.batchState = state.vars.batchState === "PURGE" ? "MIX" : state.vars.batchState === "MIX" ? "DRAIN" : "IDLE";
+          state.vars.stepET = 0;
+        }
+      }
+      state.logicFacts = { startEdge, resetEdge, resetAccepted, firstFaultThisScan: faults[0]?.label || "", laterFaults: faults.slice(1).map((fault) => fault.label) };
+      const firstOutLabels = { 0: "None", 1: "SafetyRelay_OK lost", 2: "Level_High_Fault", 3: "Comms_Heartbeat_Lost" };
+      logic = faults.length
+        ? `Fault priority checked safety → level → comms. First_Out_Code=${state.vars.firstOutCode} (${firstOutLabels[state.vars.firstOutCode]}); active faults: ${faults.map((fault) => fault.label).join(", ")}. Later faults do not replace the latched first-out.`
+        : resetAccepted
+          ? "Reset edge accepted with fault inputs clear and safety feedback healthy; state returns to IDLE. A fresh Start_Cmd rising edge is still required."
+        : state.vars.batchState === "FAULTED"
+          ? (resetEdge ? "Reset edge accepted with safety feedback healthy; state returns to IDLE. A fresh Start_Cmd edge is still required." : `Safety feedback is ${this.plcSimBoolean(input.safetyRelayOK)}, but FAULTED / First_Out_Code=${state.vars.firstOutCode} remains latched until a deliberate Reset_PB rising edge.`)
+          : `CASE state=${state.vars.batchState}; Start rising edge=${this.plcSimBoolean(startEdge)}; step TON ET=${state.vars.stepET} ms / PT=${state.vars.stepPT} ms.`;
+    }
+
+    state.phase = "logic";
+    this.setPlcSimulatorPhase("logic");
+    state.phase = "outputs";
+    this.setPlcSimulatorPhase("outputs");
+    const snapshot = this.buildPlcSimulatorSnapshot(state.inputImage, logic);
+    state.previousSnapshot = priorSnapshot;
+    state.lastSnapshot = snapshot;
+    state.history.push({ number: state.scanNumber, snapshot, previous: priorSnapshot });
+    if (state.history.length > 8) state.history.shift();
+    this.renderPlcSimulatorSnapshot(snapshot, priorSnapshot);
+    this.renderPlcSimulatorTrace();
+    this.setPlcSimulatorStatus(`Scan ${state.scanNumber} complete: Inputs → Logic → Outputs. ${logic}`, announce);
+  }
+
+  setPlcSimulatorPhase(current) {
+    this.domPlcPhaseIndicators?.forEach((item) => {
+      const phase = item.dataset.plcPhase;
+      const order = { inputs: 1, logic: 2, outputs: 3 };
+      const completed = current && order[phase] < order[current];
+      item.classList.toggle("is-complete", Boolean(completed));
+      item.classList.toggle("is-current", phase === current);
+      if (phase === current) item.setAttribute("aria-current", "step");
+      else item.removeAttribute("aria-current");
+    });
+  }
+
+  renderPlcSimulatorSnapshot(snapshot, previous) {
+    if (!snapshot) return;
+    if (this.domPlcScanNumber) this.domPlcScanNumber.textContent = String(this.plcSimulatorState?.scanNumber || 0);
+    this.renderPlcSimulatorTable(this.domPlcInputImage, snapshot.inputs, previous?.inputs, "input");
+    this.renderPlcSimulatorTable(this.domPlcInternalState, snapshot.internal, previous?.internal, "internal");
+    this.renderPlcSimulatorTable(this.domPlcOutputImage, snapshot.outputs, previous?.outputs, "output");
+    this.renderPlcSimulatorLogic(snapshot);
+  }
+
+  renderPlcSimulatorTable(tbody, values, previousValues, kind) {
+    if (!tbody) return;
+    tbody.replaceChildren();
+    Object.entries(values || {}).forEach(([key, value]) => {
+      const row = document.createElement("tr");
+      const name = this.plcSimNode("th", key);
+      name.scope = "row";
+      const cell = this.plcSimNode("td", value);
+      const changed = previousValues && previousValues[key] !== value;
+      if (changed) cell.classList.add("is-changed");
+      const lowerKey = key.toLowerCase();
+      const normalized = String(value).toUpperCase();
+      if (normalized === "TRUE") {
+        cell.dataset.state = /safetyrelay|stop_nc/.test(lowerKey)
+          ? "safe"
+          : /fault|lost|wirebreak|faulted/.test(lowerKey) ? "fault" : "energized";
+      } else if (normalized === "FALSE") {
+        cell.dataset.state = /safetyrelay|stop_nc/.test(lowerKey)
+          ? "fault"
+          : /fault|lost|wirebreak|sensor_fault/.test(lowerKey) ? "safe" : "off";
+      } else if (normalized === "FAULTED") cell.dataset.state = "fault";
+      else if (normalized === "IDLE") cell.dataset.state = "safe";
+      cell.dataset.kind = kind;
+      row.append(name, cell);
+      tbody.appendChild(row);
+    });
+  }
+
+  plcSimSummary(values) {
+    return Object.entries(values || {}).map(([key, value]) => `${key}=${value}`).join("; ");
+  }
+
+  renderPlcSimulatorTrace() {
+    const tbody = this.domPlcTraceRows;
+    const state = this.plcSimulatorState;
+    if (!tbody || !state) return;
+    tbody.replaceChildren();
+    if (!state.history.length) {
+      const row = document.createElement("tr");
+      const cell = this.plcSimNode("td", "No scans yet. Step the simulator to create a trace.");
+      cell.colSpan = 5;
+      row.appendChild(cell);
+      tbody.appendChild(row);
+      return;
+    }
+    const latestNumber = state.history[state.history.length - 1].number;
+    state.history.forEach((record) => {
+      const row = document.createElement("tr");
+      if (record.number === latestNumber) row.classList.add("is-latest");
+      const cells = [
+        String(record.number),
+        this.plcSimSummary(record.snapshot.inputs),
+        record.snapshot.logic,
+        this.plcSimSummary(record.snapshot.internal),
+        this.plcSimSummary(record.snapshot.outputs)
+      ];
+      const previousCells = record.previous ? [
+        String(record.number - 1),
+        this.plcSimSummary(record.previous.inputs),
+        record.previous.logic,
+        this.plcSimSummary(record.previous.internal),
+        this.plcSimSummary(record.previous.outputs)
+      ] : null;
+      cells.forEach((value, index) => {
+        const cell = this.plcSimNode(index === 0 ? "th" : "td", value);
+        if (index === 0) cell.scope = "row";
+        if (record.number === latestNumber && previousCells && previousCells[index] !== value) cell.classList.add("is-changed");
+        row.appendChild(cell);
+      });
+      tbody.appendChild(row);
+    });
+  }
+
+  renderPlcSimulatorLogic(snapshot) {
+    const root = this.domPlcLogicDisplay;
+    if (!root) return;
+    root.replaceChildren();
+    const state = this.plcSimulatorState;
+    if (!state) return;
+    if (state.scenarioId === "seal-in") {
+      const facts = snapshot.logicFacts || {};
+      const rungList = document.createElement("ol");
+      rungList.className = "plc-sim-rungs";
+      const rung1 = document.createElement("li");
+      rung1.className = facts.firstRung ? "is-energized" : "is-deenergized";
+      rung1.append(this.plcSimNode("strong", `Rung 1 · Seal-in · ${facts.firstRung ? "ENERGIZED" : "de-energized"}`));
+      rung1.append(this.plcSimNode("code", `|--+--[ Start_PB=${this.plcSimBoolean(state.inputs.startPB)} ]--+--[ Stop_NC=${this.plcSimBoolean(!state.inputs.wireBreak)} ]--( Motor_Run=${this.plcSimBoolean(facts.firstRung)} )--|\n|  +--[ Motor_Run feedback ]--+`));
+      rungList.appendChild(rung1);
+      if (state.inputs.doubleCoilBug) {
+        const rung2 = document.createElement("li");
+        rung2.className = facts.secondRung ? "is-energized is-warning" : "is-deenergized is-warning";
+        rung2.append(this.plcSimNode("strong", `Rung 2 · Duplicate coil overwrites Motor_Run · ${this.plcSimBoolean(facts.secondRung)}`));
+        rung2.append(this.plcSimNode("code", `|--[ Start_PB=${this.plcSimBoolean(state.inputs.startPB)} ]--[ Stop_NC=${this.plcSimBoolean(!state.inputs.wireBreak)} ]--( Motor_Run=${this.plcSimBoolean(facts.secondRung)} )--|`));
+        rungList.appendChild(rung2);
+      }
+      root.appendChild(rungList);
+      return;
+    }
+    const code = document.createElement("pre");
+    code.className = "plc-sim-logic-code";
+    if (state.scenarioId === "timer-trap") {
+      code.textContent = state.inputs.mode === "buggy"
+        ? "VAR\n    rSensorEdge : R_TRIG;\n    tonSensor : TON;\nEND_VAR\nrSensorEdge(CLK := Sensor_In);\nIF Enable_Branch THEN\n    tonSensor(IN := Sensor_In, PT := Preset_PT); (* skipped call leaves instance state unchanged *)\nEND_IF;"
+        : "VAR\n    rSensorEdge : R_TRIG;\n    tonSensor : TON;\nEND_VAR\nrSensorEdge(CLK := Sensor_In);\ntonSensor(IN := Sensor_In AND Enable_Branch, PT := Preset_PT); (* called every scan *)";
+    } else if (state.scenarioId === "analog-hysteresis") {
+      code.textContent = "Sensor_Fault := (Sensor_mA < 3.6) OR (Sensor_mA > 20.5);\nRaw := LIMIT(0, (Sensor_mA - 4.0) / 16.0 * 27648, 27648);\nLevel_pct := LIMIT(0, (Sensor_mA - 4.0) / 16.0 * 100, 100);\nIF Sensor_Fault THEN Pump_On := FALSE;\nELSIF NOT Pump_On AND Level_pct < 30.0 THEN Pump_On := TRUE;\nELSIF Pump_On AND Level_pct >= 70.0 THEN Pump_On := FALSE; END_IF;";
+    } else {
+      code.textContent = "CASE Batch_State OF\n    IDLE:   (* fresh Start_Cmd edge -> PURGE *)\n    PURGE:  (* TON elapsed -> MIX *)\n    MIX:    (* TON elapsed -> DRAIN *)\n    DRAIN:  (* TON elapsed -> IDLE *)\n    FAULTED:(* latched until safe Reset_PB edge *)\nEND_CASE;\n(* First_Out_Code is set only when it is zero. *)";
+    }
+    root.appendChild(code);
+  }
+
+  renderPlcSimulatorControls() {
+    const root = this.domPlcInputControls;
+    const state = this.plcSimulatorState;
+    if (!root || !state) return;
+    root.replaceChildren();
+    const fieldset = document.createElement("fieldset");
+    fieldset.className = "plc-sim-fieldset";
+    fieldset.appendChild(this.plcSimNode("legend", "Virtual inputs and mode"));
+    const addToggle = (key, label, inputKey = key) => {
+      const active = Boolean(state.inputs[inputKey]);
+      const button = this.plcSimNode("button", `${label}: ${this.plcSimBoolean(active)}`, "btn-cc plc-sim-input-toggle");
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(active));
+      button.addEventListener("click", () => {
+        state.inputs[inputKey] = !state.inputs[inputKey];
+        const pressed = Boolean(state.inputs[inputKey]);
+        button.setAttribute("aria-pressed", String(pressed));
+        button.textContent = `${label}: ${this.plcSimBoolean(pressed)}`;
+        this.setPlcSimulatorStatus(`${label} set to ${this.plcSimBoolean(state.inputs[inputKey])}; Step 1 Scan to latch it.`, true);
+      });
+      fieldset.appendChild(button);
+    };
+    const addSelect = (labelText, options, selected, onChange, id) => {
+      const label = this.plcSimNode("label", labelText, "plc-sim-control-label");
+      const select = document.createElement("select");
+      select.id = id;
+      options.forEach(([value, text]) => {
+        const option = this.plcSimNode("option", text);
+        option.value = value;
+        select.appendChild(option);
+      });
+      select.value = String(selected);
+      select.addEventListener("change", () => {
+        onChange(select.value);
+        this.setPlcSimulatorStatus(`${labelText} changed; Step 1 Scan to observe its effect.`, true);
+      });
+      label.appendChild(select);
+      fieldset.appendChild(label);
+    };
+
+    if (state.scenarioId === "seal-in") {
+      addToggle("startPB", "Start_PB · NO momentary/toggle");
+      const fault = this.plcSimNode("button", state.inputs.wireBreak ? "Fault_WireBreak: ACTIVE (Reset Scenario to clear)" : "Fault_WireBreak · force Stop_NC := FALSE", "btn-cc plc-sim-input-toggle");
+      fault.type = "button";
+      fault.disabled = state.inputs.wireBreak;
+      fault.setAttribute("aria-pressed", String(state.inputs.wireBreak));
+      fault.addEventListener("click", () => {
+        state.inputs.wireBreak = true;
+        fault.disabled = true;
+        fault.setAttribute("aria-pressed", "true");
+        fault.textContent = "Fault_WireBreak: ACTIVE (Reset Scenario to clear)";
+        this.setPlcSimulatorStatus("Wire break forces Stop_NC to FALSE. Step a scan to see the seal-in drop out.", true);
+      });
+      fieldset.appendChild(fault);
+      addToggle("doubleCoilBug", "Demonstrate Double-Coil Bug");
+    } else if (state.scenarioId === "timer-trap") {
+      addToggle("sensorIn", "Sensor_In");
+      addToggle("enableBranch", "Enable_Branch");
+      addSelect("Preset_PT", [["250", "250 ms"], ["500", "500 ms"], ["1000", "1000 ms"], ["2000", "2000 ms"]], state.inputs.presetMs, (value) => { state.inputs.presetMs = Number(value); }, "plc-sim-ton-preset");
+      addSelect("TON calling mode", [["buggy", "Buggy conditional TON"], ["fixed", "Fixed unconditional TON"]], state.inputs.mode, (value) => { state.inputs.mode = value; }, "plc-sim-ton-mode");
+    } else if (state.scenarioId === "analog-hysteresis") {
+      const rangeLabel = this.plcSimNode("label", `Sensor_mA: ${Number(state.inputs.sensorMa).toFixed(1)} mA`, "plc-sim-control-label");
+      rangeLabel.htmlFor = "plc-sim-analog-input";
+      const range = document.createElement("input");
+      range.type = "range";
+      range.id = "plc-sim-analog-input";
+      range.min = "0";
+      range.max = "22";
+      range.step = "0.1";
+      range.value = String(state.inputs.sensorMa);
+      range.setAttribute("aria-label", "Sensor current, 0.0 to 22.0 milliamps");
+      range.addEventListener("input", () => {
+        state.inputs.sensorMa = Number(range.value);
+        rangeLabel.firstChild.textContent = `Sensor_mA: ${Number(state.inputs.sensorMa).toFixed(1)} mA`;
+      });
+      rangeLabel.appendChild(range);
+      fieldset.appendChild(rangeLabel);
+      const quickValues = [[0, "Wire Break 0.0 mA"], [6, "Low 6.0 mA"], [12, "Mid 12.0 mA"], [18.5, "High 18.5 mA"], [21.5, "Over-range 21.5 mA"]];
+      const quick = document.createElement("div");
+      quick.className = "plc-sim-quick-values";
+      quickValues.forEach(([value, label]) => {
+        const button = this.plcSimNode("button", label, "btn-cc");
+        button.type = "button";
+        button.addEventListener("click", () => {
+          state.inputs.sensorMa = value;
+          const rangeInput = document.getElementById("plc-sim-analog-input");
+          if (rangeInput) rangeInput.value = String(value);
+          const sensorLabel = rangeInput?.closest("label");
+          if (sensorLabel?.firstChild) sensorLabel.firstChild.textContent = `Sensor_mA: ${Number(value).toFixed(1)} mA`;
+          this.setPlcSimulatorStatus(`${label} selected; Step 1 Scan to read and scale the signal.`, true);
+        });
+        quick.appendChild(button);
+      });
+      fieldset.appendChild(quick);
+    } else {
+      addToggle("startCmd", "Start_Cmd");
+      addToggle("safetyRelayOK", "SafetyRelay_OK · NC hardwired feedback model");
+      addToggle("levelHighFault", "Level_High_Fault");
+      addToggle("commsHeartbeatLost", "Comms_Heartbeat_Lost");
+      addToggle("resetPB", "Reset_PB");
+    }
+    root.appendChild(fieldset);
   }
 
   handleLessonStageKeydown(event) {
@@ -895,6 +1478,7 @@ class PolyglotApp {
 
   loadCourse(courseId, lessonIndex = null) {
     if (!this.courses[courseId]) return;
+    this.pausePlcSimulatorAutoRun();
     const targetLessons = this.getFlattenedLessons(this.courses[courseId]);
     const requestedIndex = lessonIndex === null ? this.getSavedLessonIndex(courseId) : Number(lessonIndex);
     const targetIndex = Math.max(0, Math.min(Number.isFinite(requestedIndex) ? requestedIndex : 0, targetLessons.length - 1));
@@ -921,6 +1505,7 @@ class PolyglotApp {
   }
 
   renderCurrentLesson() {
+    this.pausePlcSimulatorAutoRun();
     const lesson = this.getCurrentLesson();
     this.setLessonStage("concept");
     const isIndependentChallenge = this.isIndependentChallengeFor(lesson);
@@ -1019,6 +1604,7 @@ class PolyglotApp {
     } else {
       this.domBtnNavNext.classList.remove("ready");
     }
+    this.updatePlcSimulatorForLesson(lesson);
   }
 
   renderLessonOutcomes(lesson, isIndependentChallenge = false) {
@@ -3478,6 +4064,7 @@ class PolyglotApp {
     }
     if (action === "practice") {
       this.closeModals();
+      this.modalReturnFocus = button;
       this.openSocraticModal();
       return;
     }
@@ -3569,6 +4156,7 @@ class PolyglotApp {
     this.domModalSocratic.classList.add("active");
     this.domModalSocratic.setAttribute("aria-hidden", "false");
     this.resetSocraticQuestion();
+    this.domSocraticLanguageFilter.focus();
   }
 
   populateSocraticLanguageFilter(selectedLanguage = this.currentCourseId) {
@@ -3587,7 +4175,9 @@ class PolyglotApp {
   }
 
   startSpacedReview(question) {
+    const returnFocus = document.activeElement;
     this.closeModals();
+    this.modalReturnFocus = returnFocus;
     this.populateSocraticLanguageFilter(question.course);
     this.domSocraticLevelFilter.value = "all";
     this.domSocraticTypeFilter.value = "all";
@@ -3599,6 +4189,7 @@ class PolyglotApp {
     this.domModalSocratic.classList.add("active");
     this.domModalSocratic.setAttribute("aria-hidden", "false");
     this.renderSocraticPractice();
+    this.domSocraticLanguageFilter.focus();
   }
 
   getFilteredSocraticQuestions() {
@@ -4875,6 +5466,7 @@ class PolyglotApp {
 
   /* ---------------- MODALS: COURSES, SYLLABUS, CHEATSHEET ---------------- */
   openCoursesModal() {
+    this.pausePlcSimulatorAutoRun();
     this.domCourseListGrid.innerHTML = "";
     Object.values(this.courses).forEach(c => {
       const flat = this.getFlattenedLessons(c);
@@ -6129,7 +6721,10 @@ class PolyglotApp {
   }
 
   closeModals() {
+    this.pausePlcSimulatorAutoRun();
     const challengeWasOpen = Boolean(this.domModalChallenges?.classList.contains("active"));
+    const returnFocus = this.modalReturnFocus;
+    this.modalReturnFocus = null;
     if (this.domModalChallenges) {
       this.domModalChallenges.classList.remove("active");
       this.domModalChallenges.setAttribute("aria-hidden", "true");
@@ -6151,9 +6746,11 @@ class PolyglotApp {
       this.domModalDiagnostic.setAttribute("aria-hidden", "true");
     }
     if (challengeWasOpen) {
-      const returnFocus = this.challengeReturnFocus;
+      const challengeReturnFocus = this.challengeReturnFocus;
       this.challengeReturnFocus = null;
-      if (returnFocus?.isConnected && typeof returnFocus.focus === "function") returnFocus.focus();
+      if (challengeReturnFocus?.isConnected && typeof challengeReturnFocus.focus === "function") challengeReturnFocus.focus();
+    } else if (returnFocus?.isConnected && typeof returnFocus.focus === "function") {
+      returnFocus.focus();
     }
   }
 }

@@ -80,6 +80,16 @@
         <span class="challenge-solved-count" id="challenge-solved-count" aria-label="Solved challenges for the selected track">0 / 4</span>
       </button>
 
+      <button class="btn-cc exam-launch" id="btn-open-exam" type="button" title="Open the adaptive Teaching Exam for this track" aria-haspopup="dialog" aria-controls="modal-exam">
+        <span aria-hidden="true">✦</span>
+        <span>Teaching Exam</span>
+        <span id="exam-rating-badge" class="exam-rating-badge" aria-label="Current track exam tier and rating">Beginner · 1000</span>
+      </button>
+
+      <button class="btn-cc quick-jump-launch" id="btn-open-quick-jump" type="button" title="Quick Jump (Ctrl+K or Cmd+K)" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" aria-controls="modal-quick-jump">
+        <span>Quick Jump</span><kbd>Ctrl K</kbd>
+      </button>
+
       <button class="btn-cc learning-review-launch" id="btn-open-review" type="button" title="Review due prompts and track long-term recall" aria-label="Review due prompts">
         <span>↻</span>
         <span>Review</span>
@@ -349,7 +359,23 @@
         <button class="btn-close-modal" id="btn-close-courses" type="button" aria-label="Close course selector">✕</button>
       </div>
       <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">Choose a track to open its own language-specific course from the first lesson. Optional shared foundations and the Study Library support that course; practice, recall checks, and capstones build across its stages.</p>
-      <p class="course-runner-note">The local runner supports JavaScript, TypeScript, SQLite-backed SQL, and optional Python, Rust, Go, Java, PHP, C, C++, C#, and Ruby toolchains when installed. HTML, CSS, Bash, PowerShell, Kotlin, Swift, Dart, Scala, R, MATLAB, Lua, Perl, Haskell, Elixir, F#, Objective-C, Laravel, and PLC Structured Text (IEC 61131-3) are walkthrough-only here; their lessons provide setup guidance and external verification criteria.</p>
+      <p class="course-runner-note">The 12 local-runner tracks can execute here when their required toolchains are installed. Every other track is walkthrough-only and includes external-tool guidance; the app does not claim in-app execution for those tracks.</p>
+      <div class="course-browser-controls">
+        <label class="course-search-label" for="course-browser-search">Search tracks
+          <input id="course-browser-search" type="search" autocomplete="off" placeholder="Search all 49 tracks" aria-controls="course-list-grid">
+        </label>
+        <div class="course-category-filter" role="group" aria-label="Filter tracks by category">
+          <button type="button" class="course-filter-pill is-active" data-course-category="all" aria-pressed="true">All</button>
+          <button type="button" class="course-filter-pill" data-course-category="runner" aria-pressed="false">Local Runner (12)</button>
+          <button type="button" class="course-filter-pill" data-course-category="systems" aria-pressed="false">Systems &amp; Hardware</button>
+          <button type="button" class="course-filter-pill" data-course-category="web" aria-pressed="false">Web, Mobile &amp; Scripting</button>
+          <button type="button" class="course-filter-pill" data-course-category="backend" aria-pressed="false">Backend, JVM &amp; .NET</button>
+          <button type="button" class="course-filter-pill" data-course-category="functional" aria-pressed="false">Functional</button>
+          <button type="button" class="course-filter-pill" data-course-category="data" aria-pressed="false">Data, Scientific &amp; Enterprise</button>
+          <button type="button" class="course-filter-pill" data-course-category="query" aria-pressed="false">Query, Markup, Config &amp; PLC</button>
+        </div>
+        <p id="course-browser-status" class="course-browser-status" role="status" aria-live="polite">Loading tracks…</p>
+      </div>
       <div class="lang-switcher-grid" id="course-list-grid">
         <!-- Rendered dynamically -->
       </div>
@@ -724,6 +750,136 @@
     </div>
   </div>
 
+  <!-- MODAL: ADAPTIVE TEACHING EXAM -->
+  <div class="cc-modal adaptive-exam-modal" id="modal-exam" aria-hidden="true">
+    <div class="cc-modal-box adaptive-exam-box" role="dialog" aria-modal="true" aria-labelledby="exam-title" tabindex="-1">
+      <div class="modal-header-row adaptive-exam-header">
+        <div>
+          <h2 id="exam-title">✦ Teaching Exam</h2>
+          <p class="study-library-subtitle">A personal learning tool that adapts to your answers. Results are study notes, not a certification.</p>
+        </div>
+        <button class="btn-close-modal" id="btn-close-exam" type="button" aria-label="Close Teaching Exam">Close</button>
+      </div>
+
+      <div class="adaptive-exam-layout">
+        <section class="exam-session-panel" aria-labelledby="exam-session-heading">
+          <div class="exam-panel-heading"><h3 id="exam-session-heading">Session setup</h3><span id="exam-session-status" role="status" aria-live="polite">Choose a mode to begin.</span></div>
+          <label for="exam-track-select">Language track
+            <select id="exam-track-select"></select>
+          </label>
+          <label for="exam-mode-select">Exam mode
+            <select id="exam-mode-select">
+              <option value="endless">Endless Tutor</option>
+              <option value="gauntlet">Timed Mastery Gauntlet</option>
+              <option value="weak-spots">Weak-Spot Remediation</option>
+              <option value="polyglot-mix">Cross-Track Mix (Supplemental)</option>
+            </select>
+          </label>
+          <div id="exam-gauntlet-options" class="exam-mode-options" hidden>
+            <label for="exam-timer-minutes">Timer
+              <select id="exam-timer-minutes"><option value="10">10 minutes</option><option value="20">20 minutes</option></select>
+            </label>
+            <label for="exam-strike-mode">Miss limit
+              <select id="exam-strike-mode"><option value="three-strikes">End after 3 misses</option><option value="endless-timed">Continue until time runs out</option></select>
+            </label>
+            <p>Boss Round questions appear every fifth question.</p>
+          </div>
+          <fieldset id="exam-mix-tracks" class="exam-mode-options exam-mix-tracks" hidden>
+            <legend>Supplemental cross-track mix</legend>
+            <p>Choose at least one track. Your per-track ratings stay separate.</p>
+            <div id="exam-mix-track-list"></div>
+          </fieldset>
+          <div class="exam-session-actions">
+            <button class="btn-cc primary" id="btn-exam-start" type="button">Start Exam</button>
+            <button class="btn-cc" id="btn-exam-pause" type="button" aria-pressed="false" hidden>Pause</button>
+          </div>
+          <p id="exam-session-note" class="exam-note">The active language track is selected by default. Cross-Track Mix is supplemental.</p>
+          <div class="exam-timer-row" id="exam-timer-row" hidden><strong>Time remaining</strong><span id="exam-timer-display">10:00</span><span id="exam-strike-display"></span></div>
+        </section>
+
+        <section class="exam-question-panel" aria-labelledby="exam-question-heading">
+          <div class="exam-panel-heading"><h3 id="exam-question-heading">Question</h3><span id="exam-question-meta"></span></div>
+          <div id="exam-question-stage" class="exam-question-stage" aria-live="polite">
+            <p class="exam-empty-state">Start a session to receive a question for your selected track.</p>
+          </div>
+          <div class="exam-support-actions">
+            <button class="btn-cc exam-hint-button" id="btn-exam-hint" type="button" aria-describedby="exam-hint-note" hidden>Need a hint? (1/2)</button>
+            <button class="btn-cc" id="btn-exam-pin-question" type="button" aria-pressed="false" hidden>Pin for review</button>
+          </div>
+          <p id="exam-hint-note" class="exam-note">Hints guide your reasoning; using them reduces a correct answer’s rating gain slightly.</p>
+          <p id="exam-hint-output" class="exam-hint-output" role="status" aria-live="polite" hidden></p>
+          <fieldset id="exam-confidence" class="exam-confidence" hidden>
+            <legend>How sure are you before checking?</legend>
+            <div class="exam-confidence-options">
+              <button type="button" data-exam-confidence="guessing" aria-pressed="false">Guessing</button>
+              <button type="button" data-exam-confidence="somewhat" aria-pressed="false">Somewhat sure</button>
+              <button type="button" data-exam-confidence="confident" aria-pressed="false">Confident</button>
+            </div>
+          </fieldset>
+          <div class="exam-question-actions">
+            <button class="btn-cc primary" id="btn-exam-submit" type="button" disabled>Check Answer</button>
+            <button class="btn-cc" id="btn-exam-next" type="button" hidden>Next Question <kbd>Enter</kbd></button>
+            <button class="btn-cc" id="btn-exam-similar" type="button" hidden>Try a Similar Variant Now</button>
+          </div>
+          <section id="exam-feedback" class="exam-feedback" aria-live="polite" hidden>
+            <div id="exam-verdict" class="exam-verdict"></div>
+            <p id="exam-confidence-note" class="exam-confidence-note"></p>
+            <p id="exam-chosen-explanation"></p>
+            <div class="exam-rating-delta"><strong>Rating / tier change</strong><span id="exam-rating-change"></span></div>
+            <section><h4>Mental Model</h4><p id="exam-mental-model"></p></section>
+            <section class="exam-trace-section">
+              <div class="exam-trace-heading"><h4>Worked Trace</h4><span id="exam-trace-position" role="status" aria-live="polite"></span></div>
+              <div class="exam-trace-controls" role="group" aria-label="Worked trace controls">
+                <button class="btn-cc" id="btn-exam-trace-prev" type="button" disabled>Prev Step</button>
+                <button class="btn-cc" id="btn-exam-trace-next" type="button">Next Step</button>
+                <button class="btn-cc" id="btn-exam-trace-all" type="button">Show All</button>
+              </div>
+              <ol id="exam-worked-trace" aria-live="polite"></ol>
+            </section>
+            <section><h4>Edge-Case Rule</h4><p id="exam-edge-rule"></p></section>
+            <div class="exam-feedback-actions">
+              <button class="btn-cc" id="btn-exam-pin-micro-lesson" type="button" aria-pressed="false" hidden>Pin this micro-lesson</button>
+              <button class="btn-cc" id="btn-exam-related-lesson" type="button" hidden>Open Related Lesson</button>
+              <button class="btn-cc" id="btn-exam-related-challenge" type="button" hidden>Open Related Challenge</button>
+              <button class="btn-cc" id="btn-exam-run-snippet" type="button" hidden>Run Snippet Locally</button>
+            </div>
+            <p id="exam-runner-result" class="exam-runner-result" role="status" aria-live="polite" hidden></p>
+          </section>
+        </section>
+
+        <aside class="exam-telemetry-panel" aria-labelledby="exam-telemetry-heading">
+          <div class="exam-panel-heading"><h3 id="exam-telemetry-heading">Study telemetry</h3></div>
+          <p class="exam-certification-note">Personal study notes only; not a certification.</p>
+          <div class="exam-rating-card"><span id="exam-telemetry-track">Current track</span><strong id="exam-telemetry-tier">Beginner</strong><span id="exam-telemetry-rating">Rating 1000</span></div>
+          <dl class="exam-stat-list">
+            <div><dt>Session streak</dt><dd id="exam-current-streak">0</dd></div>
+            <div><dt>Accuracy</dt><dd id="exam-accuracy">0 / 0</dd></div>
+            <div><dt>Confident misses</dt><dd id="exam-confident-misses">0</dd></div>
+          </dl>
+          <section><h4>Topic mastery</h4><div id="exam-topic-mastery" class="exam-topic-mastery"></div></section>
+          <section><h4>Pinned concepts</h4><ol id="exam-pinned-concepts" class="exam-pinned-concepts" aria-live="polite"></ol></section>
+          <section><h4>Confidence calibration</h4><div id="exam-confidence-summary" class="exam-confidence-summary">Answer a question to see how confidence compares with outcomes.</div></section>
+          <button class="btn-cc exam-replay-button" id="btn-exam-replay-missed" type="button" hidden>Replay Missed Concepts</button>
+          <p id="exam-replay-note" class="exam-note" hidden></p>
+          <button class="btn-cc" id="btn-exam-download-debrief" type="button">Download Study Debrief (.md)</button>
+          <p class="exam-note">Debriefs are personal study notes generated in this browser.</p>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KEYBOARD QUICK JUMP -->
+  <div class="cc-modal quick-jump-modal" id="modal-quick-jump" aria-hidden="true">
+    <div class="cc-modal-box quick-jump-box" role="dialog" aria-modal="true" aria-labelledby="quick-jump-title" tabindex="-1">
+      <div class="quick-jump-heading"><h2 id="quick-jump-title">Quick Jump</h2><button class="btn-close-modal" id="btn-close-quick-jump" type="button" aria-label="Close Quick Jump">Close</button></div>
+      <label class="sr-only" for="quick-jump-search">Search tracks, lessons, and tools</label>
+      <input id="quick-jump-search" type="search" autocomplete="off" placeholder="Search tracks, lessons, challenges, glossary…" aria-controls="quick-jump-results" aria-describedby="quick-jump-help">
+      <p id="quick-jump-help" class="quick-jump-help">Use ↑ and ↓ to choose, Enter to open, or Esc to close. Shortcut: Ctrl+K / Cmd+K.</p>
+      <p id="quick-jump-match-status" class="quick-jump-help" role="status" aria-live="polite"></p>
+      <div id="quick-jump-results" class="quick-jump-results" role="listbox" aria-label="Quick Jump results" aria-live="polite"></div>
+    </div>
+  </div>
+
   <!-- MODAL: PERSONAL LEARNING RECORD -->
   <div class="cc-modal" id="modal-transcript">
     <div class="cc-modal-box">
@@ -797,6 +953,8 @@
   <script src="dynamic-programming-practicum-curriculum.js"></script>
   <script src="additional-language-curriculum.js"></script>
   <script src="professional-language-curriculum.js"></script>
+  <script src="systems-hdl-language-curriculum.js"></script>
+  <script src="extended-languages-curriculum.js"></script>
   <script src="coding-challenges-catalog.js"></script>
   <script src="coding-challenge-packs.js"></script>
   <script src="coding-foundations-curriculum.js"></script>
@@ -817,6 +975,7 @@
   <script src="deep-learning-curriculum.js"></script>
   <script src="curriculum-paths.js"></script>
   <script src="lesson-retention-curriculum.js"></script>
+  <script src="adaptive-exam-engine.js"></script>
   <script src="skill-runtime-checks.js"></script>
   <script src="app-hardening.js"></script>
 </body>

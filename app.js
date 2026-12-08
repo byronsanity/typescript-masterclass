@@ -204,6 +204,32 @@ class PolyglotApp {
     this.challengeReturnFocus = null;
     this.modalReturnFocus = null;
 
+    // Adaptive exam state is persisted separately from lesson/challenge state.
+    // Session questions and timers remain transient in memory.
+    this.adaptiveExam = window.POLYGLOT_ADAPTIVE_EXAM || null;
+    this.examSession = null;
+    this.examCurrentQuestion = null;
+    this.examVariantSourceQuestion = null;
+    this.examAnswer = null;
+    this.examOrder = [];
+    this.examConfidence = null;
+    this.examAnswered = false;
+    this.examPaused = false;
+    this.examEnded = false;
+    this.examTimerId = null;
+    this.examTimerEndsAt = null;
+    this.examTimerRemainingMs = 0;
+    this.examStrikes = 0;
+    this.examStreakByTrack = Object.create(null);
+    this.examSessionStats = { answered: 0, correct: 0, confidence: Object.create(null) };
+    this.examHintsUsed = 0;
+    this.examTraceSteps = [];
+    this.examTraceStepIndex = 0;
+    this.examTraceShowAll = false;
+    this.examReplayActive = false;
+    this.quickJumpItems = [];
+    this.quickJumpSelectedIndex = 0;
+
     // Audio setup
     this.audioCtx = null;
     this.initAudio();
@@ -381,6 +407,9 @@ class PolyglotApp {
     this.domCourseSelectorBtn = document.getElementById("course-selector-btn");
     this.domLogoHomeBtn = document.getElementById("logo-home-btn");
     this.domBtnOpenSyllabus = document.getElementById("btn-open-syllabus");
+    this.domBtnOpenExam = document.getElementById("btn-open-exam");
+    this.domExamRatingBadge = document.getElementById("exam-rating-badge");
+    this.domBtnOpenQuickJump = document.getElementById("btn-open-quick-jump");
     this.domBtnOpenCheatsheet = document.getElementById("btn-open-cheatsheet");
     this.domBtnOpenSocratic = document.getElementById("btn-open-socratic");
     this.domBtnOpenReview = document.getElementById("btn-open-review");
@@ -465,6 +494,9 @@ class PolyglotApp {
     this.domBtnCloseCheatsheet = document.getElementById("btn-close-cheatsheet");
     this.domBtnCloseTranscript = document.getElementById("btn-close-transcript");
     this.domCourseListGrid = document.getElementById("course-list-grid");
+    this.domCourseBrowserSearch = document.getElementById("course-browser-search");
+    this.domCourseBrowserStatus = document.getElementById("course-browser-status");
+    this.courseBrowserCategory = "all";
     this.domSyllabusUnitsContainer = document.getElementById("syllabus-units-container");
     this.domCheatsheetCardsContainer = document.getElementById("cheatsheet-cards-container");
     this.domCheatsheetSearchInput = document.getElementById("cheatsheet-search-input");
@@ -590,10 +622,138 @@ class PolyglotApp {
     this.domBtnChallengeRunCustom = document.getElementById("btn-challenge-run-custom");
     this.domBtnChallengeSubmit = document.getElementById("btn-challenge-submit");
     this.domChallengeTestResults = document.getElementById("challenge-test-results");
+
+    // Adaptive Teaching Exam and Quick Jump
+    this.domModalExam = document.getElementById("modal-exam");
+    this.domExamDialog = this.domModalExam?.querySelector('[role="dialog"]');
+    this.domBtnCloseExam = document.getElementById("btn-close-exam");
+    this.domExamTrackSelect = document.getElementById("exam-track-select");
+    this.domExamModeSelect = document.getElementById("exam-mode-select");
+    this.domExamGauntletOptions = document.getElementById("exam-gauntlet-options");
+    this.domExamTimerMinutes = document.getElementById("exam-timer-minutes");
+    this.domExamStrikeMode = document.getElementById("exam-strike-mode");
+    this.domExamMixTracks = document.getElementById("exam-mix-tracks");
+    this.domExamMixTrackList = document.getElementById("exam-mix-track-list");
+    this.domExamStartButton = document.getElementById("btn-exam-start");
+    this.domExamPauseButton = document.getElementById("btn-exam-pause");
+    this.domExamSessionStatus = document.getElementById("exam-session-status");
+    this.domExamSessionNote = document.getElementById("exam-session-note");
+    this.domExamTimerRow = document.getElementById("exam-timer-row");
+    this.domExamTimerDisplay = document.getElementById("exam-timer-display");
+    this.domExamStrikeDisplay = document.getElementById("exam-strike-display");
+    this.domExamQuestionMeta = document.getElementById("exam-question-meta");
+    this.domExamQuestionStage = document.getElementById("exam-question-stage");
+    this.domExamConfidence = document.getElementById("exam-confidence");
+    this.domExamSubmitButton = document.getElementById("btn-exam-submit");
+    this.domExamNextButton = document.getElementById("btn-exam-next");
+    this.domExamSimilarButton = document.getElementById("btn-exam-similar");
+    this.domExamFeedback = document.getElementById("exam-feedback");
+    this.domExamVerdict = document.getElementById("exam-verdict");
+    this.domExamConfidenceNote = document.getElementById("exam-confidence-note");
+    this.domExamChosenExplanation = document.getElementById("exam-chosen-explanation");
+    this.domExamRatingChange = document.getElementById("exam-rating-change");
+    this.domExamMentalModel = document.getElementById("exam-mental-model");
+    this.domExamWorkedTrace = document.getElementById("exam-worked-trace");
+    this.domExamEdgeRule = document.getElementById("exam-edge-rule");
+    this.domExamRelatedLesson = document.getElementById("btn-exam-related-lesson");
+    this.domExamRelatedChallenge = document.getElementById("btn-exam-related-challenge");
+    this.domExamRunSnippet = document.getElementById("btn-exam-run-snippet");
+    this.domExamRunnerResult = document.getElementById("exam-runner-result");
+    this.domExamTelemetryTrack = document.getElementById("exam-telemetry-track");
+    this.domExamTelemetryTier = document.getElementById("exam-telemetry-tier");
+    this.domExamTelemetryRating = document.getElementById("exam-telemetry-rating");
+    this.domExamCurrentStreak = document.getElementById("exam-current-streak");
+    this.domExamAccuracy = document.getElementById("exam-accuracy");
+    this.domExamConfidentMisses = document.getElementById("exam-confident-misses");
+    this.domExamTopicMastery = document.getElementById("exam-topic-mastery");
+    this.domExamPinnedConcepts = document.getElementById("exam-pinned-concepts");
+    this.domExamConfidenceSummary = document.getElementById("exam-confidence-summary");
+    this.domExamDownloadDebrief = document.getElementById("btn-exam-download-debrief");
+    this.domExamHintButton = document.getElementById("btn-exam-hint");
+    this.domExamHintOutput = document.getElementById("exam-hint-output");
+    this.domExamPinQuestion = document.getElementById("btn-exam-pin-question");
+    this.domExamPinMicroLesson = document.getElementById("btn-exam-pin-micro-lesson");
+    this.domExamTracePosition = document.getElementById("exam-trace-position");
+    this.domExamTracePrev = document.getElementById("btn-exam-trace-prev");
+    this.domExamTraceNext = document.getElementById("btn-exam-trace-next");
+    this.domExamTraceAll = document.getElementById("btn-exam-trace-all");
+    this.domExamReplayMissed = document.getElementById("btn-exam-replay-missed");
+    this.domExamReplayNote = document.getElementById("exam-replay-note");
+
+    this.domModalQuickJump = document.getElementById("modal-quick-jump");
+    this.domQuickJumpDialog = this.domModalQuickJump?.querySelector('[role="dialog"]');
+    this.domBtnCloseQuickJump = document.getElementById("btn-close-quick-jump");
+    this.domQuickJumpSearch = document.getElementById("quick-jump-search");
+    this.domQuickJumpResults = document.getElementById("quick-jump-results");
+    this.domQuickJumpMatchStatus = document.getElementById("quick-jump-match-status");
   }
 
   bindEvents() {
     // Header actions
+    this.domBtnOpenExam?.addEventListener("click", () => this.openAdaptiveExamModal());
+    this.domBtnCloseExam?.addEventListener("click", () => this.closeModals());
+    this.domBtnOpenQuickJump?.addEventListener("click", () => this.openQuickJumpModal());
+    this.domBtnCloseQuickJump?.addEventListener("click", () => this.closeModals());
+    this.domExamModeSelect?.addEventListener("change", () => this.updateExamModeControls());
+    this.domExamTrackSelect?.addEventListener("change", () => this.renderExamTelemetry(this.domExamTrackSelect.value));
+    this.domExamStartButton?.addEventListener("click", () => this.startAdaptiveExam());
+    this.domExamPauseButton?.addEventListener("click", () => this.toggleAdaptiveExamPause());
+    this.domExamSubmitButton?.addEventListener("click", () => this.submitAdaptiveExamAnswer());
+    this.domExamNextButton?.addEventListener("click", () => this.nextAdaptiveExamQuestion());
+    this.domExamSimilarButton?.addEventListener("click", () => this.showSimilarAdaptiveExamQuestion());
+    this.domExamDownloadDebrief?.addEventListener("click", () => this.downloadAdaptiveExamDebrief());
+    this.domExamHintButton?.addEventListener("click", () => this.revealAdaptiveExamHint());
+    this.domExamPinQuestion?.addEventListener("click", () => this.toggleAdaptiveExamPin());
+    this.domExamPinMicroLesson?.addEventListener("click", () => this.toggleAdaptiveExamPin());
+    this.domExamTracePrev?.addEventListener("click", () => this.stepAdaptiveExamTrace(-1));
+    this.domExamTraceNext?.addEventListener("click", () => this.stepAdaptiveExamTrace(1));
+    this.domExamTraceAll?.addEventListener("click", () => this.showAllAdaptiveExamTrace());
+    this.domExamReplayMissed?.addEventListener("click", () => this.replayAdaptiveExamMisses());
+    this.domExamRelatedLesson?.addEventListener("click", () => this.openAdaptiveExamRelatedLesson());
+    this.domExamRelatedChallenge?.addEventListener("click", () => this.openAdaptiveExamRelatedChallenge());
+    this.domExamRunSnippet?.addEventListener("click", () => this.runAdaptiveExamSnippet());
+    this.domExamQuestionStage?.addEventListener("change", (event) => this.handleAdaptiveExamAnswerChange(event));
+    this.domExamQuestionStage?.addEventListener("input", (event) => this.handleAdaptiveExamAnswerChange(event));
+    this.domExamQuestionStage?.addEventListener("click", (event) => this.handleAdaptiveExamQuestionClick(event));
+    this.domExamQuestionStage?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && ["trace-input", "coding-bridge"].includes(this.examCurrentQuestion?.format)) {
+        event.preventDefault();
+        this.submitAdaptiveExamAnswer();
+      }
+    });
+    this.domExamConfidence?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-exam-confidence]");
+      if (!button || this.examAnswered) return;
+      this.examConfidence = button.dataset.examConfidence;
+      this.domExamConfidence.querySelectorAll("[data-exam-confidence]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+      this.updateAdaptiveExamSubmitState();
+    });
+    this.domModalExam?.addEventListener("click", (event) => {
+      if (event.target === this.domModalExam) this.closeModals();
+    });
+    this.domModalExam?.addEventListener("keydown", (event) => this.handleAdaptiveExamKeydown(event));
+    this.domQuickJumpSearch?.addEventListener("input", () => this.renderQuickJumpResults());
+    this.domQuickJumpResults?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-quick-jump-index]");
+      if (button) this.activateQuickJumpItem(Number(button.dataset.quickJumpIndex));
+    });
+    this.domModalQuickJump?.addEventListener("click", (event) => {
+      if (event.target === this.domModalQuickJump) this.closeQuickJumpModal();
+    });
+    this.domModalQuickJump?.addEventListener("keydown", (event) => this.handleQuickJumpKeydown(event));
+    this.domCourseBrowserSearch?.addEventListener("input", () => this.renderCourseBrowser());
+    this.domModalCourses?.addEventListener("click", (event) => {
+      const filter = event.target.closest("[data-course-category]");
+      if (!filter) return;
+      this.courseBrowserCategory = filter.dataset.courseCategory || "all";
+      this.domModalCourses.querySelectorAll("[data-course-category]").forEach((button) => {
+        const active = button === filter;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      this.renderCourseBrowser();
+    });
+    document.addEventListener("keydown", (event) => this.handleGlobalKeyboardShortcuts(event));
     this.domLessonStageTabs?.addEventListener("click", (event) => {
       const tab = event.target.closest("[data-lesson-tab]");
       if (tab) this.setLessonStage(tab.dataset.lessonTab);
@@ -1502,6 +1662,7 @@ class PolyglotApp {
     this.renderCurrentLesson();
     this.updateProgressBar();
     this.updateChallengeHeaderCount();
+    this.updateAdaptiveExamHeader();
   }
 
   renderCurrentLesson() {
@@ -2525,8 +2686,46 @@ class PolyglotApp {
     if (key === "cc_completed_lessons" || key === "cc_study_topics" || key === "polyglot_study_topics_v1" || key.startsWith("cc_passed_tasks_")) return "string-array";
     if (key === "cc_socratic_notes") return "string-map";
     if (key === "cc_diagnostic_drafts") return "diagnostic-map";
-    if (["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_socratic_answers", "cc_diagnostic_results", "cc_learning_notebook", "cc_lesson_retention_v1", "cc_independent_evidence", "cc_external_practice", "cc_portfolio_entries", "cc_challenge_bank_progress_v1"].includes(key) || key.startsWith("cc_capstone_reflection_")) return "record-map";
+    if (["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_socratic_answers", "cc_diagnostic_results", "cc_learning_notebook", "cc_lesson_retention_v1", "cc_independent_evidence", "cc_external_practice", "cc_portfolio_entries", "cc_challenge_bank_progress_v1", "cc_adaptive_exam_v1"].includes(key) || key.startsWith("cc_capstone_reflection_")) return "record-map";
     return null;
+  }
+
+  isValidAdaptiveExamRecord(courseId, value) {
+    const plainObject = (item) => item !== null && typeof item === "object" && !Array.isArray(item) && Object.getPrototypeOf(item) === Object.prototype;
+    const safeText = (item, max = 240) => typeof item === "string" && item.length <= max;
+    const validDate = (item) => typeof item === "string" && Number.isFinite(Date.parse(item));
+    const integer = (item) => Number.isSafeInteger(item) && item >= 0;
+    const fields = new Set(["rating", "tier", "answered", "correct", "bestStreak", "confidentMisses", "topics", "recentMistakes", "pinnedConcepts", "updatedAt"]);
+    if (!this.courses[courseId] || !plainObject(value) || Object.keys(value).some((field) => !fields.has(field))) return false;
+    if (!Number.isSafeInteger(value.rating) || value.rating < 600 || value.rating > 2000 ||
+        !["Beginner", "Intermediate", "Advanced", "Mastery"].includes(value.tier) ||
+        !integer(value.answered) || !integer(value.correct) || value.correct > value.answered ||
+        !integer(value.bestStreak) || value.bestStreak > value.answered ||
+        !integer(value.confidentMisses) || value.confidentMisses > value.answered - value.correct ||
+        !validDate(value.updatedAt) || !plainObject(value.topics) || Object.keys(value.topics).length > 100 ||
+        !Array.isArray(value.recentMistakes) || value.recentMistakes.length > 20 ||
+        (value.pinnedConcepts !== undefined && (!Array.isArray(value.pinnedConcepts) || value.pinnedConcepts.length > 25))) return false;
+    const topicFields = new Set(["seen", "correct", "confidentMisses", "lastMissedAt"]);
+    for (const [topic, stats] of Object.entries(value.topics)) {
+      if (!topic || topic.length > 80 || ["__proto__", "constructor", "prototype"].includes(topic) || !plainObject(stats) ||
+          Object.keys(stats).some((field) => !topicFields.has(field)) || !integer(stats.seen) || !integer(stats.correct) ||
+          stats.correct > stats.seen || !integer(stats.confidentMisses) || stats.confidentMisses > stats.seen - stats.correct ||
+          !(stats.lastMissedAt === null || validDate(stats.lastMissedAt))) return false;
+    }
+    const mistakeFields = new Set(["questionId", "topic", "linkedSkillId", "prompt", "answer", "expected", "confidence", "at"]);
+    const validMistakes = value.recentMistakes.every((mistake) => plainObject(mistake) &&
+      Object.keys(mistake).every((field) => mistakeFields.has(field)) &&
+      safeText(mistake.questionId, 200) && safeText(mistake.topic, 80) &&
+      (mistake.linkedSkillId === null || safeText(mistake.linkedSkillId, 240)) &&
+      safeText(mistake.prompt, 500) && safeText(mistake.answer, 500) && safeText(mistake.expected, 300) &&
+      ["guessing", "somewhat", "confident"].includes(mistake.confidence) && validDate(mistake.at));
+    if (!validMistakes) return false;
+    const pinFields = new Set(["questionId", "topicId", "topic", "concept", "lessonId", "pinnedAt"]);
+    const pins = value.pinnedConcepts || [];
+    return new Set(pins.map((pin) => pin?.questionId)).size === pins.length && pins.every((pin) =>
+      plainObject(pin) && Object.keys(pin).every((field) => pinFields.has(field)) &&
+      safeText(pin.questionId, 200) && safeText(pin.topicId, 80) && safeText(pin.topic, 120) &&
+      safeText(pin.concept, 500) && (pin.lessonId === null || safeText(pin.lessonId, 240)) && validDate(pin.pinnedAt));
   }
 
   inspectProgressRaw(key, raw) {
@@ -2603,6 +2802,8 @@ class PolyglotApp {
           typeof value.codeFingerprint === "string" && value.codeFingerprint.length <= 64 &&
           (value.takeaway === undefined || (typeof value.takeaway === "string" && value.takeaway.length <= 1000)) &&
           Array.isArray(value.submissions) && value.submissions.length <= 10 && value.submissions.every(validSubmission);
+      } else if (key === "cc_adaptive_exam_v1") {
+        valueValid = this.isValidAdaptiveExamRecord(entryKey, value);
       } else valueValid = plainObject(value);
       if (!safeMapKey(entryKey) || !valueValid) {
         invalid = true;
@@ -2649,7 +2850,8 @@ class PolyglotApp {
         cc_lesson_retention_v1: "updatedAt",
         cc_portfolio_entries: "updatedAt",
         cc_independent_evidence: "updatedAt",
-        cc_challenge_bank_progress_v1: "updatedAt"
+        cc_challenge_bank_progress_v1: "updatedAt",
+        cc_adaptive_exam_v1: "updatedAt"
       };
       const field = timestampFields[key] || "updatedAt";
       combined = { ...restored, ...current };
@@ -2676,6 +2878,16 @@ class PolyglotApp {
           const useRestoredTakeaway = restoredHasTakeaway && (!localHasTakeaway || (Number.isFinite(restoredTime) && (!Number.isFinite(localTime) || restoredTime > localTime)));
           const takeaway = useRestoredTakeaway ? restoredValue.takeaway : localValue.takeaway;
           if (combined[entryKey]) combined[entryKey] = { ...combined[entryKey], takeaway };
+        }
+      } else if (key === "cc_adaptive_exam_v1") {
+        for (const [courseId, restoredValue] of Object.entries(restored)) {
+          const localValue = current[courseId];
+          if (!localValue || !restoredValue || typeof localValue !== "object" || typeof restoredValue !== "object") continue;
+          const byQuestion = new Map();
+          [...(restoredValue.pinnedConcepts || []), ...(localValue.pinnedConcepts || [])].forEach((pin) => {
+            if (pin?.questionId) byQuestion.set(pin.questionId, pin);
+          });
+          combined[courseId] = { ...combined[courseId], pinnedConcepts: [...byQuestion.values()].slice(-25) };
         }
       }
     }
@@ -4730,10 +4942,12 @@ class PolyglotApp {
       this.runtimeInventory = data.runtimes;
       this.updateRunnerMethodNote();
       if (this.domModalChallenges?.classList.contains("active")) this.renderChallengeBrowser();
+      if (this.domModalExam?.classList.contains("active") && this.examAnswered && this.examCurrentQuestion) this.updateAdaptiveExamRelatedActions(this.examCurrentQuestion);
     } catch {
       this.runtimeInventory = null;
       this.updateRunnerMethodNote();
       if (this.domModalChallenges?.classList.contains("active")) this.renderChallengeBrowser();
+      if (this.domModalExam?.classList.contains("active") && this.examAnswered && this.examCurrentQuestion) this.updateAdaptiveExamRelatedActions(this.examCurrentQuestion);
     }
   }
 
@@ -5467,28 +5681,81 @@ class PolyglotApp {
   /* ---------------- MODALS: COURSES, SYLLABUS, CHEATSHEET ---------------- */
   openCoursesModal() {
     this.pausePlcSimulatorAutoRun();
-    this.domCourseListGrid.innerHTML = "";
-    Object.values(this.courses).forEach(c => {
-      const flat = this.getFlattenedLessons(c);
-      const card = document.createElement("div");
-      card.className = `lang-card-item ${c.id === this.currentCourseId ? "active" : ""}`;
-      card.innerHTML = `
-        <div class="lang-card-header">
-          <span style="font-size: 24px;">${c.icon}</span>
-          <span>${c.name}</span>
-        </div>
-        <div class="lang-card-desc">${c.tagline}</div>
-        <div style="font-size: 11.5px; color: var(--accent-cyan); font-weight: 700; margin-top: 4px;">
-          ${c.units.length} Stages • ${flat.filter(l => !l.assessmentOnly || l.knowledgeTopic).length} Lessons • Beginner to mastery
-        </div>
-      `;
+    this.renderCourseBrowser();
+    this.domModalCourses.classList.add("active");
+    this.domCourseBrowserSearch?.focus();
+  }
+
+  isCourseRunnerBacked(course) {
+    return Boolean(course && this.adaptiveExam?.trackModes?.runner?.includes(course.id));
+  }
+
+  getCourseBrowserCategory(course) {
+    const categoryByTrack = {
+      typescript: "web", javascript: "web", ruby: "web", bash: "web", powershell: "web", swift: "web", dart: "web", lua: "web", perl: "web", objectivec: "web", gdscript: "web",
+      rust: "systems", go: "systems", cpp: "systems", c: "systems", zig: "systems", assembly: "systems", verilog: "systems", vhdl: "systems", ada: "systems", nim: "systems",
+      java: "backend", php: "backend", csharp: "backend", kotlin: "backend", laravel: "backend", groovy: "backend", vbnet: "backend", crystal: "backend", solidity: "backend",
+      scala: "functional", haskell: "functional", elixir: "functional", fsharp: "functional", clojure: "functional", erlang: "functional", ocaml: "functional",
+      python: "data", r: "data", matlab: "data", julia: "data", fortran: "data", cobol: "data",
+      sql: "query", html: "query", css: "query", plc: "query", graphql: "query", nix: "query"
+    };
+    if (categoryByTrack[course?.id]) return categoryByTrack[course.id];
+    const metadata = `${course?.catalog?.category || ""} ${course?.catalog?.kind || ""}`.toLowerCase();
+    if (/hardware|system|embedded|assembly/.test(metadata)) return "systems";
+    if (/functional|actor|lisp/.test(metadata)) return "functional";
+    if (/scientific|numerical|data|enterprise|financial/.test(metadata)) return "data";
+    if (/query|markup|styling|config|industrial control|iec 61131/.test(metadata)) return "query";
+    if (/backend|jvm|\.net|framework|smart contract/.test(metadata)) return "backend";
+    return "web";
+  }
+
+  renderCourseBrowser() {
+    if (!this.domCourseListGrid) return;
+    const query = String(this.domCourseBrowserSearch?.value || "").trim().toLocaleLowerCase();
+    const category = this.courseBrowserCategory || "all";
+    const courses = Object.values(this.courses).filter((course) => {
+      const runner = this.isCourseRunnerBacked(course);
+      const categoryMatches = category === "all" || (category === "runner" ? runner : this.getCourseBrowserCategory(course) === category);
+      const searchText = `${course.name || ""} ${course.id || ""} ${course.tagline || ""} ${course.catalog?.category || ""}`.toLocaleLowerCase();
+      return categoryMatches && (!query || searchText.includes(query));
+    }).sort((left, right) => String(left.name).localeCompare(String(right.name)));
+    this.domCourseListGrid.replaceChildren();
+    courses.forEach((course) => {
+      const lessons = this.getFlattenedLessons(course).filter((lesson) => !lesson.assessmentOnly || lesson.knowledgeTopic).length;
+      const runner = this.isCourseRunnerBacked(course);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `lang-card-item${course.id === this.currentCourseId ? " active" : ""}`;
+      card.dataset.courseId = course.id;
+      if (course.id === this.currentCourseId) card.setAttribute("aria-current", "true");
+      const header = document.createElement("span");
+      header.className = "lang-card-header";
+      const icon = document.createElement("span");
+      icon.className = "lang-card-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = course.icon || "◈";
+      const name = document.createElement("span");
+      name.textContent = course.name || course.id;
+      header.append(icon, name);
+      const badge = document.createElement("span");
+      badge.className = `lang-card-execution-badge ${runner ? "runner" : "walkthrough"}`;
+      badge.textContent = runner ? "Local runner" : "Walkthrough only";
+      const description = document.createElement("span");
+      description.className = "lang-card-desc";
+      description.textContent = course.tagline || course.catalog?.category || "Language-specific learning track";
+      const count = document.createElement("span");
+      count.className = "lang-card-count";
+      count.textContent = `${course.units?.length || 0} stages · ${lessons} lessons`;
+      card.append(header, badge, description, count);
       card.addEventListener("click", () => {
         this.closeModals();
-        this.loadCourse(c.id, 0);
+        this.loadCourse(course.id, 0);
       });
       this.domCourseListGrid.appendChild(card);
     });
-    this.domModalCourses.classList.add("active");
+    if (this.domCourseBrowserStatus) {
+      this.domCourseBrowserStatus.textContent = `${courses.length} of ${Object.keys(this.courses).length} tracks shown${category === "runner" ? " · local runner" : ""}${query ? ` for “${this.domCourseBrowserSearch.value.trim()}”` : ""}.`;
+    }
   }
 
   openSyllabusModal() {
@@ -6720,11 +6987,1279 @@ class PolyglotApp {
     }
   }
 
+  getAdaptiveExamRecords() {
+    const raw = this.progressStorage.getItem("cc_adaptive_exam_v1");
+    if (raw === null) return Object.create(null);
+    const inspected = this.inspectProgressRaw("cc_adaptive_exam_v1", raw);
+    if (!inspected.valid) {
+      this.progressStorage.markProblem("cc_adaptive_exam_v1", inspected.reason);
+      return inspected.recovered || Object.create(null);
+    }
+    return inspected.value;
+  }
+
+  getAdaptiveExamTier(rating) {
+    const value = Number.isFinite(Number(rating)) ? Number(rating) : 1000;
+    if (value < 850) return "Beginner";
+    if (value < 1100) return "Intermediate";
+    if (value < 1400) return "Advanced";
+    return "Mastery";
+  }
+
+  updateAdaptiveExamHeader() {
+    if (!this.domExamRatingBadge) return;
+    const records = this.getAdaptiveExamRecords();
+    const record = records[this.currentCourseId];
+    const rating = Number.isSafeInteger(record?.rating) ? record.rating : 1000;
+    const tier = this.getAdaptiveExamTier(rating);
+    this.domExamRatingBadge.textContent = `${tier} · ${rating}`;
+    this.domExamRatingBadge.setAttribute("aria-label", `${this.courses[this.currentCourseId]?.name || this.currentCourseId} exam tier ${tier}, rating ${rating}`);
+    this.domBtnOpenExam?.setAttribute("aria-label", `Open Teaching Exam for ${this.courses[this.currentCourseId]?.name || this.currentCourseId}; ${tier} tier, rating ${rating}`);
+  }
+
+  populateAdaptiveExamSetup() {
+    if (!this.domExamTrackSelect) return;
+    this.domExamTrackSelect.replaceChildren();
+    Object.values(this.courses).forEach((course) => {
+      const option = document.createElement("option");
+      option.value = course.id;
+      option.textContent = course.name;
+      this.domExamTrackSelect.appendChild(option);
+    });
+    this.domExamTrackSelect.value = this.currentCourseId;
+    this.domExamMixTrackList?.replaceChildren();
+    Object.values(this.courses).forEach((course) => {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = course.id;
+      checkbox.checked = course.id === this.currentCourseId;
+      checkbox.dataset.examMixCourse = course.id;
+      label.append(checkbox, document.createTextNode(course.name));
+      this.domExamMixTrackList.appendChild(label);
+    });
+    this.updateExamModeControls();
+  }
+
+  updateExamModeControls() {
+    const mode = this.domExamModeSelect?.value || "endless";
+    if (this.domExamGauntletOptions) this.domExamGauntletOptions.hidden = mode !== "gauntlet";
+    if (this.domExamMixTracks) this.domExamMixTracks.hidden = mode !== "polyglot-mix";
+    if (this.domExamSessionNote) {
+      const notes = {
+        endless: "Endless Tutor adapts to your answers. Pause and resume whenever you need a break.",
+        gauntlet: "Boss Round questions appear every fifth question. The timer pauses when you pause and is cleared when this modal closes.",
+        "weak-spots": "Prioritizes topics you have missed, confident misses, and due skills that map to this track's existing spaced-review prompts.",
+        "polyglot-mix": "Supplemental mode: choose multiple tracks. Ratings and saved results remain separate for every track."
+      };
+      this.domExamSessionNote.textContent = notes[mode] || notes.endless;
+    }
+  }
+
+  openAdaptiveExamModal() {
+    if (!this.domModalExam) return;
+    this.closeModals();
+    this.modalReturnFocus = document.activeElement;
+    this.populateAdaptiveExamSetup();
+    this.domExamModalSetOpen(true);
+    this.renderAdaptiveExamTelemetry(this.currentCourseId);
+    this.domExamSessionStatus.textContent = this.adaptiveExam
+      ? `Ready for ${this.courses[this.currentCourseId]?.name || this.currentCourseId}.`
+      : "The adaptive exam engine did not load. Reload the page after checking its script file.";
+    this.domExamStartButton.disabled = !this.adaptiveExam;
+    this.domExamDialog?.focus();
+    this.domExamModeSelect?.focus();
+  }
+
+  domExamModalSetOpen(isOpen) {
+    this.domModalExam?.classList.toggle("active", Boolean(isOpen));
+    this.domModalExam?.setAttribute("aria-hidden", String(!isOpen));
+  }
+
+  startAdaptiveExam(options = {}) {
+    if (!this.adaptiveExam) return;
+    this.clearAdaptiveExamTimer();
+    if (this.examSession) this.adaptiveExam.endSession(this.examSession);
+    if (this.domExamTrackSelect) this.domExamTrackSelect.disabled = false;
+    if (this.domExamModeSelect) this.domExamModeSelect.disabled = false;
+    this.domExamMixTrackList?.querySelectorAll("input").forEach((item) => { item.disabled = false; });
+    const replayCandidates = Array.isArray(options.replayTopics) ? options.replayTopics.filter((item) => this.courses[item.courseId] && typeof item.topic === "string") : null;
+    const replayTopics = replayCandidates?.length ? replayCandidates : null;
+    const replayCourseIds = replayTopics ? [...new Set(replayTopics.map((item) => item.courseId))] : [];
+    const selectedTrack = replayCourseIds[0] || this.domExamTrackSelect.value || this.currentCourseId;
+    const mode = replayTopics ? (replayCourseIds.length > 1 ? "polyglot-mix" : "endless") : (this.domExamModeSelect.value || "endless");
+    if (replayTopics) {
+      this.domExamTrackSelect.value = selectedTrack;
+      this.domExamModeSelect.value = mode;
+      this.domExamMixTrackList?.querySelectorAll("[data-exam-mix-course]").forEach((item) => { item.checked = replayCourseIds.includes(item.value); });
+      this.updateExamModeControls();
+    }
+    const mixCourseIds = replayTopics
+      ? replayCourseIds
+      : mode === "polyglot-mix"
+        ? [...this.domExamMixTrackList.querySelectorAll("[data-exam-mix-course]:checked")].map((item) => item.value)
+        : [selectedTrack];
+    if (!mixCourseIds.length) {
+      this.domExamSessionStatus.textContent = "Select at least one track for the supplemental mix.";
+      return;
+    }
+    const records = this.getAdaptiveExamRecords();
+    const ratingsByCourse = Object.create(null);
+    mixCourseIds.forEach((courseId) => { ratingsByCourse[courseId] = { rating: records[courseId]?.rating || 1000 }; });
+    try {
+      this.examSession = this.adaptiveExam.createSession({
+        courseId: selectedTrack,
+        mode,
+        mixCourseIds,
+        learnerState: { ratingsByCourse },
+        seed: `browser:${Date.now()}:${selectedTrack}:${mode}`
+      });
+    } catch (error) {
+      this.domExamSessionStatus.textContent = `Could not start this session: ${error.message || "invalid setup"}`;
+      return;
+    }
+    this.examCurrentQuestion = null;
+    this.examVariantSourceQuestion = null;
+    this.examAnswer = null;
+    this.examOrder = [];
+    this.examConfidence = null;
+    this.examAnswered = false;
+    this.examPaused = false;
+    this.examEnded = false;
+    this.examStrikes = 0;
+    this.examStreakByTrack = Object.create(null);
+    this.examSessionStats = { answered: 0, correct: 0, confidence: Object.create(null) };
+    this.examReplayActive = Boolean(replayTopics?.length);
+    if (!this.examReplayActive && this.domExamReplayNote) this.domExamReplayNote.hidden = true;
+    if (replayTopics?.length) {
+      this.examSession.reviewQueue.push(...replayTopics.map((item) => ({
+        dueAt: 1,
+        courseId: item.courseId,
+        topic: item.topic,
+        questionId: `session-replay:${item.courseId}:${item.topic}`
+      })));
+      if (this.domExamReplayNote) {
+        this.domExamReplayNote.hidden = false;
+        this.domExamReplayNote.textContent = `Targeted replay queued fresh variants for ${replayTopics.length} missed topic${replayTopics.length === 1 ? "" : "s"}.`;
+      }
+    }
+    if (mode === "weak-spots") this.seedAdaptiveExamWeakSpots(selectedTrack, records[selectedTrack]);
+    this.domExamStartButton.hidden = true;
+    this.domExamPauseButton.hidden = false;
+    this.domExamPauseButton.textContent = "Pause";
+    this.domExamPauseButton.setAttribute("aria-pressed", "false");
+    this.domExamTrackSelect.disabled = true;
+    this.domExamModeSelect.disabled = true;
+    this.domExamMixTrackList.querySelectorAll("input").forEach((item) => { item.disabled = true; });
+    this.domExamTimerRow.hidden = mode !== "gauntlet";
+    if (mode === "gauntlet") {
+      this.examTimerRemainingMs = Number(this.domExamTimerMinutes.value || 10) * 60 * 1000;
+      this.startAdaptiveExamTimer();
+    }
+    this.updateExamStrikeDisplay();
+    this.nextAdaptiveExamQuestion();
+  }
+
+  seedAdaptiveExamWeakSpots(courseId, record) {
+    if (!this.examSession || !record) return;
+    const topicStats = Object.create(null);
+    Object.entries(record.topics || {}).forEach(([topic, stat]) => {
+      topicStats[topic] = {
+        seen: stat.seen + stat.confidentMisses,
+        correct: stat.correct,
+        misses: Math.max(0, stat.seen - stat.correct) + stat.confidentMisses
+      };
+    });
+    this.examSession.topicStats[courseId] = topicStats;
+
+    const reviews = this.getSpacedReviews();
+    const groups = this.getReviewSkillGroups(courseId);
+    const used = new Set();
+    groups.forEach((group) => {
+      const review = reviews[group.skillId];
+      if (!review || !Number.isFinite(Date.parse(review.dueAt)) || Date.parse(review.dueAt) > Date.now()) return;
+      const linkedMistake = (record.recentMistakes || []).find((mistake) => mistake.linkedSkillId === group.skillId && record.topics?.[mistake.topic]);
+      const topic = linkedMistake?.topic || (record.topics?.[group.skillId] ? group.skillId : null);
+      if (!topic || used.has(topic)) return;
+      used.add(topic);
+      this.examSession.reviewQueue.push({ dueAt: 1, courseId, topic, questionId: review.lastQuestionId || `due:${group.skillId}` });
+    });
+  }
+
+  nextAdaptiveExamQuestion() {
+    if (!this.examSession || this.examEnded || this.examPaused) return;
+    try {
+      this.examCurrentQuestion = this.adaptiveExam.nextQuestion(this.examSession);
+      this.examVariantSourceQuestion = null;
+      this.examAnswer = null;
+      this.examOrder = (this.examCurrentQuestion.orderItems || []).map((item) => item.id);
+      this.examConfidence = null;
+      this.examAnswered = false;
+      this.examHintsUsed = 0;
+      if (this.domExamHintOutput) { this.domExamHintOutput.textContent = ""; this.domExamHintOutput.hidden = true; }
+      if (this.domExamHintButton) {
+        const hints = Array.isArray(this.examCurrentQuestion.hints) ? this.examCurrentQuestion.hints : [];
+        this.domExamHintButton.hidden = hints.length === 0;
+        this.domExamHintButton.disabled = false;
+        this.domExamHintButton.textContent = "Need a hint? (1/2)";
+      }
+      this.domExamFeedback.hidden = true;
+      this.domExamNextButton.hidden = true;
+      this.domExamSimilarButton.hidden = true;
+      this.domExamRelatedLesson.hidden = true;
+      this.domExamRelatedChallenge.hidden = true;
+      this.domExamRunSnippet.hidden = true;
+      this.domExamPinMicroLesson.hidden = true;
+      this.domExamConfidence.hidden = false;
+      this.domExamConfidence.querySelectorAll("[data-exam-confidence]").forEach((button) => button.setAttribute("aria-pressed", "false"));
+      this.domExamRunnerResult.hidden = true;
+      this.renderAdaptiveExamQuestion(this.examCurrentQuestion);
+      this.updateAdaptiveExamPinButtons();
+      const question = this.examCurrentQuestion;
+      const boss = question.isBoss ? " · Boss Round" : "";
+      this.domExamQuestionMeta.textContent = `${question.trackName || question.courseId} · ${question.difficulty || "Adaptive"}${boss}`;
+      this.domExamSessionStatus.textContent = `Question ${question.sequence || this.examSession.questionsIssued} · ${question.topic || "Review"}${boss}`;
+      this.updateAdaptiveExamSubmitState();
+      this.renderAdaptiveExamTelemetry(question.courseId);
+      const firstControl = this.domExamQuestionStage.querySelector("input:not(:disabled), button:not(:disabled), textarea:not(:disabled)");
+      if (firstControl) firstControl.focus();
+      else {
+        const prompt = this.domExamQuestionStage.querySelector(".exam-question-prompt");
+        if (prompt) { prompt.tabIndex = -1; prompt.focus(); }
+      }
+    } catch (error) {
+      this.domExamSessionStatus.textContent = `Could not generate the next question: ${error.message || "engine error"}`;
+    }
+  }
+
+  renderAdaptiveExamQuestion(question) {
+    if (!this.domExamQuestionStage || !question) return;
+    const node = (tag, value, className = "") => {
+      const element = document.createElement(tag);
+      if (value !== undefined && value !== null) element.textContent = String(value);
+      if (className) element.className = className;
+      return element;
+    };
+    this.domExamQuestionStage.replaceChildren();
+    this.domExamQuestionStage.dataset.examFormat = question.format;
+    this.domExamQuestionStage.appendChild(node("p", question.prompt || "", "exam-question-prompt"));
+    const contextValue = question.input !== undefined ? question.input : question.scenarioBrief;
+    if (contextValue !== undefined && contextValue !== null && question.format !== "incident-decision") {
+      this.domExamQuestionStage.appendChild(node("p", `Input / context: ${this.adaptiveExamDisplay(contextValue)}`, "exam-question-context"));
+    }
+    if (question.code) {
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.textContent = String(question.code);
+      pre.appendChild(code);
+      this.domExamQuestionStage.appendChild(pre);
+    }
+
+    if (question.format === "mcq") {
+      const group = node("fieldset", null, "exam-choice-list");
+      const legend = node("legend", "Choose one answer");
+      group.appendChild(legend);
+      (question.choices || []).forEach((choice, index) => {
+        const label = node("label", null, "exam-choice-card");
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = "adaptive-exam-choice";
+        input.value = choice.id || String.fromCharCode(65 + index);
+        label.append(input, node("span", `${choice.label ? `${choice.label}. ` : `${index + 1}. `}${choice.text || ""}`));
+        group.appendChild(label);
+      });
+      this.domExamQuestionStage.appendChild(group);
+    } else if (question.format === "trace-input" || question.format === "coding-bridge") {
+      const label = node("label", question.format === "coding-bridge" ? "Predicted sample output" : "Your answer");
+      const input = document.createElement("input");
+      input.type = "text";
+      input.autocomplete = "off";
+      input.className = "exam-answer-input";
+      input.setAttribute("aria-label", question.format === "coding-bridge" ? "Predicted sample output" : "Your answer");
+      input.placeholder = "Type your answer, then press Enter";
+      label.appendChild(input);
+      this.domExamQuestionStage.appendChild(label);
+    } else if (question.format === "bug-line") {
+      const group = node("fieldset", null, "exam-line-choice-list");
+      group.appendChild(node("legend", "Select the first faulty line"));
+      const lines = String(question.code || "").split("\n");
+      (question.lineChoices || lines.map((_, index) => index + 1)).forEach((lineNumber, index) => {
+        const line = lines.find((item) => Number(item.match(/^\s*(\d+)\s*\|/)?.[1]) === Number(lineNumber)) || lines[index] || "";
+        const label = node("label", null, "exam-line-choice");
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = "adaptive-exam-line";
+        input.value = String(lineNumber);
+        const code = node("code", line.replace(/^\s*\d+\s*\|\s?/, ""));
+        label.append(input, node("strong", `Line ${lineNumber}`), code);
+        group.appendChild(label);
+      });
+      this.domExamQuestionStage.appendChild(group);
+    } else if (question.format === "order-steps") {
+      this.domExamQuestionStage.appendChild(node("p", "Use the Move Up and Move Down buttons to arrange the steps.", "exam-question-context"));
+      const list = node("ol", null, "exam-order-list");
+      list.id = "exam-order-items";
+      this.domExamQuestionStage.appendChild(list);
+      this.renderAdaptiveExamOrderList();
+    } else if (question.format === "incident-decision") {
+      this.domExamQuestionStage.appendChild(node("p", question.scenarioBrief || question.prompt || "", "exam-incident-brief"));
+      if (Array.isArray(question.constraints) && question.constraints.length) {
+        const list = node("ul", null, "exam-incident-constraints");
+        question.constraints.forEach((item) => list.appendChild(node("li", item)));
+        this.domExamQuestionStage.appendChild(list);
+      }
+      const choices = node("fieldset", null, "exam-choice-list");
+      choices.appendChild(node("legend", "Choose a decision"));
+      (question.decisionOptions || []).forEach((option) => {
+        const label = node("label", null, "exam-incident-choice");
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = "adaptive-exam-decision";
+        input.value = option.id;
+        label.append(input, node("span", option.text));
+        choices.appendChild(label);
+      });
+      this.domExamQuestionStage.appendChild(choices);
+      if (Array.isArray(question.rubric) && question.rubric.length) {
+        const rubric = node("fieldset", null, "exam-incident-rubric");
+        rubric.appendChild(node("legend", "Select the safety and recovery factors your decision includes"));
+        question.rubric.forEach((item) => {
+          const label = node("label", null, "exam-incident-choice");
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.value = item.id;
+          input.dataset.examFactor = "true";
+          label.append(input, node("span", item.text));
+          rubric.appendChild(label);
+        });
+        this.domExamQuestionStage.appendChild(rubric);
+      }
+    } else {
+      this.domExamQuestionStage.appendChild(node("p", "This question format is not supported by the exam view.", "exam-empty-state"));
+    }
+    this.setAdaptiveExamQuestionDisabled(this.examPaused || this.examAnswered);
+  }
+
+  renderAdaptiveExamOrderList() {
+    const list = this.domExamQuestionStage?.querySelector("#exam-order-items");
+    const question = this.examCurrentQuestion;
+    if (!list || !question) return;
+    const byId = new Map((question.orderItems || []).map((item) => [item.id, item]));
+    list.replaceChildren();
+    this.examOrder.forEach((id, index) => {
+      const item = document.createElement("li");
+      item.className = "exam-order-item";
+      item.appendChild(document.createElement("span"));
+      item.firstChild.textContent = byId.get(id)?.text || String(id);
+      const up = document.createElement("button");
+      up.type = "button";
+      up.dataset.examOrderMove = "up";
+      up.dataset.examOrderIndex = String(index);
+      up.textContent = "Move Up";
+      up.setAttribute("aria-label", `Move step ${index + 1} up`);
+      up.disabled = index === 0 || this.examAnswered || this.examPaused;
+      const down = document.createElement("button");
+      down.type = "button";
+      down.dataset.examOrderMove = "down";
+      down.dataset.examOrderIndex = String(index);
+      down.textContent = "Move Down";
+      down.setAttribute("aria-label", `Move step ${index + 1} down`);
+      down.disabled = index === this.examOrder.length - 1 || this.examAnswered || this.examPaused;
+      item.append(up, down);
+      list.appendChild(item);
+    });
+  }
+
+  adaptiveExamDisplay(value) {
+    if (typeof value === "string") return value;
+    try { return JSON.stringify(value); } catch { return String(value); }
+  }
+
+  setAdaptiveExamQuestionDisabled(disabled) {
+    this.domExamQuestionStage?.querySelectorAll("input, textarea, button").forEach((control) => { control.disabled = Boolean(disabled); });
+    this.domExamConfidence?.querySelectorAll("button").forEach((control) => { control.disabled = Boolean(disabled || this.examAnswered); });
+    if (this.domExamHintButton && !this.domExamHintButton.hidden) {
+      const hintCount = Array.isArray(this.examCurrentQuestion?.hints) ? Math.min(2, this.examCurrentQuestion.hints.length) : 0;
+      this.domExamHintButton.disabled = Boolean(disabled || this.examHintsUsed >= hintCount);
+    }
+    this.updateAdaptiveExamSubmitState();
+  }
+
+  handleAdaptiveExamAnswerChange(event) {
+    if (!this.examCurrentQuestion || this.examAnswered) return;
+    const target = event.target;
+    if (this.examCurrentQuestion.format === "trace-input" || this.examCurrentQuestion.format === "coding-bridge") {
+      if (target.matches(".exam-answer-input")) this.examAnswer = target.value;
+    } else if (this.examCurrentQuestion.format === "mcq" && target.name === "adaptive-exam-choice") {
+      this.examAnswer = target.value;
+    } else if (this.examCurrentQuestion.format === "bug-line" && target.name === "adaptive-exam-line") {
+      this.examAnswer = Number(target.value);
+    } else if (this.examCurrentQuestion.format === "incident-decision" && target.name === "adaptive-exam-decision") {
+      this.examAnswer = target.value;
+    }
+    this.updateAdaptiveExamSubmitState();
+  }
+
+  handleAdaptiveExamQuestionClick(event) {
+    const button = event.target.closest("[data-exam-order-move]");
+    if (!button || this.examAnswered || this.examPaused) return;
+    const index = Number(button.dataset.examOrderIndex);
+    const nextIndex = index + (button.dataset.examOrderMove === "up" ? -1 : 1);
+    if (!Number.isInteger(index) || nextIndex < 0 || nextIndex >= this.examOrder.length) return;
+    [this.examOrder[index], this.examOrder[nextIndex]] = [this.examOrder[nextIndex], this.examOrder[index]];
+    this.renderAdaptiveExamOrderList();
+    this.domExamQuestionStage.querySelector(`[data-exam-order-index="${nextIndex}"][data-exam-order-move="${button.dataset.examOrderMove === "up" ? "up" : "down"}"]`)?.focus();
+    this.updateAdaptiveExamSubmitState();
+  }
+
+  collectAdaptiveExamAnswer() {
+    const question = this.examCurrentQuestion;
+    if (!question) return null;
+    if (question.format === "order-steps") return this.examOrder.slice();
+    if (question.format === "incident-decision") {
+      const decision = this.domExamQuestionStage.querySelector('[name="adaptive-exam-decision"]:checked')?.value || "";
+      const factors = [...this.domExamQuestionStage.querySelectorAll('[data-exam-factor]:checked')].map((input) => input.value);
+      return { decision, factors };
+    }
+    return this.examAnswer;
+  }
+
+  adaptiveExamAnswerReady() {
+    const question = this.examCurrentQuestion;
+    if (!question) return false;
+    if (question.format === "trace-input" || question.format === "coding-bridge") return typeof this.examAnswer === "string" && this.examAnswer.trim().length > 0;
+    if (question.format === "bug-line") return Number.isSafeInteger(this.examAnswer) && this.examAnswer > 0;
+    if (question.format === "order-steps") return this.examOrder.length === question.orderItems?.length && this.examOrder.length > 0;
+    if (question.format === "incident-decision") return Boolean(this.domExamQuestionStage.querySelector('[name="adaptive-exam-decision"]:checked'));
+    if (question.format === "mcq") return typeof this.examAnswer === "string" && this.examAnswer.length > 0;
+    return false;
+  }
+
+  updateAdaptiveExamSubmitState() {
+    if (!this.domExamSubmitButton) return;
+    this.domExamSubmitButton.disabled = !this.examCurrentQuestion || this.examAnswered || this.examPaused || this.examEnded ||
+      !this.adaptiveExamAnswerReady() || !this.examConfidence;
+  }
+
+  handleAdaptiveExamKeydown(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.closeModals();
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusable = [...(this.domExamDialog?.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])") || [])]
+        .filter((item) => !item.hidden && item.getClientRects().length > 0);
+      if (focusable.length) {
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !this.domExamDialog.contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !this.domExamDialog.contains(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
+    const target = event.target;
+    const typing = target.matches("input, textarea, select, [contenteditable='true']");
+    if (event.key === "Enter" && this.examAnswered && !typing && !this.domExamNextButton.hidden && !this.domExamNextButton.disabled) {
+      event.preventDefault();
+      this.nextAdaptiveExamQuestion();
+      return;
+    }
+    if (typing || event.altKey) return;
+    if (!event.ctrlKey && !event.metaKey && this.examCurrentQuestion?.format === "mcq" && ["1", "2", "3", "4"].includes(event.key)) {
+      const index = Number(event.key) - 1;
+      const radio = this.domExamQuestionStage.querySelectorAll('[name="adaptive-exam-choice"]')[index];
+      if (radio && !radio.disabled && !this.examAnswered) {
+        event.preventDefault();
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      return;
+    }
+  }
+
+  handleGlobalKeyboardShortcuts(event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k") return;
+    const selection = window.getSelection?.().toString();
+    const target = event.target;
+    const inputSelection = typeof target.selectionStart === "number" && typeof target.selectionEnd === "number" && target.selectionStart !== target.selectionEnd;
+    if (selection || inputSelection) return;
+    event.preventDefault();
+    this.openQuickJumpModal({ overlay: this.domModalExam?.classList.contains("active") || this.anyLearningModalOpen() });
+  }
+
+  anyLearningModalOpen() {
+    return [...document.querySelectorAll(".cc-modal.active")].some((modal) => modal !== this.domModalQuickJump);
+  }
+
+  submitAdaptiveExamAnswer() {
+    const question = this.examCurrentQuestion;
+    if (!question || this.examAnswered || this.examPaused || this.examEnded || !this.adaptiveExamAnswerReady() || !this.examConfidence) return;
+    const answer = this.collectAdaptiveExamAnswer();
+    const confidenceScore = { guessing: 0.3, somewhat: 0.65, confident: 0.9 }[this.examConfidence];
+    let result;
+    try { result = this.adaptiveExam.evaluateAnswer(question, answer, confidenceScore, { hintsUsed: this.examHintsUsed }); }
+    catch (error) {
+      this.domExamSessionStatus.textContent = `The answer could not be checked: ${error.message || "engine error"}`;
+      return;
+    }
+    this.examAnswered = true;
+    this.examSessionStats.answered += 1;
+    if (result.correct) this.examSessionStats.correct += 1;
+    const confidenceStats = this.examSessionStats.confidence[this.examConfidence] || { correct: 0, wrong: 0 };
+    confidenceStats[result.correct ? "correct" : "wrong"] += 1;
+    this.examSessionStats.confidence[this.examConfidence] = confidenceStats;
+    const records = this.getAdaptiveExamRecords();
+    const previousRecord = records[question.courseId];
+    const oldRating = previousRecord?.rating || question.ratingAtIssue || 1000;
+    const record = this.recordAdaptiveExamOutcome(question, answer, result, this.examConfidence);
+    if (!result.correct) {
+      this.examStrikes += this.examSession?.mode === "gauntlet" ? 1 : 0;
+      this.queueAdaptiveExamReview(question);
+    } else {
+      this.examStreakByTrack[question.courseId] = (this.examStreakByTrack[question.courseId] || 0) + 1;
+    }
+    if (!result.correct) this.examStreakByTrack[question.courseId] = 0;
+    this.renderAdaptiveExamFeedback(question, answer, result, oldRating, record);
+    this.setAdaptiveExamQuestionDisabled(true);
+    this.domExamConfidence.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+    this.domExamNextButton.hidden = false;
+    this.domExamSimilarButton.hidden = false;
+    this.domExamNextButton.disabled = false;
+    this.domExamSimilarButton.disabled = false;
+    this.domExamFeedback.hidden = false;
+    this.domExamHintButton.hidden = true;
+    this.domExamPinMicroLesson.hidden = false;
+    this.updateAdaptiveExamPinButtons();
+    this.domExamVerdict.focus();
+    this.updateExamStrikeDisplay();
+    this.renderAdaptiveExamTelemetry(question.courseId);
+    this.updateAdaptiveExamHeader();
+    this.updateAdaptiveExamRelatedActions(question);
+    if (this.examSession?.mode === "gauntlet" && this.domExamStrikeMode.value === "three-strikes" && this.examStrikes >= 3) {
+      this.finishAdaptiveExamSession("Gauntlet ended after three misses. Your study results are saved.");
+    }
+  }
+
+  recordAdaptiveExamOutcome(question, answer, result, confidence) {
+    const records = this.getAdaptiveExamRecords();
+    const now = new Date().toISOString();
+    const courseId = question.courseId;
+    const prior = records[courseId] || {
+      rating: question.ratingAtIssue || 1000,
+      tier: this.getAdaptiveExamTier(question.ratingAtIssue || 1000),
+      answered: 0,
+      correct: 0,
+      bestStreak: 0,
+      confidentMisses: 0,
+      topics: Object.create(null),
+      recentMistakes: [],
+      pinnedConcepts: [],
+      updatedAt: now
+    };
+    const topicId = String(question.topicId || "general").slice(0, 80);
+    const previousTopic = prior.topics[topicId] || { seen: 0, correct: 0, confidentMisses: 0, lastMissedAt: null };
+    const trackStreak = result.correct ? (this.examStreakByTrack[courseId] || 0) + 1 : 0;
+    const topic = {
+      seen: previousTopic.seen + 1,
+      correct: previousTopic.correct + (result.correct ? 1 : 0),
+      confidentMisses: previousTopic.confidentMisses + (!result.correct && confidence === "confident" ? 1 : 0),
+      lastMissedAt: result.correct ? previousTopic.lastMissedAt : now
+    };
+    const topics = { ...prior.topics, [topicId]: topic };
+    const recentMistakes = Array.isArray(prior.recentMistakes) ? prior.recentMistakes.slice() : [];
+    if (!result.correct) {
+      recentMistakes.unshift({
+        questionId: String(question.id || "").slice(0, 200),
+        topic: topicId,
+        linkedSkillId: typeof question.linkedSkillId === "string" ? question.linkedSkillId.slice(0, 240) : null,
+        prompt: String(question.prompt || "").slice(0, 500),
+        answer: this.adaptiveExamDisplay(answer).slice(0, 500),
+        expected: String(result.expectedDisplay || "").slice(0, 300),
+        confidence,
+        at: now
+      });
+    }
+    const saved = {
+      rating: result.nextRating,
+      tier: this.getAdaptiveExamTier(result.nextRating),
+      answered: prior.answered + 1,
+      correct: prior.correct + (result.correct ? 1 : 0),
+      bestStreak: Math.max(prior.bestStreak, trackStreak),
+      confidentMisses: prior.confidentMisses + (!result.correct && confidence === "confident" ? 1 : 0),
+      topics,
+      recentMistakes: recentMistakes.slice(0, 20),
+      pinnedConcepts: Array.isArray(prior.pinnedConcepts) ? prior.pinnedConcepts.slice(-25) : [],
+      updatedAt: now
+    };
+    records[courseId] = saved;
+    const serialized = JSON.stringify(records);
+    if (!this.progressStorage.setItem("cc_adaptive_exam_v1", serialized)) {
+      this.progressStorage.setStatus("Exam result could not be saved in browser storage.", true);
+    }
+    return saved;
+  }
+
+  queueAdaptiveExamReview(question) {
+    const skillId = question?.linkedSkillId;
+    if (typeof skillId !== "string" || !skillId || !this.courses[question.courseId]) return;
+    const groups = this.getReviewSkillGroups(question.courseId);
+    const group = groups.find((item) => item.skillId === skillId || item.questions.some((candidate) => candidate.id === skillId));
+    if (!group?.questions?.length) return;
+    const representative = group.questions[0];
+    this.recordSpacedReview({ ...representative, id: question.id, skillId: group.skillId }, false, false);
+  }
+
+  getAdaptiveExamPinRecords(courseId) {
+    const records = this.getAdaptiveExamRecords();
+    return Array.isArray(records[courseId]?.pinnedConcepts) ? records[courseId].pinnedConcepts : [];
+  }
+
+  updateAdaptiveExamPinButtons() {
+    const question = this.examCurrentQuestion;
+    if (!question) {
+      if (this.domExamPinQuestion) this.domExamPinQuestion.hidden = true;
+      if (this.domExamPinMicroLesson) this.domExamPinMicroLesson.hidden = true;
+      return;
+    }
+    const pinned = this.getAdaptiveExamPinRecords(question.courseId).some((pin) => pin.questionId === question.id);
+    if (this.domExamPinQuestion) {
+      this.domExamPinQuestion.hidden = false;
+      this.domExamPinQuestion.setAttribute("aria-pressed", String(pinned));
+      this.domExamPinQuestion.textContent = pinned ? "Pinned for review" : "Pin for review";
+    }
+    if (this.domExamPinMicroLesson) {
+      this.domExamPinMicroLesson.hidden = !this.examAnswered;
+      this.domExamPinMicroLesson.setAttribute("aria-pressed", String(pinned));
+      this.domExamPinMicroLesson.textContent = pinned ? "Pinned micro-lesson" : "Pin this micro-lesson";
+    }
+  }
+
+  toggleAdaptiveExamPin() {
+    const question = this.examCurrentQuestion;
+    if (!question || !this.courses[question.courseId]) return;
+    const records = this.getAdaptiveExamRecords();
+    const now = new Date().toISOString();
+    const record = records[question.courseId] || {
+      rating: question.ratingAtIssue || 1000,
+      tier: this.getAdaptiveExamTier(question.ratingAtIssue || 1000),
+      answered: 0,
+      correct: 0,
+      bestStreak: 0,
+      confidentMisses: 0,
+      topics: Object.create(null),
+      recentMistakes: [],
+      pinnedConcepts: [],
+      updatedAt: now
+    };
+    const pins = Array.isArray(record.pinnedConcepts) ? record.pinnedConcepts.slice() : [];
+    const existingIndex = pins.findIndex((pin) => pin.questionId === question.id);
+    const pinned = existingIndex >= 0;
+    if (pinned) pins.splice(existingIndex, 1);
+    else {
+      const label = String(question.topic || question.topicId || "Exam concept");
+      pins.push({
+        questionId: String(question.id || "").slice(0, 200),
+        topicId: String(question.topicId || "general").slice(0, 80),
+        topic: label.slice(0, 120),
+        concept: String(question.prompt || question.title || label).slice(0, 500),
+        lessonId: typeof question.relatedLessonId === "string" ? question.relatedLessonId.slice(0, 240) : null,
+        pinnedAt: now
+      });
+      if (pins.length > 25) pins.splice(0, pins.length - 25);
+    }
+    records[question.courseId] = { ...record, pinnedConcepts: pins, updatedAt: now };
+    if (!this.progressStorage.setItem("cc_adaptive_exam_v1", JSON.stringify(records))) {
+      this.progressStorage.setStatus("Review pin could not be saved in browser storage.", true);
+      return;
+    }
+    this.updateAdaptiveExamPinButtons();
+    this.renderAdaptiveExamTelemetry(question.courseId);
+    this.domExamSessionStatus.textContent = pinned ? "Removed from pinned review concepts." : "Pinned this question for review.";
+  }
+
+  revealAdaptiveExamHint() {
+    const hints = Array.isArray(this.examCurrentQuestion?.hints) ? this.examCurrentQuestion.hints : [];
+    if (this.examAnswered || this.examPaused || this.examEnded || this.examHintsUsed >= Math.min(2, hints.length)) return;
+    this.examHintsUsed += 1;
+    this.domExamHintOutput.textContent = `Hint ${this.examHintsUsed}: ${String(hints[this.examHintsUsed - 1])}`;
+    this.domExamHintOutput.hidden = false;
+    if (this.examHintsUsed >= Math.min(2, hints.length)) {
+      this.domExamHintButton.disabled = true;
+      this.domExamHintButton.textContent = "Hints revealed";
+    } else this.domExamHintButton.textContent = "Need another hint? (2/2)";
+  }
+
+  renderAdaptiveExamTrace() {
+    if (!this.domExamWorkedTrace) return;
+    const steps = Array.isArray(this.examTraceSteps) ? this.examTraceSteps : [];
+    this.domExamWorkedTrace.replaceChildren();
+    const shown = this.examTraceShowAll ? steps : steps.slice(this.examTraceStepIndex, this.examTraceStepIndex + 1);
+    shown.forEach((step, index) => {
+      const item = document.createElement("li");
+      item.value = this.examTraceShowAll ? index + 1 : this.examTraceStepIndex + 1;
+      item.textContent = typeof step === "string" ? step : this.adaptiveExamDisplay(step);
+      this.domExamWorkedTrace.appendChild(item);
+    });
+    if (this.domExamTracePosition) this.domExamTracePosition.textContent = !steps.length ? "No trace steps for this question." : this.examTraceShowAll ? `All ${steps.length} steps` : `Step ${this.examTraceStepIndex + 1} of ${steps.length}`;
+    if (this.domExamTracePrev) this.domExamTracePrev.disabled = this.examTraceShowAll || this.examTraceStepIndex <= 0 || !steps.length;
+    if (this.domExamTraceNext) this.domExamTraceNext.disabled = this.examTraceShowAll || this.examTraceStepIndex >= steps.length - 1 || !steps.length;
+    if (this.domExamTraceAll) this.domExamTraceAll.disabled = this.examTraceShowAll || !steps.length;
+  }
+
+  stepAdaptiveExamTrace(delta) {
+    if (this.examTraceShowAll || !this.examTraceSteps.length) return;
+    this.examTraceStepIndex = Math.max(0, Math.min(this.examTraceSteps.length - 1, this.examTraceStepIndex + delta));
+    this.renderAdaptiveExamTrace();
+  }
+
+  showAllAdaptiveExamTrace() {
+    if (!this.examTraceSteps.length) return;
+    this.examTraceShowAll = true;
+    this.renderAdaptiveExamTrace();
+  }
+
+  getAdaptiveExamSessionMisses() {
+    const misses = [];
+    Object.entries(this.examSession?.topicStats || {}).forEach(([courseId, topics]) => {
+      Object.entries(topics || {}).forEach(([topic, stats]) => {
+        if (Number(stats?.misses) > 0 && this.courses[courseId]) misses.push({ courseId, topic });
+      });
+    });
+    return misses;
+  }
+
+  replayAdaptiveExamMisses() {
+    const topics = this.getAdaptiveExamSessionMisses();
+    if (!topics.length) {
+      this.domExamSessionStatus.textContent = "There are no missed concepts in this session to replay yet.";
+      return;
+    }
+    this.startAdaptiveExam({ replayTopics: topics });
+  }
+
+  renderAdaptiveExamFeedback(question, answer, result, oldRating, record) {
+    const micro = result.microLesson || {};
+    this.domExamVerdict.textContent = result.correct ? "Correct — your reasoning matches the expected behavior." : "Not quite — use this trace to locate the mismatch.";
+    this.domExamVerdict.classList.toggle("is-miss", !result.correct);
+    this.domExamVerdict.tabIndex = -1;
+    const confidenceLabel = { guessing: "Guessing", somewhat: "Somewhat sure", confident: "Confident" }[this.examConfidence];
+    this.domExamConfidenceNote.textContent = !result.correct && this.examConfidence === "confident"
+      ? `Overconfident miss: you felt confident, but this answer exposed a useful misconception. We have marked ${question.topic || "this topic"} as a priority for practice.`
+      : `${confidenceLabel} before checking. ${result.correct ? "Compare that confidence with the evidence in the trace." : "Use the explanation to recalibrate before the next question."}`;
+    const responseText = this.adaptiveExamDisplay(answer);
+    this.domExamChosenExplanation.textContent = `${result.correct ? "Why your answer works" : "Why this answer missed"}: ${result.chosenFeedback || question.explanation || "Review the trace."}${!result.correct ? ` Expected answer: ${result.expectedDisplay || this.adaptiveExamDisplay(question.correctAnswer)}.` : ""} Your response: ${responseText}`;
+    const oldTier = this.getAdaptiveExamTier(oldRating);
+    const newTier = this.getAdaptiveExamTier(record.rating);
+    const delta = record.rating - oldRating;
+    const hintImpact = result.hintsUsed
+      ? result.correct ? ` · ${result.hintsUsed} hint${result.hintsUsed === 1 ? "" : "s"} used; correct-answer gain reduced slightly` : ` · ${result.hintsUsed} hint${result.hintsUsed === 1 ? "" : "s"} used; miss adjustment unchanged`
+      : "";
+    this.domExamRatingChange.textContent = `${delta >= 0 ? "+" : ""}${delta} rating · ${oldTier} → ${newTier} · current ${record.rating}${hintImpact}`;
+    this.domExamMentalModel.textContent = micro.mentalModel || question.mentalModel || "Trace the state changes one step at a time.";
+    this.examTraceSteps = Array.isArray(micro.workedTrace) ? micro.workedTrace.slice() : Array.isArray(question.workedTrace) ? question.workedTrace.slice() : [];
+    this.examTraceStepIndex = 0;
+    this.examTraceShowAll = false;
+    this.renderAdaptiveExamTrace();
+    this.domExamEdgeRule.textContent = micro.edgeCaseRule || question.edgeCaseRule || "Check the boundary case before generalizing the result.";
+  }
+
+  updateAdaptiveExamRelatedActions(question) {
+    const lessonExists = Boolean(question.relatedLessonId && this.courses[question.courseId]?.units.some((unit) => unit.lessons.some((lesson) => lesson.id === question.relatedLessonId)));
+    const challengeExists = Boolean(question.relatedChallengeId && this.challengeCatalog.some((challenge) => challenge.id === question.relatedChallengeId && challenge.courseId === question.courseId));
+    const runtime = this.runtimeInventory?.[question.courseId];
+    const runnerTracks = this.adaptiveExam?.trackModes?.runner || [];
+    const canRun = question.canRunLocally === true && runnerTracks.includes(question.courseId) && runtime?.available === true && typeof question.code === "string" && question.code.trim().length > 0;
+    this.domExamRelatedLesson.hidden = !lessonExists;
+    this.domExamRelatedLesson.textContent = `Open Related Lesson · ${this.courses[question.courseId]?.name || question.courseId}`;
+    this.domExamRelatedChallenge.hidden = !challengeExists;
+    this.domExamRelatedChallenge.textContent = "Open Related Challenge";
+    this.domExamRunSnippet.hidden = !canRun;
+    this.domExamRunnerResult.hidden = true;
+    this.domExamRunnerResult.textContent = "";
+  }
+
+  canRunAdaptiveExamSnippet(question = this.examCurrentQuestion) {
+    return Boolean(question && question.canRunLocally === true && this.adaptiveExam?.trackModes?.runner?.includes(question.courseId) &&
+      this.runtimeInventory?.[question.courseId]?.available === true && typeof question.code === "string" && question.code.trim());
+  }
+
+  async runAdaptiveExamSnippet() {
+    const question = this.examCurrentQuestion;
+    if (!this.canRunAdaptiveExamSnippet(question)) return;
+    const runtime = this.runtimeInventory[question.courseId];
+    const course = this.courses[question.courseId];
+    const extension = String(course?.extension || "txt").replace(/^\./, "").replace(/[^a-z0-9]/gi, "") || "txt";
+    const payload = {
+      language: question.courseId,
+      code: String(question.code),
+      filename: `adaptive-exam.${extension}`,
+      stdin: typeof question.input === "string" ? question.input : question.input == null ? "" : this.adaptiveExamDisplay(question.input),
+      harness: typeof question.harness === "string" ? question.harness : "",
+      prefix: typeof question.prefix === "string" ? question.prefix : "",
+      bindings: question.bindings ?? []
+    };
+    this.domExamRunnerResult.hidden = false;
+    this.domExamRunnerResult.textContent = `Running ${runtime.label || question.courseId} locally with your user permissions. This is a read-only comparison; it does not grade or change your answer.\nRunning…`;
+    this.domExamRunSnippet.disabled = true;
+    try {
+      const response = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await response.json();
+      this.domExamRunnerResult.textContent = `Local output (not graded) · ${Number.isFinite(data.durationMs) ? `${Math.max(0, Math.trunc(data.durationMs))} ms` : "duration unavailable"}\n${data.stdout || ""}${data.stderr ? `\n${data.stderr}` : ""}${data.error ? `\n${data.error}` : ""}`;
+    } catch (error) {
+      this.domExamRunnerResult.textContent = `Local comparison unavailable: ${error.message || "request failed"}. Your answer and saved progress are unchanged.`;
+    } finally {
+      this.domExamRunSnippet.disabled = !this.canRunAdaptiveExamSnippet(question);
+    }
+  }
+
+  openAdaptiveExamRelatedLesson() {
+    const question = this.examCurrentQuestion;
+    if (!question?.relatedLessonId) return;
+    const lessons = this.getFlattenedLessons(this.courses[question.courseId]);
+    const index = lessons.findIndex((lesson) => lesson.id === question.relatedLessonId);
+    if (index < 0) return;
+    this.modalReturnFocus = null;
+    this.closeModals();
+    this.loadCourse(question.courseId, index);
+    this.domLessonHeadline.setAttribute("tabindex", "-1");
+    this.domLessonHeadline.focus();
+  }
+
+  openAdaptiveExamRelatedChallenge() {
+    const question = this.examCurrentQuestion;
+    if (!question?.relatedChallengeId) return;
+    const returnFocus = this.domBtnOpenExam;
+    this.modalReturnFocus = null;
+    this.closeModals();
+    this.openChallengesModal(question.relatedChallengeId);
+    this.challengeReturnFocus = returnFocus;
+  }
+
+  renderAdaptiveExamTelemetry(courseId = this.currentCourseId) {
+    const track = this.courses[courseId];
+    const record = this.getAdaptiveExamRecords()[courseId];
+    const rating = Number.isSafeInteger(record?.rating) ? record.rating : 1000;
+    const tier = this.getAdaptiveExamTier(rating);
+    this.domExamTelemetryTrack.textContent = track?.name || courseId;
+    this.domExamTelemetryTier.textContent = tier;
+    this.domExamTelemetryRating.textContent = `Rating ${rating}`;
+    this.domExamCurrentStreak.textContent = String(this.examStreakByTrack[courseId] || 0);
+    this.domExamAccuracy.textContent = `${record?.correct || 0} / ${record?.answered || 0} (${record?.answered ? Math.round(record.correct / record.answered * 100) : 0}%)`;
+    this.domExamConfidentMisses.textContent = String(record?.confidentMisses || 0);
+
+    this.domExamTopicMastery.replaceChildren();
+    const topics = Object.entries(record?.topics || {}).sort((left, right) => {
+      const leftMisses = left[1].seen - left[1].correct;
+      const rightMisses = right[1].seen - right[1].correct;
+      return rightMisses - leftMisses || right[1].seen - left[1].seen;
+    }).slice(0, 8);
+    if (!topics.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "Topic mastery appears after your first answer.";
+      this.domExamTopicMastery.appendChild(empty);
+    } else topics.forEach(([topic, stats]) => {
+      const percent = stats.seen ? Math.round(stats.correct / stats.seen * 100) : 0;
+      const row = document.createElement("div");
+      row.className = "exam-topic-row";
+      const title = document.createElement("strong");
+      title.textContent = topic.replace(/[-_]/g, " ");
+      const count = document.createElement("span");
+      count.textContent = `${stats.correct}/${stats.seen} · ${percent}%`;
+      const bar = document.createElement("div");
+      bar.className = "exam-topic-bar";
+      bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-label", `${topic} accuracy`);
+      bar.setAttribute("aria-valuemin", "0");
+      bar.setAttribute("aria-valuemax", "100");
+      bar.setAttribute("aria-valuenow", String(percent));
+      const fill = document.createElement("span");
+      fill.style.width = `${percent}%`;
+      bar.appendChild(fill);
+      row.append(title, count, bar);
+      this.domExamTopicMastery.appendChild(row);
+    });
+    if (this.domExamPinnedConcepts) {
+      this.domExamPinnedConcepts.replaceChildren();
+      const pins = Array.isArray(record?.pinnedConcepts) ? record.pinnedConcepts.slice(-25).reverse() : [];
+      if (!pins.length) {
+        const empty = document.createElement("li");
+        empty.textContent = "Pin a question or micro-lesson to keep it here for review.";
+        this.domExamPinnedConcepts.appendChild(empty);
+      } else pins.forEach((pin) => {
+        const item = document.createElement("li");
+        const title = document.createElement("strong");
+        title.textContent = pin.topic || pin.topicId || "Pinned concept";
+        const concept = document.createElement("span");
+        concept.textContent = pin.concept || "Saved exam question";
+        item.append(title, concept);
+        this.domExamPinnedConcepts.appendChild(item);
+      });
+    }
+    const confidenceStats = this.examSessionStats.confidence || {};
+    const confidenceLabels = { guessing: "Guessing", somewhat: "Somewhat sure", confident: "Confident" };
+    const lines = Object.keys(confidenceLabels).map((key) => {
+      const stats = confidenceStats[key] || { correct: 0, wrong: 0 };
+      return `${confidenceLabels[key]}: ${stats.correct} correct, ${stats.wrong} missed`;
+    });
+    this.domExamConfidenceSummary.textContent = `This session — ${lines.join(" · ")}. Saved confident misses: ${record?.confidentMisses || 0}.`;
+    const missedTopics = this.getAdaptiveExamSessionMisses();
+    if (this.domExamReplayMissed) {
+      this.domExamReplayMissed.hidden = missedTopics.length === 0;
+      this.domExamReplayMissed.textContent = `Replay Missed Concepts (${missedTopics.length})`;
+    }
+    if (this.domExamReplayNote && !this.examReplayActive) this.domExamReplayNote.hidden = true;
+  }
+
+  updateExamStrikeDisplay() {
+    if (!this.domExamStrikeDisplay) return;
+    this.domExamStrikeDisplay.textContent = this.examSession?.mode === "gauntlet" && this.domExamStrikeMode.value === "three-strikes"
+      ? `${this.examStrikes} / 3 misses`
+      : this.examSession?.mode === "gauntlet" ? `${this.examStrikes} misses` : "";
+  }
+
+  formatAdaptiveExamTime(milliseconds) {
+    const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
+  startAdaptiveExamTimer() {
+    this.clearAdaptiveExamTimer();
+    this.examTimerEndsAt = Date.now() + this.examTimerRemainingMs;
+    const tick = () => {
+      this.examTimerRemainingMs = Math.max(0, this.examTimerEndsAt - Date.now());
+      this.domExamTimerDisplay.textContent = this.formatAdaptiveExamTime(this.examTimerRemainingMs);
+      if (this.examTimerRemainingMs <= 0) this.finishAdaptiveExamSession("Time is up. Your answers and study results are saved.");
+    };
+    tick();
+    if (!this.examEnded && this.examTimerRemainingMs > 0) this.examTimerId = window.setInterval(tick, 1000);
+  }
+
+  pauseAdaptiveExamTimer() {
+    if (this.examTimerId !== null) window.clearInterval(this.examTimerId);
+    this.examTimerId = null;
+    if (this.examTimerEndsAt !== null) this.examTimerRemainingMs = Math.max(0, this.examTimerEndsAt - Date.now());
+    this.examTimerEndsAt = null;
+    if (this.domExamTimerDisplay) this.domExamTimerDisplay.textContent = this.formatAdaptiveExamTime(this.examTimerRemainingMs);
+  }
+
+  clearAdaptiveExamTimer() {
+    if (this.examTimerId !== null) window.clearInterval(this.examTimerId);
+    this.examTimerId = null;
+    this.examTimerEndsAt = null;
+  }
+
+  toggleAdaptiveExamPause() {
+    if (!this.examSession || this.examEnded) return;
+    this.examPaused = !this.examPaused;
+    if (this.examPaused) this.pauseAdaptiveExamTimer();
+    else if (this.examSession.mode === "gauntlet" && this.examTimerRemainingMs > 0) this.startAdaptiveExamTimer();
+    this.domExamPauseButton.textContent = this.examPaused ? "Resume" : "Pause";
+    this.domExamPauseButton.setAttribute("aria-pressed", String(this.examPaused));
+    this.domExamSessionStatus.textContent = this.examPaused ? "Session paused. Your current question is preserved." : "Session resumed.";
+    this.setAdaptiveExamQuestionDisabled(this.examPaused || this.examAnswered);
+  }
+
+  finishAdaptiveExamSession(message) {
+    if (this.examEnded) return;
+    this.clearAdaptiveExamTimer();
+    this.examEnded = true;
+    this.examPaused = false;
+    if (this.examSession) this.adaptiveExam?.endSession(this.examSession);
+    this.domExamSessionStatus.textContent = message;
+    this.domExamPauseButton.hidden = true;
+    this.domExamNextButton.hidden = true;
+    this.domExamSimilarButton.hidden = true;
+    this.domExamStartButton.hidden = false;
+    this.domExamStartButton.textContent = "Start a New Session";
+    this.domExamTrackSelect.disabled = false;
+    this.domExamModeSelect.disabled = false;
+    this.domExamMixTrackList?.querySelectorAll("input").forEach((item) => { item.disabled = false; });
+    this.setAdaptiveExamQuestionDisabled(true);
+  }
+
+  showSimilarAdaptiveExamQuestion() {
+    if (!this.adaptiveExam || !this.examCurrentQuestion || this.examEnded || this.examPaused) return;
+    try {
+      const variant = this.adaptiveExam.generateSimilarVariant(this.examCurrentQuestion, this.examSession);
+      this.examVariantSourceQuestion = this.examCurrentQuestion;
+      this.examCurrentQuestion = variant;
+      this.examAnswer = null;
+      this.examOrder = (variant.orderItems || []).map((item) => item.id);
+      this.examConfidence = null;
+      this.examAnswered = false;
+      this.examHintsUsed = 0;
+      this.domExamHintOutput.textContent = "";
+      this.domExamHintOutput.hidden = true;
+      this.domExamHintButton.hidden = !Array.isArray(variant.hints) || variant.hints.length === 0;
+      this.domExamHintButton.disabled = false;
+      this.domExamHintButton.textContent = "Need a hint? (1/2)";
+      this.domExamFeedback.hidden = true;
+      this.domExamNextButton.hidden = true;
+      this.domExamSimilarButton.hidden = true;
+      this.domExamConfidence.hidden = false;
+      this.domExamConfidence.querySelectorAll("[data-exam-confidence]").forEach((button) => { button.setAttribute("aria-pressed", "false"); button.disabled = false; });
+      this.domExamQuestionMeta.textContent = `${variant.trackName || variant.courseId} · Similar transfer variant`;
+      this.domExamSessionStatus.textContent = "Similar variant: solve the same kind of problem with changed details.";
+      this.renderAdaptiveExamQuestion(variant);
+      this.domExamRelatedLesson.hidden = true;
+      this.domExamRelatedChallenge.hidden = true;
+      this.domExamRunSnippet.hidden = true;
+      this.updateAdaptiveExamSubmitState();
+      this.updateAdaptiveExamPinButtons();
+      this.domExamQuestionStage.querySelector("input:not(:disabled), button:not(:disabled), textarea:not(:disabled)")?.focus();
+    } catch (error) {
+      this.domExamSessionStatus.textContent = `Could not generate a similar variant: ${error.message || "engine error"}`;
+    }
+  }
+
+  downloadAdaptiveExamDebrief() {
+    const records = this.getAdaptiveExamRecords();
+    const courseIds = this.examSession?.courseIds?.length ? this.examSession.courseIds : [this.domExamTrackSelect?.value || this.currentCourseId];
+    const lines = ["# Teaching Exam Study Debrief", "", "Personal study notes generated in this browser. This report is not a certification.", ""];
+    courseIds.forEach((courseId) => {
+      const course = this.courses[courseId];
+      const record = records[courseId];
+      lines.push(`## ${course?.name || courseId}`);
+      if (!record) {
+        lines.push("No answered questions have been saved for this track.", "");
+        return;
+      }
+      lines.push(`Rating: ${record.rating} (${record.tier})`, `Accuracy: ${record.correct} / ${record.answered}`, `Confident misses: ${record.confidentMisses}`, "", "### Topics to revisit");
+      const weakTopics = Object.entries(record.topics || {}).sort((a, b) => (b[1].seen - b[1].correct) - (a[1].seen - a[1].correct)).slice(0, 8);
+      if (!weakTopics.length) lines.push("- No topic results yet.");
+      weakTopics.forEach(([topic, stat]) => lines.push(`- ${topic}: ${stat.correct}/${stat.seen} correct; ${stat.confidentMisses} confident miss(es)`));
+      lines.push("", "### Recent mistakes");
+      if (!record.recentMistakes.length) lines.push("- No recorded mistakes.");
+      record.recentMistakes.slice(0, 10).forEach((mistake) => {
+        lines.push(`- ${mistake.topic}: ${mistake.prompt.replace(/[\r\n]+/g, " ")}`, `  - Your answer: ${mistake.answer.replace(/[\r\n]+/g, " ")}`, `  - Expected: ${mistake.expected}`, `  - Confidence: ${mistake.confidence}`);
+      });
+      lines.push("");
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `teaching-exam-study-debrief-${new Date().toISOString().slice(0, 10)}.md`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  buildQuickJumpItems() {
+    const items = [];
+    const add = (label, detail, searchText, action) => items.push({ label, labelLower: String(label).toLocaleLowerCase(), detail, searchText: `${label} ${detail} ${searchText || ""}`.toLocaleLowerCase(), action });
+    const currentCourse = this.getCurrentCourse();
+    add("Teaching Exam", `Start an adaptive session for ${currentCourse.name}`, "exam adaptive tutor gauntlet", () => this.openAdaptiveExamModal());
+    add("Spaced Review", "Review due recall prompts", "review retention recall", () => this.openReviewModal());
+    add("Coding Challenges", `Open problems for ${currentCourse.name}`, "challenge coding problems", () => this.openChallengesModal());
+    add("Glossary", `Search terms for ${currentCourse.name}`, "glossary cheatsheet terms", () => this.openCheatsheetModal());
+    Object.values(this.courses).forEach((course) => {
+      add(course.name, "Language track", course.id, () => {
+        this.loadCourse(course.id);
+        this.domLessonHeadline.setAttribute("tabindex", "-1");
+        this.domLessonHeadline.focus();
+      });
+    });
+    Object.values(this.courses).forEach((course) => {
+      this.getFlattenedLessons(course).forEach((lesson, index) => {
+        add(lesson.title, `${course.name} · ${lesson.unitTitle}`, `${course.id} ${lesson.id}`, () => {
+          this.loadCourse(course.id, index);
+          this.domLessonHeadline.setAttribute("tabindex", "-1");
+          this.domLessonHeadline.focus();
+        });
+      });
+    });
+    this.challengeCatalog.forEach((challenge) => {
+      const course = this.courses[challenge.courseId];
+      add(challenge.title, `Coding Challenge · ${course?.name || challenge.courseId} · ${challenge.difficulty}`, challenge.id, () => this.openChallengesModal(challenge.id));
+    });
+    (Array.isArray(this.glossary) ? this.glossary : Object.values(this.glossary || {})).forEach((term) => {
+      const name = String(term.term || term.name || term.word || "").trim();
+      if (!name) return;
+      add(name, "Glossary term", `${term.def || ""} ${term.usedIn || ""}`, () => {
+        this.openCheatsheetModal();
+        this.domCheatsheetSearchInput.value = name;
+        this.renderCheatsheet(name.toLowerCase());
+        this.domCheatsheetSearchInput.focus();
+      });
+    });
+    if (this.currentCourseId === "plc" && this.domPlcSimulator && !this.domPlcSimulator.hidden) {
+      add("PLC Scan-Cycle Simulator", "Preset scenario simulator · walkthrough only", "PLC scan cycle interlock", () => {
+        this.domPlcSimulator.open = true;
+        this.domPlcSimulator.scrollIntoView({ block: "nearest" });
+        this.domPlcSimulator.querySelector("summary")?.focus();
+      });
+    }
+    return items;
+  }
+
+  openQuickJumpModal(options = {}) {
+    if (!this.domModalQuickJump) return;
+    const overlay = Boolean(options.overlay);
+    if (!overlay) {
+      const trigger = document.activeElement;
+      this.closeModals();
+      this.modalReturnFocus = trigger;
+    } else {
+      this.quickJumpReturnFocus = document.activeElement;
+      this.quickJumpOverModal = true;
+      if (this.domModalExam?.classList.contains("active") && this.examSession && !this.examEnded && !this.examPaused) {
+        this.quickJumpResumeExam = true;
+        this.toggleAdaptiveExamPause();
+      }
+    }
+    this.domModalQuickJump.classList.add("active");
+    this.domModalQuickJump.setAttribute("aria-hidden", "false");
+    this.domQuickJumpSearch.value = "";
+    this.quickJumpSelectedIndex = 0;
+    this.quickJumpItems = this.buildQuickJumpItems();
+    this.renderQuickJumpResults();
+    this.domQuickJumpSearch.focus();
+  }
+
+  closeQuickJumpModal() {
+    if (!this.domModalQuickJump?.classList.contains("active")) return;
+    const wasOverlay = Boolean(this.quickJumpOverModal);
+    const returnFocus = this.quickJumpReturnFocus;
+    this.domModalQuickJump.classList.remove("active");
+    this.domModalQuickJump.setAttribute("aria-hidden", "true");
+    this.quickJumpOverModal = false;
+    this.quickJumpReturnFocus = null;
+    if (wasOverlay) {
+      if (returnFocus?.isConnected) returnFocus.focus();
+      if (this.quickJumpResumeExam && this.examSession && !this.examEnded && this.examPaused) this.toggleAdaptiveExamPause();
+      this.quickJumpResumeExam = false;
+      return;
+    }
+    this.closeModals();
+  }
+
+  renderQuickJumpResults() {
+    if (!this.domQuickJumpResults) return;
+    const query = String(this.domQuickJumpSearch?.value || "").trim().toLowerCase();
+    const allItems = this.quickJumpItems || [];
+    const topMatches = [];
+    let matchCount = 0;
+    allItems.forEach((item, index) => {
+      if (query && !item.searchText.includes(query)) return;
+      matchCount += 1;
+      const candidate = { item, index, score: item.labelLower === query ? 2 : item.labelLower.startsWith(query) ? 1 : 0 };
+      let position = topMatches.findIndex((current) => candidate.score > current.score || (candidate.score === current.score && candidate.index < current.index));
+      if (position < 0) position = topMatches.length;
+      if (position < 25) topMatches.splice(position, 0, candidate);
+      if (topMatches.length > 25) topMatches.pop();
+    });
+    const filtered = topMatches.map((entry) => entry.item);
+    this.quickJumpVisibleItems = filtered;
+    this.quickJumpSelectedIndex = Math.max(0, Math.min(this.quickJumpSelectedIndex, filtered.length - 1));
+    this.domQuickJumpResults.replaceChildren();
+    if (this.domQuickJumpMatchStatus) this.domQuickJumpMatchStatus.textContent = matchCount > 25 ? `Showing the first 25 of ${matchCount} matches.` : `${matchCount} match${matchCount === 1 ? "" : "es"}.`;
+    if (!filtered.length) {
+      const empty = document.createElement("p");
+      empty.className = "exam-empty-state";
+      empty.textContent = "No matching tracks, lessons, challenges, or tools.";
+      this.domQuickJumpResults.appendChild(empty);
+      this.domQuickJumpSearch.removeAttribute("aria-activedescendant");
+      return;
+    }
+    filtered.forEach((item, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "quick-jump-result";
+      button.id = `quick-jump-result-${index}`;
+      button.dataset.quickJumpIndex = String(index);
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", String(index === this.quickJumpSelectedIndex));
+      const title = document.createElement("strong");
+      title.textContent = item.label;
+      const detail = document.createElement("span");
+      detail.textContent = item.detail;
+      button.append(title, detail);
+      this.domQuickJumpResults.appendChild(button);
+    });
+    this.domQuickJumpSearch.setAttribute("aria-activedescendant", `quick-jump-result-${this.quickJumpSelectedIndex}`);
+  }
+
+  handleQuickJumpKeydown(event) {
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.closeQuickJumpModal();
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const total = this.quickJumpVisibleItems?.length || 0;
+      if (!total) return;
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      this.quickJumpSelectedIndex = (this.quickJumpSelectedIndex + delta + total) % total;
+      this.renderQuickJumpResults();
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const focusedIndex = Number(event.target.closest?.("[data-quick-jump-index]")?.dataset.quickJumpIndex);
+      this.activateQuickJumpItem(Number.isInteger(focusedIndex) && focusedIndex >= 0 ? focusedIndex : this.quickJumpSelectedIndex);
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusable = [...(this.domQuickJumpDialog?.querySelectorAll("button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex='-1'])") || [])]
+        .filter((item) => !item.hidden && item.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !this.domQuickJumpDialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !this.domQuickJumpDialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  activateQuickJumpItem(index) {
+    const item = this.quickJumpVisibleItems?.[index];
+    if (!item) return;
+    const returnTarget = this.quickJumpOverModal
+      ? (this.modalReturnFocus || this.domBtnOpenQuickJump)
+      : (this.modalReturnFocus || this.quickJumpReturnFocus || this.domBtnOpenQuickJump);
+    this.quickJumpOverModal = false;
+    this.quickJumpResumeExam = false;
+    this.quickJumpReturnFocus = null;
+    this.modalReturnFocus = null;
+    this.closeModals();
+    item.action();
+    const openedModal = [...document.querySelectorAll(".cc-modal.active")].find((modal) => modal !== this.domModalQuickJump);
+    if (openedModal && !openedModal.contains(document.activeElement)) {
+      const firstControl = openedModal.querySelector("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])");
+      firstControl?.focus();
+    }
+    this.modalReturnFocus = returnTarget;
+    if (this.domModalChallenges?.classList.contains("active")) this.challengeReturnFocus = returnTarget;
+  }
+
   closeModals() {
     this.pausePlcSimulatorAutoRun();
     const challengeWasOpen = Boolean(this.domModalChallenges?.classList.contains("active"));
+    const examWasOpen = Boolean(this.domModalExam?.classList.contains("active"));
     const returnFocus = this.modalReturnFocus;
     this.modalReturnFocus = null;
+    if (examWasOpen && this.examSession && !this.examEnded) this.finishAdaptiveExamSession("Session closed. Your answered questions and study results are saved.");
+    else this.clearAdaptiveExamTimer();
+    this.quickJumpOverModal = false;
+    this.quickJumpResumeExam = false;
+    this.quickJumpReturnFocus = null;
+    this.domExamModalSetOpen(false);
+    if (this.domModalQuickJump) {
+      this.domModalQuickJump.classList.remove("active");
+      this.domModalQuickJump.setAttribute("aria-hidden", "true");
+    }
     if (this.domModalChallenges) {
       this.domModalChallenges.classList.remove("active");
       this.domModalChallenges.setAttribute("aria-hidden", "true");

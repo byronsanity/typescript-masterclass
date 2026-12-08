@@ -18,7 +18,17 @@
     scala:["scala"], r:["language r"," r programming"], matlab:["matlab"], lua:["lua"],
     perl:["perl"], haskell:["haskell"], elixir:["elixir"], fsharp:["f#","fsharp","f sharp"],
     objectivec:["objective-c","objective c","objc"],
-    plc:["plc","iec 61131-3","structured text","ladder logic"]
+    plc:["plc","iec 61131-3","structured text","ladder logic"],
+    zig:["zig","zig language"], assembly:["assembly","x86-64","arm64","aarch64","assembly language"],
+    verilog:["verilog","systemverilog","system verilog","hdl"], vhdl:["vhdl","very high speed integrated circuit hardware description language","hdl"],
+    ada:["ada","ada language","spark ada"], nim:["nim","nim language"],
+    julia:["julia","julia language"], fortran:["fortran","fortran 2008","fortran 2018"],
+    clojure:["clojure","clj","clojure lisp"], erlang:["erlang","beam","erlang otp"],
+    ocaml:["ocaml","objective caml"], groovy:["groovy","groovy language"],
+    vbnet:["vb.net","vbnet","visual basic .net","visual basic dotnet"],
+    cobol:["cobol","cobol language","gnucobol"], solidity:["solidity","solidity smart contracts"],
+    gdscript:["gdscript","godot script","godot 4"], graphql:["graphql","graph ql","graphql sdl"],
+    nix:["nix","nix language","nix flakes"], crystal:["crystal","crystal language"]
   };
   const languageName = (course) => course.name.replace(/^Learn /, "").replace(/: Beginner to Advanced$/, "");
   const flatLessons = (course) => course.units.flatMap((unit) =>
@@ -162,6 +172,150 @@
     term, def, usedIn:"Laravel: Modern PHP Web Engineering", aliases:aliases.split(", "),
     languages:["laravel"], level, distinction, lessonLinks:linksFor(["laravel"], lessonQuery)
   }));
+  const extendedTerms = {
+    julia:[
+      ["julia-beginner-2","One-based indexing","Julia arrays commonly begin at index 1; `firstindex` and `lastindex` express the actual valid range.","array index","Beginner","An index belongs to an array's index domain; it is not always an offset from zero."],
+      ["julia-beginner-3","Multiple dispatch","Julia selects a method using the types of all positional arguments.","method dispatch","Beginner","Dispatch is based on argument types, unlike a class-only virtual method lookup."],
+      ["julia-intermediate-1","Broadcasting","Dotted calls and operators apply elementwise across compatible array axes.","dot syntax","Intermediate","Broadcasting is elementwise evaluation; a view describes aliasing and storage."],
+      ["julia-intermediate-1","Array view","A view accesses selected source array storage without making an independent copy.","@view","Intermediate","A view can reduce allocation but mutations can be visible in the original array."],
+      ["julia-intermediate-2","Immutable struct","A Julia struct prevents field rebinding by default, though referenced mutable objects may still change.","composite type","Intermediate","Immutable is shallow when a field refers to mutable storage."],
+      ["julia-intermediate-3","Project environment","Project.toml declares direct dependencies; a manifest records resolved package versions for an environment.","Pkg environment","Intermediate","A lockfile improves repeatability but cannot pin every external system library or CPU behavior."],
+      ["julia-advanced-1","Type stability","A function is type-stable when its result type is predictable from its inputs, helping inference and optimization.","inference stability","Advanced","Type stability is not itself a speed guarantee; allocations and algorithms still matter."],
+      ["julia-professional-1","Numerical convergence","A numerical method converges when its iteration satisfies a stated stopping/error condition, not merely when it returns a value.","stopping criterion","Professional","A residual bound and a root-error bound differ when the problem is poorly conditioned."]
+    ],
+    fortran:[
+      ["fortran-beginner-1","implicit none","Requires declarations for variable names so misspellings do not become implicitly typed variables.","declaration discipline","Beginner","It does not initialize variables or validate external data."],
+      ["fortran-beginner-2","Kind parameter","A kind selects a numeric representation/precision supported by the compiler and target.","real64","Beginner","Precision selection does not by itself establish numerical stability or physical units."],
+      ["fortran-beginner-3","INTENT attribute","INTENT(in/out/inout) documents and constrains how a dummy argument is used by a procedure.","parameter mode","Beginner","An `out` dummy does not preserve an incoming value; intent is not a full ownership model."],
+      ["fortran-intermediate-1","Array section","A section selects an inclusive range and optional stride from an array.","slice","Intermediate","Bounds and stride are part of the selection; Fortran sections are not Python slices."],
+      ["fortran-intermediate-2","Module interface","A module groups declarations and supplies explicit procedure interfaces to its users.","module API","Intermediate","An interface is compile-time information and does not validate file input."],
+      ["fortran-intermediate-3","do concurrent","A construct that asserts loop iterations are independent; it does not mandate a specific parallel runtime.","independent loop","Advanced","Loop-carried dependencies violate the independence assumption; OpenMP is a separate mechanism."],
+      ["fortran-advanced-1","Assumed-shape array","A dummy array with deferred bounds that receives shape metadata through an explicit interface.","x(:)","Advanced","Do not assume the lower bound is always one when a caller may pass another bound."],
+      ["fortran-professional-1","Numerical solver contract","A solver contract states domain, precision, convergence tolerance, iteration cap, and non-convergence behavior.","convergence status","Professional","A converged result still needs independent validation against the modeled problem."]
+    ],
+    clojure:[
+      ["clojure-beginner-1","S-expression","A parenthesized form whose first element commonly names a function or special form.","list form","Beginner","A list can be code when evaluated; quoting preserves a form as data."],
+      ["clojure-beginner-2","Destructuring","A binding form that extracts values from a collection or map into local names.","map destructuring","Beginner","Destructuring is not schema validation and does not prove required keys exist."],
+      ["clojure-beginner-3","Persistent collection","An immutable collection that preserves prior values while sharing unchanged internal structure.","structural sharing","Beginner","Persistent means prior values remain usable; it does not mean every update has zero cost."],
+      ["clojure-intermediate-1","Lazy sequence","A sequence whose values are computed when consumed, potentially delaying work or retaining its source.","deferred sequence","Intermediate","Lazy evaluation can avoid unused work but an unbounded source must be consumed with limits."],
+      ["clojure-intermediate-2","Threading macro","A macro that inserts an expression into successive function calls, with `->>` using the final argument position.","->, ->>","Intermediate","Threading improves flow but can obscure argument order if used mechanically."],
+      ["clojure-intermediate-3","clojure.spec","A library for describing and checking predicates and data shapes when validation is invoked.","spec.alpha","Intermediate","A spec definition does not validate a value until a conformance/validation operation runs."],
+      ["clojure-advanced-1","Atom","A reference type for synchronous atomic updates to one value; swap functions may be retried.","swap!","Advanced","Keep external side effects out of a retryable swap function."],
+      ["clojure-professional-1","Idempotency key","A durable identifier used to recognize repeated delivery of the same business operation.","dedupe key","Professional","An in-memory key is lost on restart and does not make a database effect atomic by itself."]
+    ],
+    erlang:[
+      ["erlang-beginner-1","Single assignment","An Erlang variable binds once in a function scope; later uses match against the bound term.","immutable binding","Beginner","A mismatch raises badmatch rather than overwriting the binding."],
+      ["erlang-beginner-2","Guard","A restricted boolean condition that refines whether a function clause or branch matches.","when clause","Beginner","Guards support guard-safe operations, not arbitrary side-effecting functions."],
+      ["erlang-beginner-3","Tail recursion","Recursion where the recursive call is the final computation, allowing bounded stack use in BEAM execution.","tail call","Beginner","Tail recursion reduces stack growth but not traversal complexity."],
+      ["erlang-intermediate-1","Selective receive","A receive expression scans a process mailbox for a matching message and may wait with a timeout.","mailbox receive","Intermediate","Unmatched messages remain queued and may grow memory usage."],
+      ["erlang-intermediate-3","gen_server","An OTP behavior that structures a process loop around stateful calls, casts, and messages.","OTP server","Intermediate","A slow callback blocks its process mailbox; a gen_server is not a database transaction."],
+      ["erlang-advanced-1","Supervisor strategy","A policy defining which child processes restart after failure and within what intensity limits.","one_for_one","Advanced","Restart creates a process; it does not restore volatile state or reverse external effects."],
+      ["erlang-advanced-3","Mailbox backpressure","A strategy for preventing queued messages from growing without bound when production outruns consumption.","admission control","Advanced","Monitoring queue length observes load; backpressure changes load admission."],
+      ["erlang-professional-1","Durable idempotency","A retry-safety rule that persists request identity together with the business result/effect.","replay safety","Professional","A process-local cache cannot provide deduplication across restart."]
+    ],
+    ocaml:[
+      ["ocaml-beginner-1","Hindley–Milner inference","A static type inference system that derives many expression types from use and unification constraints.","type inference","Beginner","Inference checks types, not the validity of untrusted input values."],
+      ["ocaml-beginner-2","Pattern matching","A control form that deconstructs values and chooses a branch, with compiler warnings for uncovered cases.","match expression","Beginner","A wildcard branch can conceal a future variant that needs explicit handling."],
+      ["ocaml-beginner-3","Result type","A standard variant representing either a successful value or an error payload.","Ok/Error","Beginner","A result models expected failure; option models presence or absence without a reason."],
+      ["ocaml-intermediate-1","Record update","An immutable-style expression that produces a record value based on an existing record and changed fields.","with update","Intermediate","Nested mutable fields are not deeply copied by a record update."],
+      ["ocaml-intermediate-2","Module signature","A public module interface exposing chosen types and values while hiding implementation details.","module type","Intermediate","An abstract type limits representation access but cannot validate external input by itself."],
+      ["ocaml-intermediate-3","Dune target","A build/test target declared in Dune configuration and assembled from project modules and dependencies.","dune runtest","Intermediate","A local package cache can conceal a missing dependency declaration."],
+      ["ocaml-advanced-1","Tail-call optimization","Runtime/compiler reuse of a call frame for eligible tail-position recursive calls.","tail recursion","Advanced","A recursive call followed by arithmetic is not in tail position."],
+      ["ocaml-professional-1","Exhaustive error handling","A type-directed practice where each public error constructor is deliberately handled by callers.","total match","Professional","A wildcard can turn a new failure category into a generic fallback and hide behavior changes."]
+    ],
+    groovy:[
+      ["groovy-beginner-1","GString","A double-quoted Groovy string that can interpolate expressions at runtime.","interpolated string","Beginner","Single quotes preserve dollar text; interpolation is not SQL parameter binding."],
+      ["groovy-beginner-3","Closure","A callable value that can capture lexical variables and be passed to collection or API methods.","lambda-like block","Beginner","Captured mutable state can make invocation order observable."],
+      ["groovy-intermediate-1","Elvis operator","An operator that returns its left operand when Groovy considers it truthy, otherwise a fallback.","?:","Intermediate","Empty strings, zero, and false may trigger fallback as well as null."],
+      ["groovy-intermediate-2","@CompileStatic","An annotation enabling compile-time checking and static dispatch for supported Groovy code.","static compilation","Intermediate","It is not a sandbox and can limit dynamic metaprogramming assumptions."],
+      ["groovy-intermediate-3","Gradle DSL","Groovy/Kotlin build configuration that describes plugins, dependencies, and tasks for Gradle.","build script","Intermediate","A DSL declaration does not replace dependency locking or supply-chain review."],
+      ["groovy-advanced-1","Resource-safe reader","A reader pattern that closes the underlying file resource when a scoped closure exits.","withReader","Advanced","Resource cleanup does not validate path permissions or protect logged file contents."],
+      ["groovy-advanced-2","Spock specification","A JVM test specification using given/when/then blocks, interactions, and data tables.","Spock test","Advanced","Mock interaction checks do not verify real database query behavior."],
+      ["groovy-professional-1","Dependency injection","Supplying a service's collaborators from outside its implementation, often through constructor parameters.","constructor injection","Professional","Injection improves boundaries but does not itself authorize access or manage secret lifetimes."]
+    ],
+    vbnet:[
+      ["vbnet-beginner-1","Option Strict","A compiler option that rejects many implicit late-bound or narrowing conversions in Visual Basic.","strict typing","Beginner","Strict conversion checks do not validate business input or runtime nullability."],
+      ["vbnet-beginner-2","ByRef parameter","A parameter mode that allows a procedure to modify the caller's variable rather than only receive a value.","reference argument","Beginner","ByRef mutation can create hidden coupling; ByVal is often a clearer default."],
+      ["vbnet-beginner-3","AndAlso","A short-circuiting logical operator that skips the right side when the left already determines the result.","short circuit","Beginner","And evaluates both sides; do not use it to guard nullable dereferences."],
+      ["vbnet-intermediate-1","Nothing","The default/null representation for reference types and nullable value types in VB.NET.","null value","Intermediate","Nothing differs from an empty collection and can also mean a default value for value types."],
+      ["vbnet-intermediate-3","Deferred LINQ execution","Evaluation behavior where a query may run only when a returned sequence is enumerated.","lazy query","Intermediate","Repeated enumeration can repeat expensive or stateful source work."],
+      ["vbnet-advanced-1","CancellationToken","A cooperative signal passed through async operations so an owner can request cancellation.","async cancellation","Advanced","Cancellation is cooperative and cannot undo a remote operation already committed."],
+      ["vbnet-advanced-2","JSON domain validation","Validation performed after decoding JSON to ensure required values, ranges, and invariants are acceptable.","boundary validation","Advanced","Valid JSON syntax does not guarantee a valid application object."],
+      ["vbnet-professional-3","Release pipeline","A repeatable build/test/publish process that records SDK, dependencies, secrets, and artifact evidence.","CI/CD","Professional","A successful pipeline is evidence for its checks, not a blanket security or availability guarantee."]
+    ],
+    cobol:[
+      ["cobol-beginner-1","COBOL division","A top-level program section that separates identification, data description, and executable procedure statements.","IDENTIFICATION, DATA, PROCEDURE","Beginner","Divisions organize source; source-format/compiler options affect column parsing."],
+      ["cobol-beginner-2","PIC clause","A picture description specifying the characters, digits, sign, and implied decimal scale of a COBOL data item.","picture string","Beginner","A PIC layout does not choose a financial rounding policy."],
+      ["cobol-beginner-3","88-level condition name","A named condition that tests values of its parent data item without allocating separate storage.","condition name","Beginner","It is a predicate over parent storage, not an independent Boolean variable."],
+      ["cobol-intermediate-1","PERFORM VARYING","A structured loop form with explicit starting value, increment, and termination condition.","structured loop","Intermediate","Inclusive bounds and test ordering create off-by-one risks."],
+      ["cobol-intermediate-2","OCCURS","A declaration of repeated table entries with a fixed or variable occurrence count and explicit capacity.","table declaration","Intermediate","An active count cannot safely exceed declared capacity."],
+      ["cobol-intermediate-3","FILE STATUS","A status field updated by file operations to report conditions such as successful open or missing file.","I/O status","Intermediate","A file assignment is an external path boundary that still requires access control."],
+      ["cobol-advanced-1","COMP-3 packed decimal","A packed-decimal representation that stores decimal digits and sign for business arithmetic.","packed decimal","Advanced","Packed decimal avoids binary floating representation error but still has finite precision/overflow."],
+      ["cobol-professional-1","Batch idempotency","A durable rule ensuring a restarted batch does not apply a transaction more than once.","restart safety","Professional","A last-record comparison is not sufficient for non-adjacent duplicates or restart across files."]
+    ],
+    solidity:[
+      ["solidity-beginner-1","Checked arithmetic","Solidity 0.8 and later revert on arithmetic overflow/underflow outside unchecked blocks.","overflow checks","Beginner","Unchecked arithmetic changes the rule and requires a proven range invariant."],
+      ["solidity-beginner-2","Visibility","A function visibility keyword controls where a function can be called, not which caller is authorized.","external, public","Beginner","Visibility is separate from access control."],
+      ["solidity-beginner-3","Event","An event records selected transaction data for off-chain consumers and indexers.","log","Beginner","Contract code cannot query past event logs as on-chain storage."],
+      ["solidity-intermediate-1","Data location","A location keyword describes whether reference data uses persistent storage, temporary memory, or read-only external calldata.","storage, memory, calldata","Intermediate","Storage references can mutate contract state; calldata is read-only input."],
+      ["solidity-intermediate-2","Checks-Effects-Interactions","A pattern ordering validation, internal state changes, and external calls to reduce reentrancy risk.","CEI","Advanced","CEI is not a complete proof when invariants cross contracts or callbacks."],
+      ["solidity-intermediate-3","Least-privilege role","An authorization design that grants each address only the contract operations it needs.","role-based access","Intermediate","An owner modifier still needs safe initialization, transfer, revocation, and recovery policy."],
+      ["solidity-advanced-2","Gas-bounded loop","A loop whose worst-case iteration count and cost are capped so it can complete within transaction gas limits.","batch cap","Advanced","A chosen cap must be measured for worst-case storage and target chain conditions."],
+      ["solidity-professional-1","Invariant testing","Testing a property across generated transaction sequences rather than checking only isolated examples.","Foundry invariant","Professional","The harness explores only the states/actions it can reach and is not a formal guarantee."]
+    ],
+    gdscript:[
+      ["gdscript-beginner-1","Static type hint","A GDScript annotation that tells the editor/compiler the expected value or return type.","var x: int, -> void","Beginner","Static hints catch some mismatches but do not validate arbitrary dynamic values."],
+      ["gdscript-beginner-3","Resource","A Godot object designed to hold reusable data and be saved as a project resource asset.",".tres, .res","Beginner","A shared Resource reference may expose mutation across multiple scene consumers."],
+      ["gdscript-intermediate-1","@onready","An annotation that resolves a member initializer after the node enters the scene tree, before ready logic runs.","node path lookup","Intermediate","It does not guarantee the referenced node remains alive after initialization."],
+      ["gdscript-intermediate-2","Signal","A named event mechanism that lets one node notify connected listeners without knowing their implementation.","observer event","Intermediate","A signal connection does not validate payload trust or guarantee listener lifecycle."],
+      ["gdscript-intermediate-3","Physics process","A fixed-tick callback for physics-related state updates, distinct from rendered-frame processing.","_physics_process","Intermediate","Fixed tick does not automatically guarantee deterministic multiplayer simulation."],
+      ["gdscript-advanced-1","Input Map action","A named input intent mapped to one or more physical input events in project settings.","action mapping","Advanced","Input focus, pause state, and authorization still control whether an action should be handled."],
+      ["gdscript-advanced-2","Object pool","A reuse strategy that keeps previously created nodes/objects for later acquisition.","pooling","Advanced","Pooling adds reset and lifecycle risks and should be justified by profiling."],
+      ["gdscript-professional-1","Client authority boundary","A design distinction between local game presentation and state the trusted server must validate.","server authority","Professional","A local save or typed client object cannot authorize multiplayer rewards."]
+    ],
+    graphql:[
+      ["graphql-beginner-1","Schema Definition Language","GraphQL syntax for declaring object, scalar, interface, union, and operation-root types.","SDL","Beginner","SDL describes a query/schema API; it is not a general-purpose application implementation."],
+      ["graphql-beginner-2","GraphQL variable","A typed operation input value supplied separately from the query document.","operation variable","Beginner","Variables separate data from syntax but remain untrusted inputs."],
+      ["graphql-beginner-3","Non-null field","A field marked `!` that promises not to resolve to null in a successful parent result.","null propagation","Beginner","A non-null violation propagates failure to a nullable parent boundary."],
+      ["graphql-intermediate-1","Idempotency key","A client-supplied operation identifier used by resolver/service logic to safely handle repeated mutations.","mutation key","Intermediate","GraphQL input shape alone does not enforce idempotency or authorization."],
+      ["graphql-intermediate-3","Cursor pagination","A continuation approach using an opaque cursor and stable ordering rather than increasing offsets.","keyset pagination","Intermediate","A non-unique ordering key can produce duplicates or omissions between pages."],
+      ["graphql-advanced-1","DataLoader batching","A request-scoped batching/caching pattern that combines related resolver lookups by key.","N+1 mitigation","Advanced","A global cache can leak across requests or tenants; scope loaders carefully."],
+      ["graphql-advanced-2","Field authorization","A server-side permission check applied to access a protected object or field for the current principal.","resolver authorization","Advanced","Root-only access checks can miss nested paths and alternate resolver entry points."],
+      ["graphql-advanced-3","Query complexity limit","A weighted server policy that bounds depth, breadth, list multipliers, and resolver work for an operation.","query cost budget","Advanced","A depth cap alone misses expensive shallow or highly aliased queries."]
+    ],
+    nix:[
+      ["nix-beginner-1","Let-in expression","A lexical binding expression whose `in` body evaluates to the result value.","lexical scope","Beginner","Nix bindings are immutable and may be evaluated lazily."],
+      ["nix-beginner-2","Attribute set","An immutable mapping from attribute names to Nix values.","attrset","Beginner","An attribute set stores configuration data; it is not a mutable object."],
+      ["nix-beginner-3","Nix function","An expression that accepts an argument, often an attribute set with required and defaulted fields.","lambda","Beginner","Defaults may hide a necessary production decision if chosen without review."],
+      ["nix-intermediate-1","Lazy evaluation","A strategy that evaluates expressions only when their values are needed.","call by need","Intermediate","Errors can appear far from declarations when a value is finally forced."],
+      ["nix-intermediate-2","Derivation","A declared build action with inputs, builder, and output identity that Nix can realize in the store.","build recipe","Intermediate","Undeclared network or host dependencies undermine reproducibility."],
+      ["nix-intermediate-3","flake.lock","A file recording resolved flake input revisions and metadata for repeatable input selection.","locked input","Intermediate","Pinned source identity does not establish that upstream code is safe."],
+      ["nix-advanced-2","Nix store secret exposure","A risk where secret bytes in a derivation or output may be copied to an inspectable immutable store path.","store leakage","Advanced","Use controlled runtime secret injection rather than build-time secrets."],
+      ["nix-advanced-3","Binary cache trust","A policy defining which signing keys and builders may supply prebuilt store outputs.","cache key","Advanced","A valid signature proves configured publisher identity, not source correctness."]
+    ],
+    crystal:[
+      ["crystal-beginner-1","Static type inference","Crystal's compiler derives types from expressions and checks calls before native code generation.","compile-time typing","Beginner","Ruby-like syntax does not mean runtime-dynamic method creation."],
+      ["crystal-beginner-2","Union type","A type representing values that may belong to one of several statically known types.","type union","Beginner","Every union branch needs deliberate handling as the type evolves."],
+      ["crystal-beginner-3","Nilable type","A type written `T?` representing either a T value or Nil.","T or Nil","Beginner","Nil indicates absence; a result type can preserve a specific error reason."],
+      ["crystal-intermediate-1","Block iterator","A collection operation that calls a block for each value to select, transform, or aggregate data.","block","Intermediate","Multiple materialized transformations can allocate intermediate collections."],
+      ["crystal-intermediate-2","Struct value semantics","A Crystal struct is value-oriented and differs from a class reference in identity/copy behavior.","value type","Intermediate","Nested references can still share mutable objects."],
+      ["crystal-intermediate-3","Shard lock","A lock file recording resolved Crystal dependency versions for a project.","shard.lock","Intermediate","Native system libraries and C toolchain inputs can remain outside the shard lock."],
+      ["crystal-advanced-1","Fiber","A lightweight cooperative task that can yield during supported scheduling operations.","cooperative concurrency","Advanced","A fiber does not automatically parallelize CPU-bound work across cores."],
+      ["crystal-professional-1","Process-level CLI test","A test that invokes the built command and checks arguments, streams, exit status, and filesystem effects.","executable test","Professional","Unit tests of helpers do not cover the process contract or target OS behavior."]
+    ]
+  };
+  for (const [courseId, entries] of Object.entries(extendedTerms)) {
+    const course = CODECADEMY_COURSES[courseId];
+    if (!course) throw new Error("Missing extended glossary course: " + courseId);
+    for (const [lessonId, term, def, aliases, level, distinction] of entries) {
+      const lesson = flatLessons(course).find((item) => item.id === lessonId);
+      if (!lesson) throw new Error("Missing extended glossary lesson link: " + courseId + "/" + lessonId);
+      add({
+        term, def, aliases:aliases.split(", "), languages:[courseId], level, distinction,
+        lessonLinks:[{courseId, lessonId, courseName:languageName(course), lessonTitle:lesson.title}]
+      });
+    }
+  }
   const professionalTerms = {
     html:[
       ["html-advanced-1","Accessible name","The text or semantic label assistive technology uses to identify a control.","accessible label","Advanced","An accessible name identifies a control; visible text and aria-label are possible sources, but redundant or conflicting labels can confuse."],

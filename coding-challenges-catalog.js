@@ -529,8 +529,17 @@
     for (const item of track.challenges) challenges.push(makeWalkthroughChallenge(track, item, 1));
   }
 
-  if (commonTracks.length + 1 !== 12 || walkthroughTracks.length !== 18) {
-    throw new Error("The starter catalog must cover 12 runner-backed and 18 walkthrough tracks.");
+  const declaredTrackIds = [...commonTracks.map((track) => track.id), "sql", ...walkthroughTracks.map((track) => track.id)];
+  const registeredCourseIds = Object.values(CODECADEMY_COURSES || {}).map((course) => course.id);
+  const registeredWalkthroughCount = Object.values(CODECADEMY_COURSES || {}).filter((course) =>
+    course.catalog?.executionMode === "walkthrough"
+  ).length;
+  const existingAndNewChallengeIds = [...registry.map((challenge) => challenge.id), ...challenges.map((challenge) => challenge.id)];
+  if (commonTracks.length + 1 !== 12 || walkthroughTracks.length < 18 || registeredWalkthroughCount < 18 ||
+      new Set(declaredTrackIds).size !== declaredTrackIds.length ||
+      new Set(registeredCourseIds).size !== registeredCourseIds.length ||
+      new Set(existingAndNewChallengeIds).size !== existingAndNewChallengeIds.length) {
+    throw new Error("Challenge catalog integrity failed: expected 12 runner tracks, at least 18 registered walkthrough tracks, and unique track/challenge IDs.");
   }
   register(challenges);
   if (typeof document !== "undefined" && document.readyState === "loading" && document.currentScript &&

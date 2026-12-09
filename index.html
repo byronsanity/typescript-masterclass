@@ -86,6 +86,11 @@
         <span id="exam-rating-badge" class="exam-rating-badge" aria-label="Current track exam tier and rating">Beginner · 1000</span>
       </button>
 
+      <button class="btn-cc learning-hub-launch" id="btn-open-learning-hub" type="button" title="Explore cross-language skills, roadmaps, and deliberate practice" aria-haspopup="dialog" aria-controls="modal-learning-hub">
+        <span aria-hidden="true">◆</span>
+        <span>Learning Hub</span>
+      </button>
+
       <button class="btn-cc quick-jump-launch" id="btn-open-quick-jump" type="button" title="Quick Jump (Ctrl+K or Cmd+K)" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" aria-controls="modal-quick-jump">
         <span>Quick Jump</span><kbd>Ctrl K</kbd>
       </button>
@@ -868,6 +873,26 @@
     </div>
   </div>
 
+  <!-- MODAL: CROSS-LANGUAGE LEARNING HUB -->
+  <div class="cc-modal learning-hub-modal" id="modal-learning-hub" aria-hidden="true">
+    <section class="cc-modal-box learning-hub-dialog" role="dialog" aria-modal="true" aria-labelledby="learning-hub-title" tabindex="-1">
+      <header class="learning-hub-heading">
+        <div><p class="learning-hub-eyebrow">Study workspace</p><h2 id="learning-hub-title">Learning Hub</h2></div>
+        <button class="btn-close-modal" id="btn-close-learning-hub" type="button" aria-label="Close Learning Hub">Close</button>
+      </header>
+      <p id="learning-hub-status" class="learning-hub-status" role="status" aria-live="polite"></p>
+      <div class="learning-hub-tabs" role="tablist" aria-label="Learning Hub views">
+        <button type="button" role="tab" id="hub-tab-atlas" aria-controls="learning-hub-view" aria-selected="true" tabindex="0" data-hub-view="atlas">Skill Atlas</button>
+        <button type="button" role="tab" id="hub-tab-roadmaps" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="roadmaps">Roadmaps</button>
+        <button type="button" role="tab" id="hub-tab-bridge" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="bridge">Language Bridge</button>
+        <button type="button" role="tab" id="hub-tab-dojo" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="dojo">Technique Dojo</button>
+        <button type="button" role="tab" id="hub-tab-daily" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="daily">Daily Plan</button>
+        <button type="button" role="tab" id="hub-tab-passport" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="passport">Skill Passport</button>
+      </div>
+      <section id="learning-hub-view" class="learning-hub-view" role="tabpanel" aria-labelledby="hub-tab-atlas" tabindex="0"></section>
+    </section>
+  </div>
+
   <!-- MODAL: KEYBOARD QUICK JUMP -->
   <div class="cc-modal quick-jump-modal" id="modal-quick-jump" aria-hidden="true">
     <div class="cc-modal-box quick-jump-box" role="dialog" aria-modal="true" aria-labelledby="quick-jump-title" tabindex="-1">
@@ -977,6 +1002,11 @@
   <script src="lesson-retention-curriculum.js"></script>
   <script src="adaptive-exam-engine.js"></script>
   <script src="skill-runtime-checks.js"></script>
+  <script src="skill-atlas-catalog.js"></script>
+  <script src="skill-atlas-walkthrough.js"></script>
+  <script src="technique-dojo-catalog.js"></script>
+  <script src="technique-dojo-walkthrough.js"></script>
+  <script src="learning-hub.js"></script>
   <script src="app-hardening.js"></script>
 </body>
 </html>

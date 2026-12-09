@@ -2686,8 +2686,44 @@ class PolyglotApp {
     if (key === "cc_completed_lessons" || key === "cc_study_topics" || key === "polyglot_study_topics_v1" || key.startsWith("cc_passed_tasks_")) return "string-array";
     if (key === "cc_socratic_notes") return "string-map";
     if (key === "cc_diagnostic_drafts") return "diagnostic-map";
+    if (key === "cc_learning_hub_v1") return "learning-hub";
     if (["cc_spaced_reviews", "cc_coding_evidence", "cc_socratic_solved", "cc_socratic_answers", "cc_diagnostic_results", "cc_learning_notebook", "cc_lesson_retention_v1", "cc_independent_evidence", "cc_external_practice", "cc_portfolio_entries", "cc_challenge_bank_progress_v1", "cc_adaptive_exam_v1"].includes(key) || key.startsWith("cc_capstone_reflection_")) return "record-map";
     return null;
+  }
+
+  isValidLearningHubRecord(value) {
+    const plainObject = (item) => item !== null && typeof item === "object" && !Array.isArray(item) && Object.getPrototypeOf(item) === Object.prototype;
+    const validDate = (item) => typeof item === "string" && Number.isFinite(Date.parse(item));
+    const integerBetween = (item, min, max) => Number.isSafeInteger(item) && item >= min && item <= max;
+    const safeMapKey = (item) => typeof item === "string" && item.length > 0 && item.length <= 240 && !["__proto__", "constructor", "prototype"].includes(item);
+    if (!plainObject(value) || Object.keys(value).some((field) => !["goals", "streak", "planHistory", "dojo", "atlasNotes", "updatedAt"].includes(field))) return false;
+    if (!plainObject(value.goals) || Object.keys(value.goals).some((field) => field !== "dailyMinutes") ||
+        !integerBetween(value.goals.dailyMinutes, 5, 240)) return false;
+    if (!plainObject(value.streak) || Object.keys(value.streak).some((field) => !["current", "best", "lastCompletedDate"].includes(field)) ||
+        !integerBetween(value.streak.current, 0, 100000) || !integerBetween(value.streak.best, value.streak.current, 100000) ||
+        !(value.streak.lastCompletedDate === null || (typeof value.streak.lastCompletedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.streak.lastCompletedDate)))) return false;
+    if (!Array.isArray(value.planHistory) || value.planHistory.length > 90) return false;
+    const planDates = new Set();
+    const validSteps = new Set(["review", "exam", "challenge", "dojo", "reflection"]);
+    for (const plan of value.planHistory) {
+      if (!plainObject(plan) || Object.keys(plan).some((field) => !["date", "completedSteps", "reflection", "completedAt"].includes(field)) ||
+          typeof plan.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(plan.date) || planDates.has(plan.date) ||
+          !Array.isArray(plan.completedSteps) || plan.completedSteps.length > 5 ||
+          plan.completedSteps.some((step) => !validSteps.has(step)) || new Set(plan.completedSteps).size !== plan.completedSteps.length ||
+          typeof plan.reflection !== "string" || plan.reflection.length > 1000 ||
+          !(plan.completedAt === null || validDate(plan.completedAt))) return false;
+      planDates.add(plan.date);
+    }
+    if (!plainObject(value.dojo) || Object.keys(value.dojo).length > 10000) return false;
+    for (const [kataId, record] of Object.entries(value.dojo)) {
+      if (!safeMapKey(kataId) || !plainObject(record) || Object.keys(record).some((field) => !["attempts", "bestScore", "lastAt"].includes(field)) ||
+          !integerBetween(record.attempts, 0, 10000000) || !integerBetween(record.bestScore, 0, 100) || !validDate(record.lastAt)) return false;
+    }
+    if (!plainObject(value.atlasNotes) || Object.keys(value.atlasNotes).length > 500) return false;
+    for (const [noteId, note] of Object.entries(value.atlasNotes)) {
+      if (!safeMapKey(noteId) || typeof note !== "string" || note.length > 500) return false;
+    }
+    return validDate(value.updatedAt);
   }
 
   isValidAdaptiveExamRecord(courseId, value) {
@@ -2747,6 +2783,12 @@ class PolyglotApp {
     catch { return fail("saved JSON could not be parsed"); }
     const plainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
     const safeMapKey = (item) => typeof item === "string" && item.length > 0 && item.length <= 240 && !["__proto__", "constructor", "prototype"].includes(item);
+
+    if (key === "cc_learning_hub_v1") {
+      return this.isValidLearningHubRecord(parsed)
+        ? { valid: true, value: parsed }
+        : fail("Learning Hub data does not match its size-limited schema");
+    }
 
     if (kind === "string-array") {
       if (!Array.isArray(parsed)) return fail("saved value must be an array");
@@ -2828,7 +2870,50 @@ class PolyglotApp {
     const restored = incoming.value;
     if (current === undefined) return backupRaw;
     let combined;
-    if (kind === "string-array") {
+    if (kind === "learning-hub") {
+      const localIsNewer = (Date.parse(current.updatedAt) || 0) >= (Date.parse(restored.updatedAt) || 0);
+      const preferred = localIsNewer ? current : restored;
+      const other = localIsNewer ? restored : current;
+      const dojo = { ...other.dojo, ...preferred.dojo };
+      for (const [kataId, record] of Object.entries(other.dojo)) {
+        const localRecord = dojo[kataId];
+        if (!localRecord) continue;
+        dojo[kataId] = {
+          attempts: Math.max(localRecord.attempts, record.attempts),
+          bestScore: Math.max(localRecord.bestScore, record.bestScore),
+          lastAt: Date.parse(localRecord.lastAt) >= Date.parse(record.lastAt) ? localRecord.lastAt : record.lastAt
+        };
+      }
+      const boundedDojo = Object.fromEntries(Object.entries(dojo)
+        .sort((left, right) => Date.parse(right[1].lastAt) - Date.parse(left[1].lastAt))
+        .slice(0, 10000));
+      const plansByDate = new Map();
+      [...current.planHistory, ...restored.planHistory].forEach((plan) => {
+        const previous = plansByDate.get(plan.date);
+        if (!previous) {
+          plansByDate.set(plan.date, plan);
+          return;
+        }
+        const previousTime = Date.parse(previous.completedAt || "") || 0;
+        const nextTime = Date.parse(plan.completedAt || "") || 0;
+        const latest = nextTime > previousTime ? plan : previous;
+        plansByDate.set(plan.date, {
+          ...latest,
+          completedSteps: [...new Set([...previous.completedSteps, ...plan.completedSteps])],
+          reflection: latest.reflection || previous.reflection || plan.reflection
+        });
+      });
+      const atlasNoteEntries = Object.entries(other.atlasNotes).filter(([noteId]) => !Object.hasOwn(preferred.atlasNotes, noteId));
+      const atlasNotes = Object.fromEntries([...atlasNoteEntries, ...Object.entries(preferred.atlasNotes)].slice(-500));
+      combined = {
+        goals: preferred.goals,
+        streak: preferred.streak,
+        planHistory: [...plansByDate.values()].sort((left, right) => left.date.localeCompare(right.date)).slice(-90),
+        dojo: boundedDojo,
+        atlasNotes,
+        updatedAt: localIsNewer ? current.updatedAt : restored.updatedAt
+      };
+    } else if (kind === "string-array") {
       combined = [...new Set([...current, ...restored])];
     } else if (kind === "string-map") {
       combined = { ...restored, ...current };

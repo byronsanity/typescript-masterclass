@@ -13,9 +13,11 @@ const COURSE_ORIGINS = new Set([
 const MAX_SOURCE_BYTES = 64 * 1024;
 const MAX_REQUEST_BYTES = MAX_SOURCE_BYTES + 20 * 1024;
 const MAX_OUTPUT_BYTES = 48 * 1024;
+const MAX_RUNTIME_PROBE_BYTES = 16 * 1024;
 // Bound simultaneous learner processes; excess requests are rejected instead of queued.
 const MAX_CONCURRENT_CHILD_PROCESSES = 4;
 let activeRunnerProcesses = 0;
+const RUNTIME_COMMANDS = Object.create(null);
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -24,8 +26,25 @@ const MIME_TYPES = {
 
 function probe(command, args, pattern) {
   try {
-    const result = spawnSync(command, args, { encoding: "utf8", timeout: 1800, windowsHide: true });
+    const result = spawnSync(command, args, { encoding: "utf8", timeout: 1800, maxBuffer: MAX_RUNTIME_PROBE_BYTES, windowsHide: true, shell: false });
     return result.status === 0 && pattern.test(`${result.stdout || ""}\n${result.stderr || ""}`);
+  } catch { return false; }
+}
+
+function probeFirst(runtimeId, candidates, args, pattern) {
+  for (const command of candidates) {
+    if (probe(command, args, pattern)) {
+      RUNTIME_COMMANDS[runtimeId] = command;
+      return command;
+    }
+  }
+  return null;
+}
+
+function commandResponds(command, args) {
+  try {
+    const result = spawnSync(command, args, { encoding: "utf8", timeout: 1800, maxBuffer: MAX_RUNTIME_PROBE_BYTES, windowsHide: true, shell: false });
+    return !result.error && result.status !== null;
   } catch { return false; }
 }
 
@@ -33,6 +52,28 @@ function runtimeInventory() {
   let sqlite = false;
   try { sqlite = typeof require("node:sqlite").DatabaseSync === "function"; } catch { /* Older Node release. */ }
   const tsCompiler = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
+  const lua = probeFirst("lua", ["lua", "lua5.4", "lua54", "luajit"], ["-v"], /Lua(?:\s+5\.(?:[2-9]|\d{2,})|JIT\s+\d)/i);
+  const perl = probeFirst("perl", ["perl"], ["-v"], /This is perl/i);
+  const rscript = probeFirst("r", ["Rscript"], ["--version"], /Rscript\s+\(R\)\s+version/i);
+  const julia = probeFirst("julia", ["julia"], ["--version"], /julia\s+version/i);
+  const dart = probeFirst("dart", ["dart"], ["--version"], /Dart SDK version/i);
+  const kotlinCompiler = probeFirst("kotlin-compiler", ["kotlinc"], ["-version"], /kotlinc|kotlin compiler/i);
+  const javaRuntime = probeFirst("kotlin-java", ["java"], ["-version"], /version\s+\"?\d/i);
+  const groovy = probeFirst("groovy", ["groovy"], ["--version"], /Groovy Version:/i);
+  const haskell = probeFirst("haskell", ["ghc"], ["--numeric-version"], /^\d+\.\d+/m);
+  const elixir = probeFirst("elixir", ["elixir"], ["--version"], /Elixir\s+\d/i);
+  const erlang = probeFirst("erlang", ["erl"], ["-noshell", "-eval", "io:format(\"~s~n\", [erlang:system_info(otp_release)]), halt()."], /^\d+/m);
+  const erlangCompiler = commandResponds("erlc", ["-version"]) ? "erlc" : null;
+  const ocaml = probeFirst("ocaml", ["ocamlc"], ["-version"], /^\d+\.\d+/m);
+  const fortran = probeFirst("fortran", ["gfortran", "flang-new", "flang"], ["--version"], /GNU Fortran|flang(?:-new)? version/i);
+  const zig = probeFirst("zig", ["zig"], ["version"], /^\d+\.\d+/m);
+  const nim = probeFirst("nim", ["nim"], ["--version"], /Nim Compiler Version\s+\d/i);
+  const crystal = probeFirst("crystal", ["crystal"], ["--version"], /Crystal\s+\d/i);
+  const powershell = probeFirst("powershell", ["pwsh"], ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "$PSVersionTable.PSVersion.ToString()"], /^\d+\.\d+/m);
+  const kotlinAvailable = Boolean(kotlinCompiler && javaRuntime);
+  if (kotlinAvailable) RUNTIME_COMMANDS.kotlin = { compiler: kotlinCompiler, runner: javaRuntime };
+  const erlangAvailable = Boolean(erlang && erlangCompiler);
+  if (erlangAvailable) RUNTIME_COMMANDS.erlang = { compiler: erlangCompiler, runner: erlang };
   return {
     javascript: { available: true, label: `Node.js ${process.versions.node}`, detail: "JavaScript runs with Node.js." },
     typescript: { available: fs.existsSync(tsCompiler), label: "TypeScript compiler", detail: fs.existsSync(tsCompiler) ? "TypeScript is compiled and type-checked locally." : "Run npm install to add the project's TypeScript compiler." },
@@ -45,7 +86,23 @@ function runtimeInventory() {
     cpp: { available: probe("g++", ["--version"], /g\+\+/i) || probe("clang++", ["--version"], /clang version/i), label: "C++ compiler", detail: "Install a C++20 g++ or clang++ compiler, then restart npm start." },
     csharp: { available: (() => { try { return spawnSync("dotnet", ["--list-sdks"], { encoding: "utf8", timeout: 1800, windowsHide: true }).stdout.trim().length > 0; } catch { return false; } })(), label: ".NET SDK", detail: "Install the .NET SDK (8 or newer). A runtime alone cannot compile C# lessons; restart npm start after installation." },
     ruby: { available: probe("ruby", ["--version"], /ruby\s/i), label: "Ruby", detail: "Install Ruby and make the ruby command available on PATH, then restart npm start." },
-    c: { available: probe("gcc", ["--version"], /gcc/i) || probe("clang", ["--version"], /clang version/i), label: "C compiler", detail: "Install GCC or Clang and make gcc or clang available on PATH, then restart npm start." }
+    c: { available: probe("gcc", ["--version"], /gcc/i) || probe("clang", ["--version"], /clang version/i), label: "C compiler", detail: "Install GCC or Clang and make gcc or clang available on PATH, then restart npm start." },
+    lua: { available: Boolean(lua), label: "Lua interpreter", detail: "Install Lua 5.2+ or LuaJIT and make lua available on PATH, then restart npm start." },
+    perl: { available: Boolean(perl), label: "Perl interpreter", detail: "Install Perl 5 and make perl available on PATH, then restart npm start." },
+    r: { available: Boolean(rscript), label: "Rscript", detail: "Install R and make Rscript available on PATH, then restart npm start." },
+    julia: { available: Boolean(julia), label: "Julia", detail: "Install Julia and make julia available on PATH, then restart npm start." },
+    dart: { available: Boolean(dart), label: "Dart SDK", detail: "Install the Dart SDK and make dart available on PATH, then restart npm start." },
+    kotlin: { available: kotlinAvailable, label: "Kotlin compiler and Java runtime", detail: kotlinAvailable ? "Kotlin sources are compiled to a temporary runnable JAR." : "Install a directly launchable kotlinc compiler and Java runtime, add them to PATH, then restart npm start. Windows batch-only launchers are not invoked through a shell." },
+    groovy: { available: Boolean(groovy), label: "Groovy", detail: "Install Groovy with a directly launchable groovy command and make it available on PATH, then restart npm start." },
+    haskell: { available: Boolean(haskell), label: "GHC Haskell compiler", detail: "Install GHC and make ghc available on PATH, then restart npm start." },
+    elixir: { available: Boolean(elixir), label: "Elixir", detail: "Install Elixir with Erlang/OTP and make elixir available on PATH, then restart npm start." },
+    erlang: { available: erlangAvailable, label: "Erlang/OTP compiler and runtime", detail: erlangAvailable ? "Erlang modules are compiled and run in the temporary lesson directory." : "Install Erlang/OTP with erl and erlc available on PATH, then restart npm start." },
+    ocaml: { available: Boolean(ocaml), label: "OCaml compiler", detail: "Install OCaml and make ocamlc available on PATH, then restart npm start." },
+    fortran: { available: Boolean(fortran), label: "Fortran compiler", detail: "Install gfortran or Flang and make the compiler available on PATH, then restart npm start." },
+    zig: { available: Boolean(zig), label: "Zig compiler", detail: "Install Zig and make zig available on PATH, then restart npm start." },
+    nim: { available: Boolean(nim), label: "Nim compiler", detail: "Install Nim and a supported C compiler, then make nim available on PATH and restart npm start." },
+    crystal: { available: Boolean(crystal), label: "Crystal compiler", detail: "Install Crystal and make crystal available on PATH, then restart npm start." },
+    powershell: { available: Boolean(powershell), label: "PowerShell 7 (pwsh)", detail: "Install PowerShell 7 and make pwsh available on PATH, then restart npm start." }
   };
 }
 
@@ -142,7 +199,13 @@ function runProcess(command, args, options = {}) {
 }
 
 function safeEnv(directory) {
-  const env = { PATH: process.env.PATH || "", TEMP: directory, TMP: directory, TMPDIR: directory, DOTNET_CLI_HOME: directory, NUGET_PACKAGES: path.join(directory, ".nuget") };
+  const env = {
+    PATH: process.env.PATH || "", TEMP: directory, TMP: directory, TMPDIR: directory,
+    HOME: directory, USERPROFILE: directory, APPDATA: directory, LOCALAPPDATA: directory,
+    DOTNET_CLI_HOME: directory, NUGET_PACKAGES: path.join(directory, ".nuget"),
+    JULIA_DEPOT_PATH: path.join(directory, ".julia"), PUB_CACHE: path.join(directory, ".pub-cache"),
+    DART_SUPPRESS_ANALYTICS: "true", ERL_CRASH_DUMP: path.join(directory, "erl_crash.dump")
+  };
   ["SystemRoot", "WINDIR", "DOTNET_ROOT", "JAVA_HOME", "GOROOT", "GOPATH", "RUSTUP_HOME", "CARGO_HOME", "VCToolsInstallDir", "INCLUDE", "LIB"].forEach(key => {
     if (process.env[key]) env[key] = process.env[key];
   });
@@ -333,7 +396,12 @@ async function runSql(code, harness = "", prefix = "", suppliedBindings) {
 }
 
 function getExtension(language, filename) {
-  const extensions = { javascript: ".js", typescript: ".ts", python: ".py", sql: ".sql", rust: ".rs", go: ".go", java: ".java", php: ".php", cpp: ".cpp", csharp: ".cs", ruby: ".rb", c: ".c" };
+  const extensions = {
+    javascript: ".js", typescript: ".ts", python: ".py", sql: ".sql", rust: ".rs", go: ".go", java: ".java",
+    php: ".php", cpp: ".cpp", csharp: ".cs", ruby: ".rb", c: ".c", lua: ".lua", perl: ".pl", r: ".R",
+    julia: ".jl", dart: ".dart", kotlin: ".kt", groovy: ".groovy", haskell: ".hs", elixir: ".exs",
+    erlang: ".erl", ocaml: ".ml", fortran: ".f90", zig: ".zig", nim: ".nim", crystal: ".cr", powershell: ".ps1"
+  };
   const ext = path.extname(String(filename || ""));
   return ext === extensions[language] ? ext : extensions[language];
 }
@@ -344,17 +412,68 @@ async function executeLesson(language, source, filename, stdin, harness = "", pr
   const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "polyglot-lesson-"));
   const env = safeEnv(directory);
   const extension = getExtension(language, filename);
-  const file = path.join(directory, `Main${extension}`);
+  // Erlang module names must match their source file basename; keep this generated.
+  const file = path.join(directory, language === "erlang" ? `main${extension}` : `Main${extension}`);
   const write = (name, contents) => fs.promises.writeFile(path.join(directory, name), contents, "utf8");
   const execute = async (command, args, options = {}) => {
     const result = await runProcess(command, args, { cwd: directory, env, stdin, timeout: options.timeout || 5000 });
     return { ...result, durationMs: elapsedMs() };
+  };
+  const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
+  const compileAndRun = async (compiler, compileArgs, runner, runArgs, compileTimeout = 15000) => {
+    const compiled = await execute(compiler, compileArgs, { timeout: compileTimeout });
+    if (!compiled.ok) return { ...compiled, stage: "compile" };
+    const result = await execute(runner, runArgs);
+    return { ...result, stage: "run" };
   };
   try {
     const phpPrefix = language === "php" && /\?>\s*$/.test(prefix) && !/^\s*<\?php/i.test(source) ? `${prefix}\n<?php\n` : prefix;
     await write(path.basename(file), `${phpPrefix}${source}${harness ? `\n\n${harness}` : ""}`);
     if (language === "javascript") return await execute(process.execPath, [file]);
     if (language === "ruby") return await execute("ruby", [file]);
+    if (language === "lua") return { ...(await execute(RUNTIME_COMMANDS.lua, [file])), stage: "run" };
+    if (language === "perl") return { ...(await execute(RUNTIME_COMMANDS.perl, [file])), stage: "run" };
+    if (language === "r") return { ...(await execute(RUNTIME_COMMANDS.r, ["--vanilla", file])), stage: "run" };
+    if (language === "julia") return { ...(await execute(RUNTIME_COMMANDS.julia, ["--startup-file=no", "--history-file=no", file])), stage: "run" };
+    if (language === "groovy") return { ...(await execute(RUNTIME_COMMANDS.groovy, [file])), stage: "run" };
+    if (language === "elixir") return { ...(await execute(RUNTIME_COMMANDS.elixir, [file])), stage: "run" };
+    if (language === "powershell") return { ...(await execute(RUNTIME_COMMANDS.powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", file])), stage: "run" };
+    if (language === "kotlin") {
+      const jarFile = path.join(directory, "lesson.jar");
+      return await compileAndRun(RUNTIME_COMMANDS.kotlin.compiler, [file, "-include-runtime", "-d", jarFile], RUNTIME_COMMANDS.kotlin.runner, ["-jar", jarFile]);
+    }
+    if (language === "haskell") {
+      return await compileAndRun(RUNTIME_COMMANDS.haskell, ["-v0", "-outputdir", directory, "-o", outputFile, file], outputFile, []);
+    }
+    if (language === "erlang") {
+      const compiled = await execute(RUNTIME_COMMANDS.erlang.compiler, ["-o", directory, file], { timeout: 15000 });
+      if (!compiled.ok) return { ...compiled, stage: "compile" };
+      const result = await execute(RUNTIME_COMMANDS.erlang.runner, ["-noshell", "-pa", directory, "-s", "main", "start", "-s", "init", "stop"]);
+      return { ...result, stage: "run" };
+    }
+    if (language === "ocaml") {
+      return await compileAndRun(RUNTIME_COMMANDS.ocaml, ["-o", outputFile, file], outputFile, []);
+    }
+    if (language === "fortran") {
+      return await compileAndRun(RUNTIME_COMMANDS.fortran, [file, "-o", outputFile], outputFile, [], 20000);
+    }
+    if (language === "zig") {
+      const localCache = path.join(directory, ".zig-cache");
+      const globalCache = path.join(directory, ".zig-global-cache");
+      return await compileAndRun(RUNTIME_COMMANDS.zig, ["build-exe", file, `--cache-dir=${localCache}`, `--global-cache-dir=${globalCache}`, `-femit-bin=${outputFile}`], outputFile, [], 30000);
+    }
+    if (language === "nim") {
+      return await compileAndRun(RUNTIME_COMMANDS.nim, ["c", "--hints:off", "--warnings:off", `--nimcache:${path.join(directory, ".nimcache")}`, `--out:${outputFile}`, file], outputFile, [], 20000);
+    }
+    if (language === "crystal") {
+      return await compileAndRun(RUNTIME_COMMANDS.crystal, ["build", file, "-o", outputFile], outputFile, [], 20000);
+    }
+    if (language === "dart") {
+      const compiled = await execute(RUNTIME_COMMANDS.dart, ["compile", "exe", file, "-o", outputFile], { timeout: 30000 });
+      if (!compiled.ok) return { ...compiled, stage: "compile" };
+      const result = await execute(outputFile, []);
+      return { ...result, stage: "run" };
+    }
     if (language === "typescript") {
       if (!RUNTIMES.typescript.available) return { ok: false, stdout: "", stderr: RUNTIMES.typescript.detail, exitCode: -1, durationMs: elapsedMs(), timedOut: false, outputTruncated: false };
       const tsc = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
@@ -377,7 +496,6 @@ async function executeLesson(language, source, filename, stdin, harness = "", pr
     }
     if (language === "c") {
       const compiler = probe("gcc", ["--version"], /gcc/i) ? "gcc" : "clang";
-      const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
       const compiled = await execute(compiler, ["-std=c17", "-Wall", "-Wextra", "-Wpedantic", file, "-o", outputFile], { timeout: 10000 });
       if (!compiled.ok) return { ...compiled, stage: "compile" };
       const result = await execute(outputFile, []);
@@ -385,14 +503,12 @@ async function executeLesson(language, source, filename, stdin, harness = "", pr
     }
     if (language === "cpp") {
       const compiler = probe("g++", ["--version"], /g\+\+/i) ? "g++" : "clang++";
-      const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
       const compiled = await execute(compiler, ["-std=c++20", "-Wall", "-Wextra", "-pedantic", file, "-o", outputFile], { timeout: 10000 });
       if (!compiled.ok) return { ...compiled, stage: "compile" };
       const result = await execute(outputFile, []);
       return { ...result, stage: "run" };
     }
     if (language === "rust") {
-      const outputFile = path.join(directory, process.platform === "win32" ? "lesson.exe" : "lesson");
       const compiled = await execute("rustc", ["--edition=2021", file, "-o", outputFile], { timeout: 10000 });
       if (!compiled.ok) return { ...compiled, stage: "compile" };
       const result = await execute(outputFile, []);

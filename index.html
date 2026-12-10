@@ -778,8 +778,16 @@
               <option value="gauntlet">Timed Mastery Gauntlet</option>
               <option value="weak-spots">Weak-Spot Remediation</option>
               <option value="polyglot-mix">Cross-Track Mix (Supplemental)</option>
+              <option value="tech-stacks">Tech Stack Architecture Study</option>
             </select>
           </label>
+          <fieldset id="exam-tech-stack-options" class="exam-mode-options exam-tech-stack-options" hidden>
+            <legend>Tech stacks</legend>
+            <label for="exam-tech-stack-select">Choose one or more stacks
+              <select id="exam-tech-stack-select" multiple size="6" aria-describedby="exam-tech-stack-help"></select>
+            </label>
+            <p id="exam-tech-stack-help">Leave all options unselected to rotate through the full catalog. This is a walkthrough architecture exam; no stack code is run or deployed.</p>
+          </fieldset>
           <div id="exam-gauntlet-options" class="exam-mode-options" hidden>
             <label for="exam-timer-minutes">Timer
               <select id="exam-timer-minutes"><option value="10">10 minutes</option><option value="20">20 minutes</option></select>
@@ -888,6 +896,7 @@
         <button type="button" role="tab" id="hub-tab-dojo" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="dojo">Technique Dojo</button>
         <button type="button" role="tab" id="hub-tab-daily" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="daily">Daily Plan</button>
         <button type="button" role="tab" id="hub-tab-passport" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="passport">Skill Passport</button>
+        <button type="button" role="tab" id="hub-tab-tech-stacks" aria-controls="learning-hub-view" aria-selected="false" tabindex="-1" data-hub-view="tech-stacks">Tech Stacks</button>
       </div>
       <section id="learning-hub-view" class="learning-hub-view" role="tabpanel" aria-labelledby="hub-tab-atlas" tabindex="0"></section>
     </section>
@@ -1000,6 +1009,7 @@
   <script src="deep-learning-curriculum.js"></script>
   <script src="curriculum-paths.js"></script>
   <script src="lesson-retention-curriculum.js"></script>
+  <script src="tech-stacks-catalog.js"></script>
   <script src="adaptive-exam-engine.js"></script>
   <script src="skill-runtime-checks.js"></script>
   <script src="skill-atlas-catalog.js"></script>

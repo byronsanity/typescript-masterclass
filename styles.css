@@ -3850,3 +3850,34 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   .learning-hub-dialog *, .learning-hub-dialog *::before, .learning-hub-dialog *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.hub-stack-domain-pills { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+.hub-stack-domain-pill { min-width: 0; max-width: 100%; white-space: normal; text-align: left; }
+.hub-stack-domain-pill[aria-pressed="true"] { border-color: var(--accent-cyan); background: color-mix(in srgb, var(--accent-cyan) 18%, var(--bg-card)); color: var(--text-primary); }
+.hub-stack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 10px; min-width: 0; }
+.hub-stack-card, .hub-stack-section { min-width: 0; margin: 10px 0; padding: 13px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-card); }
+.hub-stack-card { display: grid; align-content: start; gap: 7px; }
+.hub-stack-domain { width: fit-content; max-width: 100%; padding: 3px 8px; border: 1px solid var(--border-subtle); border-radius: 999px; color: var(--hub-info-text); font-size: 11px; font-weight: 800; overflow-wrap: anywhere; }
+.hub-stack-title { justify-self: start; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 17px; font-weight: 800; text-align: left; text-decoration: underline; text-decoration-color: var(--accent-cyan); cursor: pointer; overflow-wrap: anywhere; }
+.hub-stack-tagline, .hub-stack-summary, .hub-stack-course-links { margin: 0; color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; }
+.hub-stack-tech-list { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.hub-stack-tech-pill { max-width: 100%; padding: 3px 7px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-pane-editor); color: var(--text-primary); font-size: 11px; overflow-wrap: anywhere; }
+.hub-stack-course-links { font-size: 12px; }
+.hub-stack-actions > button { max-width: 100%; overflow-wrap: anywhere; }
+.hub-stack-layers { display: grid; gap: 8px; padding-left: 24px; }
+.hub-stack-layer { min-width: 0; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-pane-editor); }
+.hub-stack-layer p, .hub-stack-section > p { color: var(--text-secondary); line-height: 1.55; overflow-wrap: anywhere; }
+.hub-stack-flow { max-width: 100%; margin: 8px 0; overflow: auto; padding: 11px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-pane-terminal); color: #f8fafc; font: 12px/1.55 var(--font-mono); white-space: pre; overscroll-behavior-x: contain; }
+.hub-stack-flow-steps { display: grid; gap: 6px; padding-left: 24px; color: var(--text-secondary); }
+.hub-stack-failure { padding: 9px; border-left: 3px solid var(--accent-yellow); background: color-mix(in srgb, var(--accent-yellow) 9%, var(--bg-card)); }
+.exam-tech-stack-options select { min-height: 124px; }
+.exam-tech-stack-options optgroup { color: var(--text-primary); }
+@media (max-width: 768px) {
+  .hub-stack-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+  .hub-stack-domain-pills { gap: 6px; }
+}
+@media (max-width: 480px) {
+  .hub-stack-grid { grid-template-columns: minmax(0, 1fr); }
+  .hub-stack-domain-pill { flex: 1 1 calc(50% - 6px); }
+  .hub-stack-actions > button { flex: 1 1 100%; }
+  .hub-stack-card, .hub-stack-section { padding: 10px; }
+}

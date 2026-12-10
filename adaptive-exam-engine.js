@@ -123,9 +123,11 @@
   function choiceRows(labels,answer,why){return labels.map(function(t,i){const id=String.fromCharCode(65+i);return{id:id,label:id,text:String(t),whyWrong:i===answer?null:why[i],whyCorrect:i===answer?why[i]:undefined};});}
   function mcq(a){
     const choices=choiceRows(a.options,a.answer,a.why||[]);
-    return{format:"mcq",prompt:a.prompt,code:a.code||"",input:a.input,choices:choices,correctAnswer:choices[a.answer].id,expectedDisplay:choices[a.answer].text,
+    const q={format:"mcq",prompt:a.prompt,code:a.code||"",input:a.input,choices:choices,correctAnswer:choices[a.answer].id,expectedDisplay:choices[a.answer].text,
       workedTrace:a.trace||[],mentalModel:a.model||"Trace the current state after each operation.",edgeCaseRule:a.edge||"Check empty input and the boundary values.",
       explanation:a.explanation||choices[a.answer].whyCorrect,relatedLessonId:a.lesson||null,relatedChallengeId:a.challenge||null,linkedSkillId:a.skill||a.topic};
+    if(a.stackVariantKey)q.stackVariantKey=a.stackVariantKey;
+    return q;
   }
   function conceptDistractors(id,excludeTerm){
     const out=[],seen=new Set(),add=function(value){
@@ -966,12 +968,242 @@
       runnerRequiresInstalledToolchain:!walk,
       executionNote:walk?"Walkthrough-only: use the official external guidance listed here. The engine does not compile, run, or automatically grade code.":"The linked course is runner-backed when its optional runtime is installed; this question itself does not invoke the runner."};
   }
+  function techStackRecords(){
+    const catalog=root.POLYGLOT_TECH_STACKS;
+    return catalog&&Array.isArray(catalog.stacks)?catalog.stacks.filter(function(x){return x&&typeof x.id==="string";}):[];
+  }
+  function techStackById(id){return techStackRecords().find(function(stack){return stack.id===id;})||null;}
+  function techStackCourse(stack){
+    const valid=new Set(Object.keys(registry()));
+    return(stack.relatedCourseIds||[]).find(function(id){return valid.has(id);})||null;
+  }
+  function techStackFormat(num,seed){
+    const slot=(num-1)%4;
+    if(slot===0)return"mcq";
+    if(slot===1)return"order-steps";
+    if(slot===2)return"incident-decision";
+    return Math.floor((num-1)/4)%2===0?"bug-line":"trace-input";
+  }
+  function stackLayerName(layer){return layer.technology+" — "+layer.layerName;}
+  function stackMcq(stack,courseId,ctx,r,num,band,variantIndex,avoidVariantKey){
+    const layers=Array.isArray(stack.layers)?stack.layers:[];
+    if(layers.length<4)return mcq({topic:"tech-stacks",lesson:ctx.lesson,prompt:"Which boundary should own the responsibility named in the scenario?",
+      options:["The application layer","The data layer","The delivery layer","The observability layer"],answer:0,
+      why:["This question asks for the service that applies the stated domain rule.","Persistence stores durable state but does not decide the authorization rule.","Delivery routes or hosts traffic; it does not implement domain policy.","Observability records behavior but does not own the request decision."],
+      trace:["Read the responsibility in the scenario.","Separate policy decisions from storage, delivery, and measurement."],model:"Assign each responsibility to the layer that owns its contract."});
+    if(band==="Hard"){
+      const bottlenecks=stack.deepDiveNotes.scalingBottlenecks||[],focusIndex=bottlenecks.length?Math.abs(Number(variantIndex)||0)%bottlenecks.length:0;
+      let selectedIndex=focusIndex;
+      if(avoidVariantKey==="constraint:"+focusIndex&&bottlenecks.length>1)selectedIndex=(focusIndex+1)%bottlenecks.length;
+      const selectedBottleneck=bottlenecks[selectedIndex]||stack.tagline;
+      const others=techStackRecords().filter(function(x){return x.id!==stack.id;});
+      const hasRequiredLayer=function(candidate,required){
+        return(candidate.layers||[]).some(function(layer){
+          return layer.layerName===required.layerName&&layer.technology===required.technology;
+        });
+      };
+      const uniqueRequirements=layers.filter(function(layer){
+        return !others.some(function(candidate){return hasRequiredLayer(candidate,layer);});
+      });
+      const requirementPool=uniqueRequirements.length?uniqueRequirements:layers;
+      const requirementIndex=Math.abs(Number(variantIndex)||0)%requirementPool.length;
+      const requiredLayer=requirementPool[requirementIndex];
+      const eligible=others.filter(function(candidate){return !hasRequiredLayer(candidate,requiredLayer);});
+      const sameDomain=eligible.filter(function(x){return x.domain===stack.domain;});
+      const pool=(sameDomain.length>=3?sameDomain:eligible).slice(),alternatives=[];
+      while(pool.length&&alternatives.length<3){const item=pick(r,pool);alternatives.push(item);pool.splice(pool.indexOf(item),1);}
+      while(alternatives.length<3)alternatives.push(stack);
+      const candidates=[stack].concat(alternatives),options=[],why=[];
+      candidates.forEach(function(candidate,index){
+        options.push(candidate.name+" — "+candidate.tagline);
+        why.push(index===0?"This guide declares the required "+requiredLayer.layerName+" component ("+requiredLayer.technology+") and matches the stated use case: "+stack.deepDiveNotes.whenToUse:
+          candidate.name+" does not declare the required "+requiredLayer.layerName+" component ("+requiredLayer.technology+"); its other strengths cannot satisfy that explicit constraint.");
+      });
+      const order=options.map(function(_,i){return i;});
+      for(let i=order.length-1;i>0;i--){const j=Math.floor(r()*(i+1)),tmp=order[i];order[i]=order[j];order[j]=tmp;}
+      const orderedOptions=order.map(function(i){return options[i];}),orderedWhy=order.map(function(i){return why[i];});
+      const prompt="Hard architecture selection. The team has this constraint: "+stack.deepDiveNotes.whenToUse+" The design must use the "+requiredLayer.layerName+" component "+requiredLayer.technology+". Its scale/failure context is "+selectedBottleneck+" Which study guide satisfies the named component constraint and is the most direct starting fit? Compare declared components and use case, not popularity.";
+      return mcq({topic:"tech-stacks",lesson:ctx.lesson,prompt:prompt,options:orderedOptions,answer:order.indexOf(0),why:orderedWhy,
+        input:{useCase:stack.deepDiveNotes.whenToUse,requiredLayer:requiredLayer,scalingContext:selectedBottleneck},
+        trace:["Extract the named layer and exact technology requirement.","Compare each candidate's declared layers against that requirement.","Among candidates that satisfy it, match the stated use case, then validate operational and security constraints."],
+        model:"Stack selection is conditional: match workload and team constraints, then test the assumptions against the actual system.",
+        edge:"A matching study guide is not proof of suitability; benchmark and threat-model the deployed design.",explanation:"The selected guide's use case aligns most directly with the constraint; alternatives optimize different operating assumptions.",stackVariantKey:"constraint:"+selectedIndex,
+        });
+    }
+    let targetIndex=Math.floor(r()*layers.length);
+    if(band==="Easy"&&avoidVariantKey==="layer:"+targetIndex)targetIndex=(targetIndex+1)%layers.length;
+    const focus=layers[targetIndex];
+    if(band==="Easy"){
+      const choices=layers.map(stackLayerName),why=layers.map(function(layer,index){
+        return index===targetIndex?"This layer owns the requested "+focus.layerName.toLowerCase()+" responsibility: "+focus.role:
+          layer.technology+" is the "+layer.layerName+" layer; it is a real stack component but does not own the requested "+focus.layerName.toLowerCase()+" responsibility.";
+      });
+      return mcq({topic:"tech-stacks",lesson:ctx.lesson,prompt:"In "+stack.name+", which layer owns this responsibility: "+focus.role,
+        options:choices,answer:targetIndex,why:why,input:{responsibility:focus.role,layerIndex:targetIndex},stackVariantKey:"layer:"+targetIndex,
+        trace:["Name the responsibility in the prompt.","Compare it with each layer's stated role.","Select the layer whose role directly owns that responsibility."],
+        model:"A stack is a set of boundaries with different responsibilities; technology names alone do not define the boundary.",
+        edge:"Some products combine roles, but an answer should still identify the declared owner and its contract.",explanation:focus.technology+" is the "+focus.layerName+" layer for this responsibility."});
+    }
+    let secondIndex=(targetIndex+1+Math.floor(r()*(layers.length-1)))%layers.length;
+    if(avoidVariantKey==="pair:"+targetIndex+":"+secondIndex){secondIndex=(secondIndex+1)%layers.length;if(secondIndex===targetIndex)secondIndex=(secondIndex+1)%layers.length;}
+    const first=focus,second=layers[secondIndex],
+      pairs=[[first,second]],alternatives=[];
+    for(let i=0;i<layers.length;i++)for(let j=i+1;j<layers.length;j++){
+      const pair=[layers[i],layers[j]];
+      if(pair.includes(first)&&pair.includes(second))continue;
+      alternatives.push(pair);
+    }
+    while(alternatives.length&&pairs.length<4){const index=Math.floor(r()*alternatives.length);pairs.push(alternatives.splice(index,1)[0]);}
+    const options=pairs.map(function(pair){return pair[0].technology+" + "+pair[1].technology;}),answer=0,why=pairs.map(function(pair,index){
+      return index===answer?"Together these layers cover both "+first.layerName.toLowerCase()+" and "+second.layerName.toLowerCase()+" in the stated flow.":
+        "This pairing omits at least one required layer ("+first.layerName.toLowerCase()+" or "+second.layerName.toLowerCase()+"); its selected components own "+pair[0].layerName.toLowerCase()+" and "+pair[1].layerName.toLowerCase()+" instead.";
+    });
+    return mcq({topic:"tech-stacks",lesson:ctx.lesson,prompt:"Medium architecture trade-off for "+stack.name+": a request must satisfy both "+first.layerName.toLowerCase()+" ("+first.role+") and "+second.layerName.toLowerCase()+" ("+second.role+"). Which two-layer pairing covers both responsibilities?",
+      options:options,answer:answer,why:why,input:{requiredLayers:[first.layerName,second.layerName]},stackVariantKey:"pair:"+targetIndex+":"+secondIndex,
+      trace:["Split the scenario into its two responsibilities.","Map each responsibility to the stack layer that owns it.","Reject a pairing that substitutes another layer's role."],
+      model:"A multi-layer design question is solved by mapping each required responsibility to its owner, then checking the interaction boundary.",
+      edge:"Pairing two components does not guarantee a safe transaction or a performant query; verify their contract and failure behavior.",
+      explanation:"The matching pair covers both named responsibilities without confusing storage, delivery, or compute roles."});
+  }
+  function stackIncident(stack,r,band,ctx){
+    const modes=["cache stampede","N+1 query amplification","serverless cold-start burst","split-brain writer conflict","reentrancy callback"],
+      forced=stack.id==="evm-web3"?"reentrancy callback":stack.id==="graphql-federation"?"N+1 query amplification":stack.id==="aws-serverless"?"serverless cold-start burst":null,
+      mode=forced||pick(r,modes),rps=band==="Easy"?int(r,8,40):band==="Medium"?int(r,180,900):int(r,2500,12000),
+      payloadKb=band==="Easy"?int(r,1,8):band==="Medium"?int(r,16,128):int(r,256,2048),
+      consistency=band==="Easy"?"eventual reads are acceptable":pick(r,["read-your-writes is required","a single authoritative writer is required","stale data is acceptable for at most 30 seconds"]),
+      teamSize=band==="Easy"?int(r,4,8):band==="Medium"?int(r,3,6):int(r,1,3);
+    let scenario,decisionId,factors,rubric;
+    if(mode==="cache stampede"){
+      scenario="A cold shared cache receives "+rps+" requests/second with "+payloadKb+" KB responses. The origin is already near its connection limit; "+consistency+". A synchronized expiry causes concurrent misses.";
+      decisionId="coalesce-and-bound";factors=["coalesce","jitter","bound-origin","observe"];
+      rubric=[{id:"coalesce",text:"Coalesce same-key misses or use single-flight refresh.",feedback:"Use per-key request coalescing so one refresh serves concurrent readers."},{id:"jitter",text:"Add bounded TTL jitter or stagger refreshes.",feedback:"Jitter reduces synchronized expiry; choose it within the freshness contract."},{id:"bound-origin",text:"Cap origin concurrency and protect the database pool.",feedback:"Bounded concurrency prevents cache misses from overwhelming the origin."},{id:"observe",text:"Measure hit ratio, origin saturation, and stale/failure responses.",feedback:"Observe both cache effectiveness and downstream saturation during rollout."}];
+    }else if(mode==="N+1 query amplification"){
+      scenario="A "+rps+" RPS GraphQL page returns "+payloadKb+" KB and triggers one query per parent row. "+consistency+". The service team has "+teamSize+" engineers and p95 latency is rising.";
+      decisionId="batch-and-bound";factors=["measure-query-count","batch-fetch","bound-page","verify-plan"];
+      rubric=[{id:"measure-query-count",text:"Capture resolver query count and representative trace.",feedback:"Measure per-request query count before choosing a fix."},{id:"batch-fetch",text:"Batch or join the related lookup with request-scoped authorization.",feedback:"Batching avoids per-row round trips while preserving authorization scope."},{id:"bound-page",text:"Set page/depth/complexity limits and bound response size.",feedback:"Bound fan-out and payload so a valid query cannot exhaust service capacity."},{id:"verify-plan",text:"Check SQL/query plan and test the worst permitted page.",feedback:"Confirm the generated plan and query count under the maximum allowed shape."}];
+    }else if(mode==="serverless cold-start burst"){
+      scenario="A serverless API jumps to "+rps+" RPS with "+payloadKb+" KB payloads. "+consistency+". Cold-start p95 rises while the database allows only a fixed number of connections; the team has "+teamSize+" engineers on call.";
+      decisionId="measure-and-cap";factors=["separate-cold-warm","cap-concurrency","budget-payload","targeted-capacity"];
+      rubric=[{id:"separate-cold-warm",text:"Separate cold-start latency from steady-state latency.",feedback:"Use distinct cold and warm measurements before changing capacity."},{id:"cap-concurrency",text:"Cap function concurrency to downstream connection capacity.",feedback:"A concurrency cap protects the constrained database from burst fan-out."},{id:"budget-payload",text:"Set and validate payload/timeout bounds.",feedback:"Large payloads and long timeouts consume capacity and increase tail latency."},{id:"targeted-capacity",text:"Use measured provisioned/warm capacity only for the required latency window.",feedback:"Targeted warm capacity may help latency, but validate cost and actual demand."}];
+    }else if(mode==="split-brain writer conflict"){
+      scenario="Two regions report writable leaders at "+rps+" updates/second with "+payloadKb+" KB records. "+consistency+". The "+teamSize+"-person team sees conflicting versions after a network partition.";
+      decisionId="fence-and-reconcile";factors=["fence-writer","identify-authority","reconcile-evidence","restore-invariant"];
+      rubric=[{id:"fence-writer",text:"Stop or fence one writer before accepting further conflicting writes.",feedback:"Fence writes first so conflict volume cannot continue to grow."},{id:"identify-authority",text:"Choose the documented authority/consistency policy.",feedback:"State the source-of-truth rule before reconciliation."},{id:"reconcile-evidence",text:"Preserve logs and reconcile by stable record/version IDs.",feedback:"Retain evidence and identify conflicts using durable versions, not last-arrival guesses."},{id:"restore-invariant",text:"Resume only after consistency checks and replication health pass.",feedback:"Verify invariants and replication health before reopening writes."}];
+    }else{
+      scenario="A contract handles "+rps+" calls/second and an external callback of "+payloadKb+" bytes. "+consistency+". The "+teamSize+"-person on-call team observes a callback re-entering before state updates.";
+      decisionId="contain-and-fix-effects";factors=["contain-risk","checks-effects-interactions","guard-invariants","test-and-monitor"];
+      rubric=[{id:"contain-risk",text:"Pause or limit the affected entry point while preserving chain evidence.",feedback:"Use a reversible containment path and keep transaction evidence."},{id:"checks-effects-interactions",text:"Record effects before the external interaction and check the call result.",feedback:"Update state before handing control to an external contract, then handle failure deliberately."},{id:"guard-invariants",text:"Add an appropriate reentrancy guard and verify authorization/invariants.",feedback:"A guard can add defense in depth but does not replace sound state ordering."},{id:"test-and-monitor",text:"Add adversarial callback tests and monitor the deployed version.",feedback:"Test nested callbacks and verify the exact deployed bytecode/version."}];
+    }
+    const correctText="Choose the reversible, evidence-led response for "+mode+" and state every required control.";
+    const decisionOptions=[{id:decisionId,text:correctText,whyWrong:null},
+      {id:"scale-blindly",text:"Increase concurrency immediately and rely on retries to smooth the incident.",whyWrong:"This can amplify pressure or duplicate side effects without checking the stated bottleneck."},
+      {id:"clear-state",text:"Clear cached/queued/state records first, then inspect what changed.",whyWrong:"Destructive cleanup removes evidence and can create further inconsistency."},
+      {id:"ignore-limits",text:"Keep all traffic and remove limits until the p95 alert clears.",whyWrong:"Removing bounds worsens overload and does not establish a safe recovery condition."}];
+    const extra="RPS="+rps+", payload="+payloadKb+" KB, consistency="+consistency+", on-call team="+teamSize+".";
+    return{format:"incident-decision",prompt:(band==="Hard"?"Hard multi-constraint incident: ":band==="Medium"?"Medium production incident: ":"Easy incident triage: ")+scenario+" "+extra+" Choose the decision and every rubric factor.",
+      code:"Observe -> contain -> preserve evidence -> apply a bounded fix -> verify recovery",input:{failureMode:mode,rps:rps,payloadKb:payloadKb,consistency:consistency,teamSize:teamSize},
+      incident:{stackId:stack.id,failureMode:mode,parameters:{rps:rps,payloadKb:payloadKb,consistency:consistency,teamSize:teamSize}},
+      decisionOptions:decisionOptions,rubric:rubric,correctAnswer:{decision:decisionId,factors:factors},
+      expectedDisplay:decisionId+" + "+factors.join(", "),
+      workedTrace:["Record the observed failure mode and constraints: "+extra,"Identify the resource or invariant that is currently at risk.","Contain impact with a reversible action before destructive repair.","Apply the scenario-specific controls: "+rubric.map(function(x){return x.text;}).join(" "),"Verify recovery with bounded load, durable evidence, and telemetry."],
+      mentalModel:"Incident decisions combine containment, evidence, a constraint-aware repair, and verification; a single scaling action rarely addresses all four.",
+      edgeCaseRule:"Retries, cache invalidation, failover, and external callbacks can repeat or reorder side effects; state the consistency and idempotency assumptions.",
+      whyChosenWrong:"A weaker decision ignores at least one stated constraint; the rubric names the containment, correctness, capacity, and verification factors required.",
+      explanation:"The selected decision is only complete when all scenario-specific rubric factors are stated.",relatedLessonId:ctx.lesson,linkedSkillId:stack.id};
+  }
+  function stackBugTemplate(stack,r,band,variantIndex){
+    const variant=Math.abs(Number(variantIndex)||0);
+    if(stack.id==="evm-web3")return{title:"Solidity withdrawal ordering",contract:"Update balance effects before transferring control to the recipient; guard the invariant against a callback.",
+      lines:["function withdraw() external {","  uint256 amount = balances[msg.sender];","  (bool ok, ) = msg.sender.call{value: amount}(\"\");","  require(ok, \"transfer failed\");","  balances[msg.sender] = 0;","}"],bug:3,input:{balance:1+variant%17,recipientCanCallBack:true,withdrawalCase:variant},why:"The external call on this line transfers control before the balance is cleared, so a reentrant call can observe the old balance. Apply checks-effects-interactions and handle transfer failure without losing state."};
+    if(stack.id==="graphql-federation"){const maxDepth=8+(variant%4)*2,nestedDepth=maxDepth*2+3;return{title:"GraphQL gateway query limits",contract:"Every public operation must have a finite maximum depth and cost.",
+      lines:["gateway:","  max_depth: "+maxDepth,"  max_cost: 500","  depth_limit: unlimited","  introspection: policy-controlled"],bug:4,input:{nestedDepth:nestedDepth,configuredMaximum:maxDepth,queryCase:variant},why:"This line disables the required depth bound even though a different max_depth field is present; a deep nested query can still trigger excessive resolver fan-out."};}
+    if(stack.id==="aws-serverless"){const budget=60+(variant%4)*20,burst=1800+(variant%5)*300;return{title:"Serverless downstream capacity",contract:"Function concurrency must not exceed the database's safe connection budget.",
+      lines:["function: order-reader","  database_connections_per_instance: 2","  max_concurrency: unlimited","  timeout_seconds: 8","  payload_limit_kb: 256"],bug:3,input:{databaseConnectionBudget:budget,connectionsPerInstance:2,trafficBurstRps:burst,loadCase:variant},why:"An unlimited concurrency setting lets invocations create more database connections than the stated budget. Cap concurrency below the safe connection budget and retain headroom for other clients."};}
+    if(stack.id==="kubernetes-cloud-native"){const replicas=2+variant%4;return{title:"SQLite writer replicas in Kubernetes",contract:"This deployment requires concurrent writes from "+replicas+" replicas and a database with safe multi-writer semantics.",
+      lines:["workload:","  database: SQLite","  writer_replicas: "+replicas,"  volume_mode: shared-network-filesystem","  write_mode: concurrent"],bug:3,input:{replicas:replicas,concurrentWriters:true,rolloutCase:variant},why:"SQLite is configured as a single-file embedded database, not a safe shared multi-writer service for independent replicas on a network filesystem. Use a server database or redesign ownership to one writer."};}
+    const templates=[
+      {title:"Cache freshness configuration",contract:"A cached value must expire within "+(30+(variant%6)*10)+" seconds and be invalidated after writes.",lines:["cache_policy:","  key_scope: tenant_and_record","  ttl_seconds: unlimited","  invalidate_on_write: true","  max_payload_kb: 128"],bug:3,input:{requiredMaxTtlSeconds:30+(variant%6)*10,configuredTtl:"unlimited",sampleCase:variant},why:"This line permits an unbounded cache lifetime, violating the stated freshness contract. Set a finite TTL at or below the limit and test write invalidation."},
+      {title:"At-least-once queue delivery",contract:"A retryable job must not duplicate the durable side effect when the broker redelivers it.",lines:["queue:","  delivery: at_least_once","  retry_limit: "+(2+variant%6),"  idempotency_key: absent","  dead_letter_after: 5"],bug:4,input:{deliveries:2+variant%5,sameJobId:true,retryCase:variant},why:"This line leaves the job without an idempotency key, so redelivery can repeat a committed side effect. Persist a stable operation ID and enforce uniqueness at the write boundary."},
+      {title:"Connection pool and query fan-out",contract:"A request for a page must use a bounded query count independent of the number of rows.",lines:["handler:","  page_size_limit: "+(25+(variant%6)*25),"  parent_query: 1","  child_lookup: per_parent","  statement_timeout_ms: 1500"],bug:4,input:{rows:25+(variant%6)*25,queries:26+(variant%6)*25},why:"This line configures one child query per parent, making the query count grow with page size. Batch or join the lookup and verify the plan at the maximum page size."}
+    ];
+    const eligible=templates.filter(function(x){return band==="Easy"?x.title!=="At-least-once queue delivery":true;});
+    return pick(r,eligible);
+  }
+  function stackBugQuestion(stack,ctx,r,band,variantIndex){
+    const item=stackBugTemplate(stack,r,band,variantIndex),lines=item.lines.slice(),bug=item.bug,
+      choices=[],lineDiagnostics=[];
+    for(let n=Math.max(1,bug-2);n<=Math.min(lines.length,bug+2)&&choices.length<4;n++)choices.push(n);
+    while(choices.length<4)for(let n=1;n<=lines.length&&choices.length<4;n++)if(!choices.includes(n))choices.push(n);
+    choices.forEach(function(line){lineDiagnostics.push({line:line,defect:line===bug,explanation:line===bug?"Line "+line+" is the first contract violation: "+item.why:"Line "+line+" may be involved in the configuration, but it does not create the stated failure; the contract is first violated at line "+bug+"."});});
+    const code=lines.map(function(line,index){return(index+1)+" | "+line;}).join("\n");
+    return{format:"bug-line",prompt:"Architecture/config diagnosis for "+stack.name+": "+item.contract+" "+item.title+" Return the one-based displayed line that first violates the contract.",
+      code:code,input:item.input,lineChoices:choices,lineDiagnostics:lineDiagnostics,correctAnswer:bug,expectedDisplay:"Line "+bug,
+      faultyLine:bug,bugExplanation:"Line "+bug+" violates the stated architecture contract: "+item.why,
+      workedTrace:["Input/state: "+show(item.input),"The contract requires: "+item.contract,"Read the numbered configuration from top to bottom; the first conflicting setting is line "+bug+".",item.why],
+      mentalModel:"A configuration defect is a mismatch between a declared invariant and the earliest setting or operation that violates it.",
+      edgeCaseRule:"Keep the configuration semantics explicit; compare the exact one-based line with the workload and failure assumptions.",
+      whyChosenWrong:"A nearby line may be relevant but does not violate the stated invariant first; use the line-specific diagnostics and counterexample.",
+      explanation:item.why,relatedLessonId:ctx.lesson,linkedSkillId:stack.id};
+  }
+  function stackTraceQuestion(stack,ctx,r,band,variantIndex,avoidVariantKey){
+    const hard=band==="Hard",tenant=pick(r,["north","south","blue","green"]),other=pick(r,["amber","violet","gold"]),requests=hard?int(r,500,4000):band==="Medium"?int(r,30,250):int(r,1,12),
+      cases=["a warm shared-cache hit","a tenant switch reusing the same record identifier","a cache restore containing another tenant's entry","concurrent requests populating an unscoped key"];
+    let caseIndex=Math.abs(Number(variantIndex)||0)%cases.length;
+    if(avoidVariantKey==="trace:"+caseIndex)caseIndex=(caseIndex+1)%cases.length;
+    const requestCase=cases[caseIndex],cacheKey="profile:42",input={requestCase:requestCase,requestedTenant:tenant,cacheKey:cacheKey,cachedTenant:other,requestsDuringMiss:requests,authorizationBeforeLookup:false},
+      code="ARCHITECTURE PSEUDOCODE (not executable)\n1. cache_key = \"profile:\" + record_id\n2. value = shared_cache.get(cache_key)\n3. if missing: load by tenant_id and record_id; then cache under cache_key\n4. return value",
+      trace=["Scenario: "+requestCase+". The lookup key is "+cacheKey+" and does not include tenant "+tenant+".","The shared cache already holds the same key for tenant "+other+".","Because authorization is not checked before the cache lookup, the cached value is returned without a tenant-scoped database read.","Result: cross-tenant cached record exposure; include tenant scope in the key and authorize before returning data."],
+      answer="cross-tenant cached record exposure";
+    return{format:"trace-input",prompt:(hard?"Hard multi-step trace: ":band==="Medium"?"Medium architecture trace: ":"Easy architecture trace: ")+"Case: "+requestCase+". Predict the first observed failure in this shared-cache path. The record key is reused across tenants; determine what the requester receives.",
+      code:code,input:input,correctAnswer:answer,expectedDisplay:answer,workedTrace:trace,
+      mentalModel:"A shared cache is part of the authorization boundary when key selection can return another principal's data.",
+      edgeCaseRule:"Cache keys should include every authorization-relevant dimension, and access checks must precede disclosure.",
+      whyChosenWrong:"The trace follows the actual cache key and authorization order; a generic cache miss or stale value does not explain the cross-tenant disclosure.",
+      explanation:"The key omits tenant identity and the cache is read before authorization, so a value written for another tenant can be returned.",
+      relatedLessonId:ctx.lesson,linkedSkillId:stack.id,stackVariantKey:"trace:"+caseIndex};
+  }
+  function techStackQuestion(session,courseId,num,seed,flags,ctx,r){
+    const stackId=flags&&flags.stackId||session.stackIds[(num-1)%session.stackIds.length],stack=techStackById(stackId);
+    if(!stack)throw new Error("Tech Stack exam references an unavailable stack: "+stackId);
+    const band=ctx.difficulty||"Medium",format=flags&&flags.stackFormat||techStackFormat(num,seed),variantIndex=flags&&Number.isFinite(flags.variantIndex)?flags.variantIndex:num;let q;
+    if(format==="mcq")q=stackMcq(stack,courseId,ctx,r,num,band,variantIndex,flags&&flags.avoidStackVariantKey);
+    else if(format==="order-steps"){
+      const steps=stack.architectureFlow.steps.slice(0,band==="Easy"?3:stack.architectureFlow.steps.length);
+      if(band==="Hard")steps.push("Verify outcome telemetry and preserve rollback evidence.");
+      const flowCases=["a normal request or operating cycle","a cache miss or delayed dependency","a retry after the caller receives a timeout","a rollout where health checks precede traffic"];
+      let flowCaseIndex=Math.abs(variantIndex)%flowCases.length;
+      if(flags&&flags.avoidStackVariantKey==="flow:"+flowCaseIndex)flowCaseIndex=(flowCaseIndex+1)%flowCases.length;
+      const flowCase=flowCases[flowCaseIndex];
+      const canonical=steps.map(function(text,index){return{id:"stack-step-"+index,text:text};}),shuffled=canonical.slice();
+      for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(r()*(i+1)),tmp=shuffled[i];shuffled[i]=shuffled[j];shuffled[j]=tmp;}
+      q={format:"order-steps",prompt:(band==="Hard"?"Hard lifecycle ordering: ":band==="Medium"?"Medium lifecycle ordering: ":"Easy lifecycle ordering: ")+(band==="Easy"?"Order the first three declared lifecycle steps for ":"Order the request/deployment/data flow for ")+stack.name+". Context: "+flowCase+". Preserve the dependency order described by the architecture.",
+        code:stack.architectureFlow.diagram,input:{failurePath:stack.architectureFlow.failurePath,flowCase:flowCase},orderItems:shuffled,
+        correctAnswer:canonical.map(function(x){return x.id;}),expectedDisplay:canonical.map(function(x){return x.text;}).join(" -> "),
+        workedTrace:canonical.map(function(x,index){return(index+1)+". "+x.text;}),
+        mentalModel:"Later steps consume validated or durable results from earlier boundaries; a deployment or data pipeline also needs an observable recovery point.",
+        edgeCaseRule:"Do not mark a request successful before the required durable commit; define what is retried and what is rolled back.",
+        whyChosenWrong:"A swapped step consumes data or authority before its prerequisite has completed.",explanation:"The canonical sequence follows the stack's declared flow: "+canonical.map(function(x){return x.text;}).join(" -> "),relatedLessonId:ctx.lesson,linkedSkillId:stack.id,stackVariantKey:"flow:"+flowCaseIndex};
+    }else if(format==="incident-decision")q=stackIncident(stack,r,band,ctx);
+    else if(format==="bug-line")q=stackBugQuestion(stack,ctx,r,band,variantIndex);
+    else q=stackTraceQuestion(stack,ctx,r,band,variantIndex,flags&&flags.avoidStackVariantKey);
+    q.stackId=stack.id;q.stackName=stack.name;q.stackDomain=stack.domain;q.stackFormat=format;
+    q.topic="Tech Stack: "+stack.name+" / "+format;
+    if(!q.whyChosenWrong)q.whyChosenWrong="For each rejected option, identify the layer, invariant, or failure assumption it violates.";
+    if(!Array.isArray(q.workedTrace)||!q.workedTrace.length)q.workedTrace=["Trace the selected stack's architecture from its stated input through the durable or observable result."];
+    q.hints=format==="mcq"?["Hint 1: Name the responsibility the scenario requires, then identify the layer that owns that contract.","Hint 2: Eliminate components that store, deliver, or observe the result when the question asks who performs the domain or request work."]:
+      format==="order-steps"?["Hint 1: Find the first boundary that receives the request or data and identify what it must validate before forwarding.","Hint 2: Place durable writes before success responses, and put downstream consumers after the data they need."]:
+      format==="incident-decision"?["Hint 1: Separate the visible symptom from the constrained resource or invariant in the scenario.","Hint 2: Choose a reversible containment step, then include controls for correctness, capacity, and recovery evidence."]:
+      format==="bug-line"?["Hint 1: Restate the explicit architecture contract as a bound or ordering rule.","Hint 2: Scan the numbered lines for the first value or operation that violates that rule, then test it with the supplied workload."]:
+      ["Hint 1: Track the request identity and authorization-relevant dimensions as the cache key is formed.","Hint 2: Compare the tenant on the stored value with the tenant on the current request before returning the cached result."];
+    return q;
+  }
   function generate(session,id,topic,num,seed,flags){
     const r=random(seed),ctx=contextFor(session,id,topic,num);
     ctx.difficulty=session.nextDifficulty;
     const slot=num%13;
     let q;
-    if(flags&&flags.forceFamily){
+    if(session.mode==="tech-stacks")q=techStackQuestion(session,id,num,seed,flags,ctx,r);
+    else if(flags&&flags.forceFamily){
       if(topic==="incident")q=incidentQuestion(id,ctx);
       else if(topic==="bug")q=bugQuestion(id,r,ctx);
       else if(topic==="sqlJoin"||topic==="sqlGroup"||topic==="sqlHaving"||topic==="sqlWindow")q=sqlQ(topic,r,ctx);
@@ -994,19 +1226,21 @@
       topic==="division"?divisionQ(id,ctx):complexityQ(ctx,r));
     if(session.mode==="gauntlet"&&num%5===0)q=bossQuestion(id,r,ctx);
     q.id="adaptive-"+id+"-"+String(seed).replace(/[^A-Za-z0-9_-]/g,"-");
-    q.courseId=id;q.trackName=courseName(id);q.topicId=topic;q.topic=q.format==="incident-decision"?NAMES.incident:NAMES[topic]||topic;
+    q.courseId=id;q.trackName=courseName(id);
+    q.topicId=q.stackId?"tech-stack:"+q.stackId+":"+q.stackFormat:topic;
+    q.topic=q.stackId?"Tech Stack: "+q.stackName+" / "+q.stackFormat:q.format==="incident-decision"?NAMES.incident:NAMES[topic]||topic;
     q.difficulty=(session.mode==="gauntlet"&&num%5===0)?"Hard":q.difficulty||(session.nextDifficulty||"Medium");
-    q.ratingAtIssue=session.ratings[id]||1000;q.seed=seed;q.sessionId=session.id;q.sequence=num;q.family=topic;
+    q.ratingAtIssue=session.ratings[id]||1000;q.seed=seed;q.sessionId=session.id;q.sequence=num;q.family=q.stackId?"tech-stacks":topic;
     const validLessons=new Set(lessons(id).map(function(x){return x.id;}));
     if(!validLessons.has(q.relatedLessonId))q.relatedLessonId=ctx.lesson&&validLessons.has(ctx.lesson)?ctx.lesson:null;
     if(q.relatedChallengeId&&!trackChallenges(id).some(function(x){return x.id===q.relatedChallengeId;}))q.relatedChallengeId=null;
-    const walk=isWalkthrough(id);
+    const walk=isWalkthrough(id)||Boolean(q.stackId);
     q.canRunLocally=q.canRunLocally===undefined?(RUNNER.includes(id)&&!walk):q.canRunLocally&&!walk;
     q.executionMode=walk?"walkthrough":q.executionMode||"runner";
     q.walkthroughOnly=walk;q.isBoss=session.mode==="gauntlet"&&num%5===0;
-    q.runnerRequiresInstalledToolchain=!q.walkthroughOnly;
-    q.externalToolGuidance=q.walkthroughOnly?externalGuidance(id):null;
-    q.executionNote=q.executionNote||(q.walkthroughOnly
+    q.runnerRequiresInstalledToolchain=!q.walkthroughOnly&&!q.stackId;
+    q.externalToolGuidance=isWalkthrough(id)?externalGuidance(id):q.stackId?"Architecture study guide only; consult the official documentation for the technologies in this stack before hands-on work.":null;
+    q.executionNote=q.stackId?"The exam grades architecture decisions; it does not compile or deploy this tech stack. Use official platform tools for hands-on verification.":q.executionNote||(q.walkthroughOnly
       ?"Walkthrough-only: consult the external tool guidance; this engine does not compile, run, or automatically grade learner code."
       :"Runner-backed track when the optional runtime is installed; this generated exam question does not execute code.");
     if(q.format==="mcq")shuffleMcq(q,id,r);
@@ -1030,11 +1264,27 @@
       model:"Production diagnosis is controlled hypothesis testing.",edge:"Retries require idempotency or deduplication."});
   }
   function createSession(options){
-    const o=options||{},all=Object.keys(registry());
-    let ids=Array.isArray(o.mixCourseIds)&&o.mixCourseIds.length?o.mixCourseIds:(o.mode==="polyglot-mix"?all:[o.courseId]);
+    const o=options||{},all=Object.keys(registry()),stackMode=o.mode==="tech-stacks";
+    let stackIds=null,ids;
+    if(stackMode){
+      const records=techStackRecords();
+      if(!records.length)throw new Error("Tech Stack exam mode requires POLYGLOT_TECH_STACKS.stacks to be registered first.");
+      const known=new Map(records.map(function(stack){return[stack.id,stack];}));
+      stackIds=Array.isArray(o.stackIds)?Array.from(new Set(o.stackIds)):records.map(function(stack){return stack.id;});
+      if(!stackIds.length)throw new Error("Tech Stack exam mode needs at least one stackId.");
+      const missing=stackIds.filter(function(id){return!known.has(id);});
+      if(missing.length)throw new Error("Unknown Tech Stack id(s): "+missing.join(", "));
+      const eligible=[];
+      stackIds.forEach(function(id){
+        const course=techStackCourse(known.get(id));
+        if(!course)throw new Error("Tech Stack '"+id+"' has no related registered course for its exam anchor.");
+        if(!eligible.includes(course))eligible.push(course);
+      });
+      ids=eligible;
+    }else ids=Array.isArray(o.mixCourseIds)&&o.mixCourseIds.length?o.mixCourseIds:(o.mode==="polyglot-mix"?all:[o.courseId]);
     ids=ids.filter(function(id,i){return registry()[id]&&ids.indexOf(id)===i;});
     if(!ids.length)throw new Error("Create an adaptive exam with a registered courseId or mixCourseIds.");
-    const mode=["endless","gauntlet","weak-spots","polyglot-mix"].includes(o.mode)?o.mode:"endless",sid="exam-session-"+(++serial),
+    const mode=stackMode?"tech-stacks":["endless","gauntlet","weak-spots","polyglot-mix"].includes(o.mode)?o.mode:"endless",sid="exam-session-"+(++serial),
       learner=o.learnerState||{},ratings={};
     ids.forEach(function(id){
       const direct=learner.ratingsByCourse&&learner.ratingsByCourse[id],tracks=learner.trackRatings&&learner.trackRatings[id];
@@ -1046,6 +1296,7 @@
     const s={id:sid,courseId:o.courseId&&ids.includes(o.courseId)?o.courseId:ids[0],courseIds:ids,mode:mode,
       seed:String(o.seed===undefined?ids.join(",")+":"+mode+":default":o.seed),difficultyFloor:floor,ratings:ratings,
       topicStats:{},questionsIssued:0,courseCursor:0,reviewQueue:[],fingerprints:[],nextDifficulty:"Medium",ended:false};
+    if(stackMode)s.stackIds=stackIds;
     sessions.set(sid,s);return s;
   }
   function chooseCourse(s){
@@ -1063,7 +1314,7 @@
     return list[(num-1)%list.length];
   }
   function fingerprintQuestion(q){
-    return show([q.courseId,q.topicId,q.format,q.input||null,q.code||null,
+    return show([q.courseId,q.stackId||null,q.stackFormat||null,q.topicId,q.format,q.input||null,q.code||null,
       q.choices&&q.choices.map(function(x){return x.text;}),q.orderItems&&q.orderItems.map(function(x){return x.text;}),
       q.prompt,q.correctAnswer]);
   }
@@ -1075,6 +1326,22 @@
       s.courseIds.forEach(function(id){const x=learnerState.ratingsByCourse&&learnerState.ratingsByCourse[id];if(x!==undefined)s.ratings[id]=rating(typeof x==="number"?x:x.rating);});
     }
     const num=s.questionsIssued+1;
+    if(s.mode==="tech-stacks"){
+      let dueIndex=s.reviewQueue.findIndex(function(x){return x.dueAt<=num&&x.stackId&&s.stackIds.includes(x.stackId);}),due=null;
+      if(dueIndex>=0)due=s.reviewQueue.splice(dueIndex,1)[0];
+      const stackId=due?due.stackId:s.stackIds[(num-1)%s.stackIds.length],stack=techStackById(stackId),id=stack&&techStackCourse(stack);
+      if(!stack||!id)throw new Error("Tech Stack exam could not resolve a registered stack and course.");
+      s.nextDifficulty=difficulty(s.ratings[id]);
+      if(diffRank(s.nextDifficulty)<diffRank(s.difficultyFloor))s.nextDifficulty=s.difficultyFloor;
+      const topic="tech-stacks",format=due&&due.stackFormat||techStackFormat(num,s.seed),flags={stackId:stackId,stackFormat:format,
+        isSpiralReview:Boolean(due),reviewOfQuestionId:due&&due.questionId||null};
+      const seed=s.seed+":"+num+":"+stackId+":"+format;
+      let q=generate(s,id,topic,num,seed,flags),fp=fingerprintQuestion(q),tries=0;
+      while(s.fingerprints.includes(fp)&&tries<8){tries++;q=generate(s,id,topic,num,seed+":variant:"+tries,flags);fp=fingerprintQuestion(q);}
+      s.fingerprints.push(fp);if(s.fingerprints.length>32)s.fingerprints.shift();
+      if(s.reviewQueue.length>64)s.reviewQueue.splice(0,s.reviewQueue.length-64);
+      s.questionsIssued=num;return q;
+    }
     const startCourse=s.mode==="polyglot-mix"?s.courseIds[s.courseCursor%s.courseIds.length]:s.courseId;
     s.nextDifficulty=difficulty(s.ratings[startCourse]);
     if(diffRank(s.nextDifficulty)<diffRank(s.difficultyFloor))s.nextDifficulty=s.difficultyFloor;
@@ -1105,6 +1372,23 @@
   function generateSimilarVariant(question,sessionOrId){
     if(!question||!question.courseId)throw new Error("A generated exam question is required.");
     let s=typeof sessionOrId==="string"?sessions.get(sessionOrId):sessionOrId&&sessions.get(sessionOrId.id);
+    if(question.stackId){
+      const stack=techStackById(question.stackId),usable=s&&s.mode==="tech-stacks"&&s.stackIds.includes(question.stackId),ownedStack=!usable;
+      if(!stack)throw new Error("The Tech Stack for this question is no longer registered.");
+      if(!usable)s=createSession({mode:"tech-stacks",stackIds:[question.stackId],seed:String(question.seed)+":variant-session"});
+      const courseId=techStackCourse(stack);
+      if(!courseId)throw new Error("The Tech Stack has no registered course anchor.");
+      s.nextDifficulty=difficulty(question.difficulty||s.nextDifficulty);
+      const n=(question.sequence||s.questionsIssued||1)+1000+s.questionsIssued,flags={stackId:question.stackId,
+        stackFormat:question.stackFormat,variantIndex:n,avoidStackVariantKey:question.stackVariantKey,isSpiralReview:false,reviewOfQuestionId:null};
+      let seed=String(question.seed)+":similar:"+n,variant=generate(s,courseId,"tech-stacks",n,seed,flags),tries=0;
+      while(fingerprintQuestion(variant)===fingerprintQuestion(question)&&tries<8){
+        tries++;seed+=" "+tries;variant=generate(s,courseId,"tech-stacks",n+tries,seed,flags);
+      }
+      variant.isSimilarVariant=true;variant.variantOfQuestionId=question.id;
+      if(ownedStack)sessions.delete(s.id);
+      return variant;
+    }
     const owned=!s;if(!s)s=createSession({courseId:question.courseId,seed:String(question.seed)+":variant-session"});
     s.nextDifficulty=difficulty(question.difficulty||s.nextDifficulty);
     const topic=question.family||question.topicId||topicsFor(question.courseId)[0],n=(question.sequence||s.questionsIssued||1)+1000+s.questionsIssued;
@@ -1141,11 +1425,15 @@
         return item?item.id:String(factor);
       }),
       passed=(answer.factors||[]).filter(function(x){return factors.includes(x);});
-    const rubric=(q.rubric||[]).map(function(x){return{id:x.id,text:x.text,met:factors.includes(x.id),
-      feedback:factors.includes(x.id)?"Covered.":"State this safety or recovery condition explicitly."};});
+    const isStackQuestion=Boolean(q.stackId),rubric=(q.rubric||[]).map(function(x){return{id:x.id,text:x.text,met:factors.includes(x.id),
+      feedback:factors.includes(x.id)?(isStackQuestion?"Covered: "+x.text:"Covered."):isStackQuestion?(x.feedback||"State this safety or recovery condition explicitly."):"State this safety or recovery condition explicitly."};}),
+      missing=rubric.filter(function(x){return!x.met;});
+    const feedback=isStackQuestion
+      ?decision===answer.decision?missing.length?"Decision is sound, but the response is missing: "+missing.map(function(x){return x.text;}).join(" "):"Decision and required factors are sound.":decisionOption&&decisionOption.whyWrong||"Decision misses a required safety/recovery condition."
+      :decision===answer.decision?"Decision is sound; check each rubric factor.":"Decision misses a required safety/recovery condition.";
     return{correct:decision===answer.decision&&passed.length===(answer.factors||[]).length,
       partial:decision===answer.decision||passed.length>0,rubric:rubric,
-      feedback:decision===answer.decision?"Decision is sound; check each rubric factor.":"Decision misses a required safety/recovery condition."};
+      feedback:feedback};
   }
   function evaluateAnswer(q,submission,confidenceInput,options){
     if(!q||!q.format)throw new Error("A generated question is required.");
@@ -1178,7 +1466,9 @@
         stat.misses++;stat.streak=0;if(cf>=0.7)stat.highConfidenceMisses++;
         delta=-Math.round(8+cf*16);priority=cf>=0.75||stat.misses>=2;
         const delay=int(random(q.seed+":review-delay"),3,5);
-        s.reviewQueue.push({dueAt:s.questionsIssued+delay,courseId:id,topic:q.family||topic,questionId:q.id});
+        const review={dueAt:s.questionsIssued+delay,courseId:id,topic:q.family||topic,questionId:q.id};
+        if(q.stackId){review.stackId=q.stackId;review.stackFormat=q.stackFormat||null;}
+        s.reviewQueue.push(review);
         if(s.reviewQueue.length>64)s.reviewQueue.splice(0,s.reviewQueue.length-64);
       }
       next=rating((s.ratings[id]||1000)+delta);s.ratings[id]=next;
@@ -1212,8 +1502,10 @@
     harvestSummary:harvestSummary,
     endSession:function(value){const id=typeof value==="string"?value:value&&value.id,s=sessions.get(id);if(!s)return false;s.ended=true;sessions.delete(id);return true;},
     getSessionSnapshot:function(value){const id=typeof value==="string"?value:value&&value.id,s=sessions.get(id);if(!s)return null;
-      return{id:s.id,mode:s.mode,courseIds:s.courseIds.slice(),questionsIssued:s.questionsIssued,ratingsByCourse:Object.assign({},s.ratings),
-        topicStats:JSON.parse(JSON.stringify(s.topicStats)),scheduledReviews:s.reviewQueue.map(function(x){return{dueAt:x.dueAt,courseId:x.courseId,topic:x.topic,questionId:x.questionId};})};}
+      const snapshot={id:s.id,mode:s.mode,courseIds:s.courseIds.slice(),questionsIssued:s.questionsIssued,ratingsByCourse:Object.assign({},s.ratings),
+        topicStats:JSON.parse(JSON.stringify(s.topicStats)),scheduledReviews:s.reviewQueue.map(function(x){const row={dueAt:x.dueAt,courseId:x.courseId,topic:x.topic,questionId:x.questionId};if(x.stackId){row.stackId=x.stackId;row.stackFormat=x.stackFormat||null;}return row;})};
+      if(s.stackIds)snapshot.stackIds=s.stackIds.slice();
+      return snapshot;}
   };
   root.POLYGLOT_ADAPTIVE_EXAM=api;
 })(typeof window==="undefined"?globalThis:window);

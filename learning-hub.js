@@ -8,7 +8,7 @@
   const STORAGE_KEY = "cc_learning_hub_v1";
   const VIEWS = [
     ["atlas", "Skill Atlas"], ["roadmaps", "Roadmaps"], ["bridge", "Language Bridge"],
-    ["dojo", "Technique Dojo"], ["daily", "Daily Plan"], ["passport", "Skill Passport"]
+    ["dojo", "Technique Dojo"], ["daily", "Daily Plan"], ["passport", "Skill Passport"], ["tech-stacks", "Tech Stacks"]
   ];
   const LEVELS = ["Beginner", "Intermediate", "Advanced", "Professional"];
   const ISSUE_CATEGORIES = ["correctness", "security", "performance", "readability", "concurrency"];
@@ -143,6 +143,9 @@
     this.learningHubDojoTechnique = "all";
     this.learningHubDojoLevel = "all";
     this.learningHubDojoSelectedId = null;
+    this.learningHubStackDomain = "all";
+    this.learningHubStackSearch = "";
+    this.learningHubSelectedStackId = null;
     this.learningHubDojoOrder = Object.create(null);
     this.learningHubDojoResult = Object.create(null);
     this.learningHubState = this.readLocalJSON(STORAGE_KEY, null);
@@ -215,7 +218,8 @@
       bridge: this.renderLearningHubBridge,
       dojo: this.renderLearningHubDojo,
       daily: this.renderLearningHubDailyPlan,
-      passport: this.renderLearningHubPassport
+      passport: this.renderLearningHubPassport,
+      "tech-stacks": this.renderLearningHubTechStacks
     }[view];
     renderer?.call(this);
     if (focus) activeTab?.focus();
@@ -285,10 +289,20 @@
       else if (filter === "dojo-technique") this.learningHubDojoTechnique = value;
       else if (filter === "dojo-level") this.learningHubDojoLevel = value;
       else if (filter === "passport-course") this.learningHubPassportCourse = value;
+      else if (filter === "stack-domain") this.learningHubStackDomain = value;
       else return;
       const focusKey = filter;
       this.setLearningHubView(this.learningHubCurrentView, false);
       this.domLearningHubView?.querySelector(`[data-hub-filter="${focusKey}"]`)?.focus();
+      return;
+    }
+    if (target.matches('[data-hub-input="stack-search"]')) {
+      const selectionStart = target.selectionStart;
+      this.learningHubStackSearch = target.value.slice(0, 160);
+      this.setLearningHubView("tech-stacks", false);
+      const search = this.domLearningHubView?.querySelector('[data-hub-input="stack-search"]');
+      search?.focus();
+      if (Number.isInteger(selectionStart)) search?.setSelectionRange(selectionStart, selectionStart);
       return;
     }
     if (target.matches('[data-hub-input="daily-goal"]')) {
@@ -366,6 +380,22 @@
       this.learningHubDojoResult[target.dataset.kataId] = null;
       this.setLearningHubView("dojo", false);
       this.domLearningHubView?.querySelector("#hub-dojo-question-heading")?.focus();
+    } else if (action === "select-stack") {
+      this.learningHubSelectedStackId = target.dataset.stackId;
+      this.setLearningHubView("tech-stacks", false);
+      this.domLearningHubView?.querySelector("#hub-stack-detail-heading")?.focus();
+    } else if (action === "select-stack-domain") {
+      this.learningHubStackDomain = target.dataset.domain || "all";
+      this.setLearningHubView("tech-stacks", false);
+      [...(this.domLearningHubView?.querySelectorAll("[data-domain]") || [])].find((item) => item.dataset.domain === this.learningHubStackDomain)?.focus();
+    } else if (action === "back-to-stacks") {
+      this.learningHubSelectedStackId = null;
+      this.setLearningHubView("tech-stacks", false);
+      this.domLearningHubView?.querySelector("#hub-stack-list-heading")?.focus();
+    } else if (action === "open-stack-track") {
+      this.openHubCourse(target.dataset.courseId);
+    } else if (action === "start-stack-exam") {
+      this.launchTechStackExam(target.dataset.stackId, target);
     }
   };
 
@@ -386,7 +416,22 @@
       searchText: `learning hub ${label} atlas roadmaps bridge dojo daily passport`.toLocaleLowerCase(),
       action: () => this.openLearningHub(id, this.domBtnOpenQuickJump)
     }));
+    const stackCatalog = this.getLearningHubTechStacks();
+    (stackCatalog.stacks || []).forEach((stack) => items.push({
+      label: `Tech Stack · ${stack.name}`,
+      labelLower: `tech stack ${stack.name}`.toLocaleLowerCase(),
+      detail: `${(stackCatalog.domains || []).find((domain) => domain.id === stack.domain)?.name || stack.domain} · walkthrough study guide`,
+      searchText: `${stack.name} ${stack.tagline || ""} ${stack.summary || ""} ${(stack.layers || []).map((layer) => layer.technology).join(" ")}`.toLocaleLowerCase(),
+      action: () => {
+        this.learningHubSelectedStackId = stack.id;
+        this.openLearningHub("tech-stacks", this.domBtnOpenQuickJump);
+      }
+    }));
     return items;
+  };
+
+  proto.getLearningHubTechStacks = function getLearningHubTechStacks() {
+    return window.POLYGLOT_TECH_STACKS || { domains: [], stacks: [] };
   };
 
   proto.getLearningHubAtlas = function getLearningHubAtlas() {
@@ -1232,6 +1277,139 @@
     add(root, el("p", "hub-muted", "Evidence includes completion counts, linked challenge results, matching exam response counts, and spaced-review dates. Skill notes are clearly labeled as personal notes."));
   };
 
+  proto.renderLearningHubTechStacks = function renderLearningHubTechStacks() {
+    const root = this.domLearningHubView;
+    const catalog = this.getLearningHubTechStacks();
+    const stacks = Array.isArray(catalog.stacks) ? catalog.stacks : [];
+    const domains = Array.isArray(catalog.domains) ? catalog.domains : [];
+    const selected = stacks.find((stack) => stack.id === this.learningHubSelectedStackId);
+    const pageHeading = el("h3", "", "Tech Stacks");
+    if (!selected) pageHeading.id = "hub-stack-list-heading";
+    add(root, pageHeading);
+    add(root, el("p", "hub-note", "Architectural study guides for understanding how technologies fit together. These walkthrough materials do not execute or deploy stack code and do not promise a job outcome or certification."));
+    if (selected) {
+      this.renderLearningHubTechStackDetail(root, selected, domains);
+      return;
+    }
+    const searchLabel = el("label", "hub-field hub-stack-search-field");
+    add(searchLabel, el("span", "hub-field-label", "Search stacks and technologies"));
+    const search = el("input", "hub-text-input");
+    search.type = "search";
+    search.autocomplete = "off";
+    search.maxLength = 160;
+    search.placeholder = "Try MERN, Kubernetes, PostgreSQL…";
+    search.value = this.learningHubStackSearch;
+    search.dataset.hubInput = "stack-search";
+    add(searchLabel, search);
+    add(root, searchLabel);
+
+    const domainGroup = el("div", "hub-stack-domain-pills");
+    domainGroup.setAttribute("role", "group");
+    domainGroup.setAttribute("aria-label", "Filter tech stacks by domain");
+    const allButton = button("All domains", "select-stack-domain", { domain: "all" }, "btn-cc hub-stack-domain-pill");
+    allButton.setAttribute("aria-pressed", String(this.learningHubStackDomain === "all"));
+    add(domainGroup, allButton);
+    domains.forEach((domain) => {
+      const control = button(domain.name, "select-stack-domain", { domain: domain.id }, "btn-cc hub-stack-domain-pill");
+      control.setAttribute("aria-pressed", String(this.learningHubStackDomain === domain.id));
+      add(domainGroup, control);
+    });
+    add(root, domainGroup);
+
+    const query = normalize(this.learningHubStackSearch);
+    const visible = stacks.filter((stack) => {
+      if (this.learningHubStackDomain !== "all" && stack.domain !== this.learningHubStackDomain) return false;
+      const searchable = normalize(`${stack.name} ${stack.tagline} ${stack.summary} ${(stack.layers || []).map((layer) => `${layer.technology} ${layer.role}`).join(" ")} ${(stack.relatedCourseIds || []).join(" ")}`);
+      return !query || searchable.includes(query);
+    });
+    add(root, el("p", "hub-muted", `${visible.length} of ${stacks.length} stack guides`));
+    const list = el("div", "hub-stack-grid");
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", "Technology stack guides");
+    if (!visible.length) add(list, el("p", "hub-empty", "No stack guide matches those filters."));
+    visible.forEach((stack) => {
+      const card = el("article", "hub-stack-card");
+      const domainName = domains.find((domain) => domain.id === stack.domain)?.name || stack.domain;
+      add(card, el("span", "hub-stack-domain", domainName));
+      const title = button(stack.name, "select-stack", { stackId: stack.id }, "hub-stack-title");
+      add(card, title);
+      add(card, el("p", "hub-stack-tagline", stack.tagline || stack.summary || "Architecture study guide"));
+      const technologies = [...new Set((stack.layers || []).map((layer) => layer.technology).filter(Boolean))];
+      const techList = el("ul", "hub-stack-tech-list");
+      technologies.forEach((technology) => add(techList, el("li", "hub-stack-tech-pill", technology)));
+      add(card, techList);
+      const courseNames = (stack.relatedCourseIds || []).map((courseId) => this.courses[courseId]?.name).filter(Boolean);
+      add(card, el("p", "hub-stack-course-links", `Related language tracks: ${courseNames.length ? courseNames.join(" · ") : "No registered language track link"}`));
+      add(list, card);
+    });
+    add(root, list);
+  };
+
+  proto.renderLearningHubTechStackDetail = function renderLearningHubTechStackDetail(root, stack, domains) {
+    const domainName = domains.find((domain) => domain.id === stack.domain)?.name || stack.domain;
+    add(root, button("← All Tech Stacks", "back-to-stacks", {}, "btn-cc"));
+    const heading = el("h3", "", stack.name);
+    heading.id = "hub-stack-detail-heading";
+    heading.tabIndex = -1;
+    add(root, heading);
+    add(root, el("p", "hub-stack-domain", `${domainName} · ${stack.tagline || "Architecture study guide"}`));
+    add(root, el("p", "hub-stack-summary", stack.summary || ""));
+    const links = el("div", "hub-action-row hub-stack-actions");
+    (stack.relatedCourseIds || []).forEach((courseId) => {
+      const course = this.courses[courseId];
+      if (course) add(links, button(`Open related language track · ${course.name}`, "open-stack-track", { courseId }, "btn-cc"));
+    });
+    add(links, button("Start Unlimited Stack Exam", "start-stack-exam", { stackId: stack.id }, "btn-cc primary"));
+    add(root, links);
+
+    const layers = el("section", "hub-stack-section");
+    add(layers, el("h4", "", "Layer-by-layer breakdown"));
+    const layerList = el("ol", "hub-stack-layers");
+    (stack.layers || []).forEach((layer) => {
+      const item = el("li", "hub-stack-layer");
+      add(item, el("h5", "", `${layer.layerName || "Layer"} · ${layer.technology || "Technology not specified"}`));
+      add(item, el("p", "", layer.role || ""));
+      add(item, el("p", "hub-muted", `Why this choice: ${layer.whyChosen || "Trade-offs depend on the system's constraints."}`));
+      add(layerList, item);
+    });
+    add(layers, layerList);
+    add(root, layers);
+
+    const flow = stack.architectureFlow || {};
+    const flowSection = el("section", "hub-stack-section");
+    add(flowSection, el("h4", "", "Architecture flow"));
+    const diagram = el("pre", "hub-stack-flow");
+    add(diagram, el("code", "", flow.diagram || "No flow diagram supplied."));
+    add(flowSection, diagram);
+    const flowSteps = el("ol", "hub-stack-flow-steps");
+    (flow.steps || []).forEach((step) => add(flowSteps, el("li", "", step)));
+    add(flowSection, flowSteps);
+    add(flowSection, el("p", "", `Normal request: ${flow.normalRequest || "Review the successful request path and its trust boundaries."}`));
+    add(flowSection, el("p", "hub-stack-failure", `Failure path: ${flow.failurePath || "Identify the failure boundary, recovery policy, and observable evidence."}`));
+    add(root, flowSection);
+
+    const notes = stack.deepDiveNotes || {};
+    const notesSection = el("section", "hub-stack-section");
+    add(notesSection, el("h4", "", "Engineering trade-offs"));
+    add(notesSection, el("h5", "", "When to use"));
+    add(notesSection, el("p", "", notes.whenToUse || "Choose based on measured requirements and team constraints."));
+    add(notesSection, el("h5", "", "When to avoid"));
+    add(notesSection, el("p", "", notes.whenToAvoid || "Avoid adopting a stack before validating its operating costs."));
+    sourceList(notesSection, "Scaling bottlenecks", Array.isArray(notes.scalingBottlenecks) ? notes.scalingBottlenecks : []);
+    sourceList(notesSection, "Security boundaries", Array.isArray(notes.securityBoundaries) ? notes.securityBoundaries : []);
+    sourceList(notesSection, "Operational trade-offs", Array.isArray(notes.operationalTradeoffs) ? notes.operationalTradeoffs : []);
+    add(root, notesSection);
+
+    const guide = stack.studyGuide || {};
+    const guideSection = el("section", "hub-stack-section");
+    add(guideSection, el("h4", "", "Study guide"));
+    sourceList(guideSection, "Core concepts", Array.isArray(guide.coreConcepts) ? guide.coreConcepts : []);
+    sourceList(guideSection, "Common mistakes", Array.isArray(guide.commonMistakes) ? guide.commonMistakes : []);
+    sourceList(guideSection, "Production checklist", Array.isArray(guide.productionChecklist) ? guide.productionChecklist : []);
+    add(root, guideSection);
+    add(root, el("p", "hub-note", "Use this guide to reason about architecture and operational trade-offs. It is not an executed deployment, a security certification, or a guarantee of production suitability."));
+  };
+
   proto.exportLearningHubPassport = function exportLearningHubPassport() {
     const atlas = this.getLearningHubAtlas();
     const selectedCourse = this.learningHubPassportCourse || this.currentCourseId;
@@ -1271,6 +1449,31 @@
     this.loadCourse(courseId, index);
     this.domLessonHeadline?.setAttribute("tabindex", "-1");
     this.domLessonHeadline?.focus();
+  };
+
+  proto.openHubCourse = function openHubCourse(courseId) {
+    if (!this.courses[courseId]) return;
+    this.closeModals();
+    this.loadCourse(courseId);
+    this.domLessonHeadline?.setAttribute("tabindex", "-1");
+    this.domLessonHeadline?.focus();
+  };
+
+  proto.launchTechStackExam = function launchTechStackExam(stackId, returnTarget = document.activeElement) {
+    const stack = this.getLearningHubTechStacks().stacks?.find((item) => item.id === stackId);
+    if (!stack || !this.adaptiveExam) {
+      this.setLearningHubStatus(stack ? "The Teaching Exam engine did not load." : "That stack is no longer in the catalog.", true);
+      return;
+    }
+    this.openAdaptiveExamModal();
+    if (this.domExamModeSelect) this.domExamModeSelect.value = "tech-stacks";
+    this.updateExamModeControls();
+    if (this.domExamTechStackSelect) {
+      [...this.domExamTechStackSelect.options].forEach((option) => { option.selected = option.value === stack.id; });
+    }
+    this.modalReturnFocus = returnTarget?.isConnected ? returnTarget : this.domLearningHubLauncher;
+    this.domExamSessionStatus.textContent = `Starting unlimited architecture questions for ${stack.name}.`;
+    this.startAdaptiveExam({ stackIds: [stack.id] });
   };
 
   proto.openHubChallenge = function openHubChallenge(challengeId) {

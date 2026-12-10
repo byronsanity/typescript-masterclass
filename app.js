@@ -634,6 +634,8 @@ class PolyglotApp {
     this.domExamStrikeMode = document.getElementById("exam-strike-mode");
     this.domExamMixTracks = document.getElementById("exam-mix-tracks");
     this.domExamMixTrackList = document.getElementById("exam-mix-track-list");
+    this.domExamTechStackOptions = document.getElementById("exam-tech-stack-options");
+    this.domExamTechStackSelect = document.getElementById("exam-tech-stack-select");
     this.domExamStartButton = document.getElementById("btn-exam-start");
     this.domExamPauseButton = document.getElementById("btn-exam-pause");
     this.domExamSessionStatus = document.getElementById("exam-session-status");
@@ -7123,19 +7125,47 @@ class PolyglotApp {
       label.append(checkbox, document.createTextNode(course.name));
       this.domExamMixTrackList.appendChild(label);
     });
+    this.populateAdaptiveExamTechStacks();
     this.updateExamModeControls();
+  }
+
+  populateAdaptiveExamTechStacks() {
+    if (!this.domExamTechStackSelect) return;
+    const catalog = window.POLYGLOT_TECH_STACKS;
+    const stacks = Array.isArray(catalog?.stacks) ? catalog.stacks : [];
+    this.domExamTechStackSelect.replaceChildren();
+    const domains = new Map((Array.isArray(catalog?.domains) ? catalog.domains : []).map((domain) => [domain.id, domain.name]));
+    const groups = new Map();
+    stacks.forEach((stack) => {
+      const label = domains.get(stack.domain) || "Other";
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(stack);
+    });
+    [...groups.entries()].sort(([left], [right]) => left.localeCompare(right)).forEach(([label, groupStacks]) => {
+      const group = document.createElement("optgroup");
+      group.label = label;
+      groupStacks.forEach((stack) => {
+        const option = document.createElement("option");
+        option.value = String(stack.id);
+        option.textContent = String(stack.name || stack.id);
+        group.appendChild(option);
+      });
+      this.domExamTechStackSelect.appendChild(group);
+    });
   }
 
   updateExamModeControls() {
     const mode = this.domExamModeSelect?.value || "endless";
     if (this.domExamGauntletOptions) this.domExamGauntletOptions.hidden = mode !== "gauntlet";
     if (this.domExamMixTracks) this.domExamMixTracks.hidden = mode !== "polyglot-mix";
+    if (this.domExamTechStackOptions) this.domExamTechStackOptions.hidden = mode !== "tech-stacks";
     if (this.domExamSessionNote) {
       const notes = {
         endless: "Endless Tutor adapts to your answers. Pause and resume whenever you need a break.",
         gauntlet: "Boss Round questions appear every fifth question. The timer pauses when you pause and is cleared when this modal closes.",
         "weak-spots": "Prioritizes topics you have missed, confident misses, and due skills that map to this track's existing spaced-review prompts.",
-        "polyglot-mix": "Supplemental mode: choose multiple tracks. Ratings and saved results remain separate for every track."
+        "polyglot-mix": "Supplemental mode: choose multiple tracks. Ratings and saved results remain separate for every track.",
+        "tech-stacks": "Walkthrough-only architecture questions about selected stacks. No code is run or deployed; answers use the existing study-result records for their linked language tracks."
       };
       this.domExamSessionNote.textContent = notes[mode] || notes.endless;
     }
@@ -7168,24 +7198,36 @@ class PolyglotApp {
     if (this.domExamTrackSelect) this.domExamTrackSelect.disabled = false;
     if (this.domExamModeSelect) this.domExamModeSelect.disabled = false;
     this.domExamMixTrackList?.querySelectorAll("input").forEach((item) => { item.disabled = false; });
+    if (this.domExamTechStackSelect) this.domExamTechStackSelect.disabled = false;
     const replayCandidates = Array.isArray(options.replayTopics) ? options.replayTopics.filter((item) => this.courses[item.courseId] && typeof item.topic === "string") : null;
     const replayTopics = replayCandidates?.length ? replayCandidates : null;
     const replayCourseIds = replayTopics ? [...new Set(replayTopics.map((item) => item.courseId))] : [];
     const selectedTrack = replayCourseIds[0] || this.domExamTrackSelect.value || this.currentCourseId;
     const mode = replayTopics ? (replayCourseIds.length > 1 ? "polyglot-mix" : "endless") : (this.domExamModeSelect.value || "endless");
+    const stackRecords = Array.isArray(window.POLYGLOT_TECH_STACKS?.stacks) ? window.POLYGLOT_TECH_STACKS.stacks : [];
+    const selectedStackOptions = [...(this.domExamTechStackSelect?.selectedOptions || [])].map((option) => option.value);
+    const stackIds = mode === "tech-stacks"
+      ? (Array.isArray(options.stackIds) ? [...new Set(options.stackIds)] : selectedStackOptions.length ? selectedStackOptions : stackRecords.map((stack) => stack.id))
+      : null;
     if (replayTopics) {
       this.domExamTrackSelect.value = selectedTrack;
       this.domExamModeSelect.value = mode;
       this.domExamMixTrackList?.querySelectorAll("[data-exam-mix-course]").forEach((item) => { item.checked = replayCourseIds.includes(item.value); });
       this.updateExamModeControls();
     }
-    const mixCourseIds = replayTopics
+    const mixCourseIds = mode === "tech-stacks"
+      ? [...new Set(stackRecords.filter((stack) => stackIds.includes(stack.id)).flatMap((stack) => stack.relatedCourseIds || []).filter((courseId) => Boolean(this.courses[courseId])))]
+      : replayTopics
       ? replayCourseIds
       : mode === "polyglot-mix"
         ? [...this.domExamMixTrackList.querySelectorAll("[data-exam-mix-course]:checked")].map((item) => item.value)
         : [selectedTrack];
-    if (!mixCourseIds.length) {
+    if (!mixCourseIds.length && mode !== "tech-stacks") {
       this.domExamSessionStatus.textContent = "Select at least one track for the supplemental mix.";
+      return;
+    }
+    if (mode === "tech-stacks" && !stackIds.length) {
+      this.domExamSessionStatus.textContent = "The Tech Stacks catalog is unavailable or has no registered stacks.";
       return;
     }
     const records = this.getAdaptiveExamRecords();
@@ -7196,6 +7238,7 @@ class PolyglotApp {
         courseId: selectedTrack,
         mode,
         mixCourseIds,
+        ...(mode === "tech-stacks" ? { stackIds } : {}),
         learnerState: { ratingsByCourse },
         seed: `browser:${Date.now()}:${selectedTrack}:${mode}`
       });
@@ -7236,6 +7279,7 @@ class PolyglotApp {
     this.domExamTrackSelect.disabled = true;
     this.domExamModeSelect.disabled = true;
     this.domExamMixTrackList.querySelectorAll("input").forEach((item) => { item.disabled = true; });
+    if (this.domExamTechStackSelect) this.domExamTechStackSelect.disabled = true;
     this.domExamTimerRow.hidden = mode !== "gauntlet";
     if (mode === "gauntlet") {
       this.examTimerRemainingMs = Number(this.domExamTimerMinutes.value || 10) * 60 * 1000;
@@ -7859,7 +7903,7 @@ class PolyglotApp {
     const challengeExists = Boolean(question.relatedChallengeId && this.challengeCatalog.some((challenge) => challenge.id === question.relatedChallengeId && challenge.courseId === question.courseId));
     const runtime = this.runtimeInventory?.[question.courseId];
     const runnerTracks = this.adaptiveExam?.trackModes?.runner || [];
-    const canRun = question.canRunLocally === true && runnerTracks.includes(question.courseId) && runtime?.available === true && typeof question.code === "string" && question.code.trim().length > 0;
+    const canRun = this.examSession?.mode !== "tech-stacks" && question.canRunLocally === true && runnerTracks.includes(question.courseId) && runtime?.available === true && typeof question.code === "string" && question.code.trim().length > 0;
     this.domExamRelatedLesson.hidden = !lessonExists;
     this.domExamRelatedLesson.textContent = `Open Related Lesson · ${this.courses[question.courseId]?.name || question.courseId}`;
     this.domExamRelatedChallenge.hidden = !challengeExists;
@@ -7870,7 +7914,7 @@ class PolyglotApp {
   }
 
   canRunAdaptiveExamSnippet(question = this.examCurrentQuestion) {
-    return Boolean(question && question.canRunLocally === true && this.adaptiveExam?.trackModes?.runner?.includes(question.courseId) &&
+    return Boolean(this.examSession?.mode !== "tech-stacks" && question && question.canRunLocally === true && this.adaptiveExam?.trackModes?.runner?.includes(question.courseId) &&
       this.runtimeInventory?.[question.courseId]?.available === true && typeof question.code === "string" && question.code.trim());
   }
 
@@ -8065,6 +8109,7 @@ class PolyglotApp {
     this.domExamTrackSelect.disabled = false;
     this.domExamModeSelect.disabled = false;
     this.domExamMixTrackList?.querySelectorAll("input").forEach((item) => { item.disabled = false; });
+    if (this.domExamTechStackSelect) this.domExamTechStackSelect.disabled = false;
     this.setAdaptiveExamQuestionDisabled(true);
   }
 
